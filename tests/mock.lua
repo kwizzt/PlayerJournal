@@ -35,7 +35,7 @@ local function New(kind, name, parent, tpl)
  if kind == "EditBox" or tpl == "SearchBoxTemplate" then f.Instructions = New2() end
  setmetatable(f, fmt) if name then _G[name] = f end
  if tpl == "PanelTabButtonTemplate" then parent.Tabs = rawget(parent, "Tabs") or {} table.insert(parent.Tabs, f) end
- if tpl == "InputScrollFrameTemplate" then f.EditBox, f.CharCount = New("EditBox", nil, f), New("FontString", nil, f) f.EditBox.__edit = true end
+ if tpl == "InputScrollFrameTemplate" then f.EditBox, f.CharCount = New("EditBox", nil, f), New("FontString", nil, f) f.EditBox.__edit = true f.EditBox.Instructions = New("FontString", nil, f.EditBox) end
  if parent and rawget(parent, "__kids") == nil then parent.__kids = {} end if parent then table.insert(parent.__kids, f) end
  table.insert(W.frames, f) return f
 end
@@ -43,7 +43,7 @@ local M = {}
 fmt = {__index = function(t, k) if M[k] then return M[k] end if type(k) == "string" and k:match("^[A-Z]") and KNOWN[k] then return function() return t end end end}
 function New2() return New("FontString") end
 KNOWN = {}
-for w in ([[EnableMouse SetSpacing SetMaxLetters SetAutoFocus SetCursorPosition SetFrameStrata SetTitle SetTexCoord SetMaxLines SetFontObject SetVerticalScroll SetDesaturated SetAlpha SetPortraitToAsset SetMovable SetClampedToScreen EnableMouse RegisterForDrag SetID StartMoving StopMovingOrSizing OverrideText]]):gmatch("%S+") do KNOWN[w] = true end
+for w in ([[EnableMouse SetSpacing SetMaxLetters SetAutoFocus SetCursorPosition SetFrameStrata SetTitle SetTexCoord SetMaxLines SetFontObject SetVerticalScroll SetDesaturated SetAlpha SetPortraitToAsset RegisterForClicks HighlightText GenerateMenu SetFrameLevel SetMovable SetClampedToScreen EnableMouse RegisterForDrag SetID StartMoving StopMovingOrSizing OverrideText]]):gmatch("%S+") do KNOWN[w] = true end
 function M:RegisterEvent(e) W.events = W.events or {} W.events[e] = W.events[e] or {} table.insert(W.events[e], self) end
 function M:SetScript(n, f) self.__scripts[n] = f end
 function M:HookScript(n, f) local o = self.__scripts[n] self.__scripts[n] = function(...) if o then o(...) end f(...) end end
@@ -53,6 +53,10 @@ function M:SetPoint(p, a, b, c, d) local pt
  if type(a) == "table" then if type(b) == "string" then pt = {p, a, b, c or 0, d or 0} else pt = {p, a, p, b or 0, c or 0} end
  elseif type(a) == "string" then error("relative point without frame") else pt = {p, self.__parent, p, a or 0, b or 0} end
  self.__points = self.__points or {} self.__points[p] = pt end
+function M:ClearAllPoints() self.__points = nil end
+function M:HasFocus() return self.__focus or false end
+function M:GetParent() return self.__parent end
+function M:IsMouseOver() return W.over ~= nil and W.over[self] or false end
 function M:SetAllPoints(o) self.__all = o or self.__parent end
 function M:SetSize(w, h) self.__w, self.__h = w, h end
 function M:SetWidth(w) assert(type(w) == "number") self.__w = w end
@@ -68,7 +72,7 @@ function M:GetStringHeight() return math.ceil(#Seen(self.__text) * 6 / self.__w)
 function M:SetText(t) assert(type(t) == "string" or type(t) == "number", "SetText " .. type(t)) self.__text = t if self.__scripts.OnTextChanged then self.__scripts.OnTextChanged(self) end end
 function M:GetText() return self.__text end
 function M:Show() local w = self.__shown self.__shown = true if not w and self.__scripts.OnShow then self.__scripts.OnShow(self) end end
-function M:Hide() self.__shown = false end
+function M:Hide() local w = self.__shown self.__shown = false if w and self.__scripts.OnHide then self.__scripts.OnHide(self) end end
 function M:SetShown(b) if b then self:Show() else self:Hide() end end
 function M:IsShown() return self.__shown end
 function M:IsVisible() return self.__shown end
@@ -98,7 +102,12 @@ ScrollBoxConstants = {RetainScrollPosition = true}
 PanelTemplates_SetNumTabs = function() end PanelTemplates_SetTab = function() end
 UISpecialFrames, StaticPopupDialogs, SlashCmdList, SOUNDKIT = {}, {}, {}, {}
 PlaySound = function(s) if s == "alarm" then W.alarms = (W.alarms or 0) + 1 end end SOUNDKIT.RAID_WARNING = "alarm"
-StaticPopup_Show = function(w, _, _, d) StaticPopupDialogs[w].OnAccept(nil, d) end
+StaticPopup_Show = function(w, a, _, d) local s = StaticPopupDialogs[w] assert(select(2, s.text:gsub("%%s", "")) == (a and 1 or 0)) local dialog = New("Frame") local e = New("EditBox", nil, dialog) dialog.GetEditBox = function() return e end
+ if s.OnShow then s.OnShow(dialog, d) end if s.hasEditBox then e:SetText(W.typed) s.EditBoxOnEnterPressed(e, d) else s.OnAccept(dialog, d) end end
+StaticPopup_Visible = function() return W.popup or false end
+Menu = {GetManager = function() return {GetOpenMenu = function() return W.menu end} end}
+MenuUtil = {CreateContextMenu = function(o, g) local items = {} W.context = items g(o, {CreateTitle = function(_, t) end, CreateButton = function(_, t, f) items[t] = f end}) end}
+ACCEPT, DELETE, CANCEL = "Accept", "Delete", "Cancel"
 RAID_CLASS_COLORS = {MAGE = {colorStr = "ff3fc7eb"}, WARRIOR = {colorStr = "ffc69b6d"}}
 LOCALIZED_CLASS_NAMES_MALE = {MAGE = "Mage", WARRIOR = "Warrior"}
 DUEL_WINNER_KNOCKOUT = "%1$s has defeated %2$s in a duel"
@@ -122,6 +131,9 @@ UnitClass = function(u) local x = U(u) return x[4], x[4] end
 UnitRace = function(u) return U(u)[5] end
 UnitFactionGroup = function(u) return U(u)[6] end
 UnitLevel = function(u) return U(u)[7] end
+UnitIsEnemy = function(a, b) return U(a) ~= nil and U(b) ~= nil and U(a)[6] ~= U(b)[6] end
+UnitIsDeadOrGhost = function() return W.dead or false end
+UnitIsFeignDeath = function() return false end
 UnitIsVisible = function() return true end
 GetGuildInfo = function(u) return U(u)[8] end
 UnitTokenFromGUID = function(g) for k, x in pairs(W.units) do if x[3] == g then return k end end end
@@ -168,12 +180,13 @@ GetSendMailItem = function() end GetSendMailMoney = function() return 0 end GetS
 SendMail = function() end StartDuel = function() end InboxFrame_OnClick = function() end
 hooksecurefunc = function(n, f) local o = _G[n] _G[n] = function(...) o(...) f(...) end end
 COMBATLOG_HONORGAIN = "%s dies, honorable kill Rank: %s (Estimated Honor Points: %d)" COMBATLOG_HONORGAIN_NO_RANK = "%s dies, honorable kill (%d Honor Points)" UNKNOWN = "Unknown"
-Enum = {TooltipDataType = {Unit = 2}, DamageMeterType = {DamageDone = 0, DamageTaken = 7}}
+Enum = {TooltipDataType = {Unit = 2}, DamageMeterType = {DamageDone = 0, DamageTaken = 7, Deaths = 9}}
 W.cvar, W.fights = false, {}
 InCombatLockdown = function() return W.combat or false end
 C_CVar = {GetCVarBool = function() return W.cvar end, SetCVar = function(_, v) W.cvar = v == "1" end}
-C_DeathRecap = {HasRecapEvents = function() return W.recap ~= nil end, GetRecapEvents = function() return W.recap end}
-C_DamageMeter = {IsDamageMeterAvailable = function() return true, "" end, GetCombatSessionSourceFromID = function(i, t, g) assert(t == 7 and g == "Player-1-ME") if W.combat then return Secret() end return W.fights[i] end}
+W.recaps, W.deaths = {}, {}
+C_DeathRecap = {HasRecapEvents = function(i) if i then return W.recaps[i] ~= nil end return W.recap ~= nil end, GetRecapEvents = function(i) if i then return W.recaps[i] end return W.recap end}
+C_DamageMeter = {IsDamageMeterAvailable = function() return true, "" end, GetCombatSessionFromID = function(i, t) assert(t == 9) if W.combat then return Secret() end return {combatSources = W.deaths[i] or {}} end, GetCombatSessionSourceFromID = function(i, t, g) assert(t == 7 and g == "Player-1-ME") if W.combat then return Secret() end return W.fights[i] end}
 C_Spell = {GetSpellName = function(i) return ({"Frostbolt", "Fire Blast"})[i] end}
 function Fire(e, ...) for _, f in ipairs(W.events[e] or {}) do f.__scripts.OnEvent(f, e, ...) end end
 LINE = 100

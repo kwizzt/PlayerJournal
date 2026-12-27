@@ -7,7 +7,7 @@ ns.KIND = {
 	p = "Party", r = "Raid", i = "Instance", g = "Guild", c = "Channel",
 	m = "Mail from", M = "Mail to",
 	t = "Trade", d = "Duel", l = "Loot", x = "Crossed paths",
-	k = "You killed", K = "Your group killed", v = "Killed by", a = "Attacked by",
+	k = "You killed", K = "Your group killed", v = "Killed by", V = "Killed group", a = "Attacked by",
 	h = "Hidden", R = "Shared run",
 }
 
@@ -22,10 +22,11 @@ ns.CATEGORIES = {
 	{ key = "mail", label = "Mail", kinds = "mM" },
 	{ key = "deal", label = "Trades and duels", kinds = "td" },
 	{ key = "loot", label = "Loot", kinds = "l" },
-	{ key = "pvp", label = "PvP: everything", kinds = "kKva" },
+	{ key = "pvp", label = "PvP: everything", kinds = "kKvVa" },
 	{ key = "kill", label = "PvP: you killed", kinds = "k" },
 	{ key = "groupkill", label = "PvP: your group killed", kinds = "K" },
 	{ key = "death", label = "PvP: killed you", kinds = "v" },
+	{ key = "groupdeath", label = "PvP: killed your group", kinds = "V" },
 	{ key = "attack", label = "PvP: attacked you", kinds = "a" },
 	{ key = "met", label = "Crossed paths", kinds = "x" },
 	{ key = "hidden", label = "Hidden messages", kinds = "h" },
@@ -178,8 +179,8 @@ ns.SORTS = {
 		show = function(p) return p.deaths or 0 end },
 	{ id = "fights", label = "Most PvP fights", key = ns.Fights,
 		show = ns.Fights },
-	{ id = "levelHigh", label = "Highest level", key = function(p) return p.level end },
-	{ id = "levelLow", label = "Lowest level", key = function(p) return p.level and -p.level end },
+	{ id = "levelHigh", label = "Highest level", key = function(p) return p.high and 1000 or p.level end },
+	{ id = "levelLow", label = "Lowest level", key = function(p) return p.high and -1000 or p.level and -p.level end },
 	{ id = "metNew", label = "Newest acquaintances", key = function(p) return p.first end,
 		show = function(p) return date("%Y-%m-%d", p.first) end },
 	{ id = "metOld", label = "Oldest acquaintances", key = function(p) return -p.first end,
@@ -194,20 +195,28 @@ function ns.CurrentSort()
 	return ns.SORTS[1]
 end
 
--- Player ids in the chosen order. `text` matches name, note, guild and class.
--- `mark` keeps only favorites, friends or Kill on Sight players.
-function ns.ListPlayers(text, mark)
+local function LabelMatches(p, text)
+	for name in pairs(p.labels or {}) do
+		if name:lower():find(text, 1, true) then return true end
+	end
+end
+
+-- Player ids in the chosen order. `text` matches name, note, guild, class and labels.
+-- `mark` keeps only players with that mark, `label` only those with that label, and
+-- `only` only the ids in that set.
+function ns.ListPlayers(text, mark, label, only)
 	local players = ns.db.players
 	local out, value = {}, {}
 	local sort = ns.CurrentSort()
 	text = text and text ~= "" and text:lower() or nil
 	for id, p in pairs(players) do
-		if mark and not ns.HasMark(id, mark) then
+		if mark and not ns.HasMark(id, mark) or label and not (p.labels and p.labels[label]) or only and not only[id] then
 			-- not one of these
 		elseif not text or p.name:lower():find(text, 1, true)
 			or (p.note and p.note:lower():find(text, 1, true))
 			or (p.guild and p.guild:lower():find(text, 1, true))
-			or (p.class and p.class:lower():find(text, 1, true)) then
+			or (p.class and p.class:lower():find(text, 1, true))
+			or p.labels and LabelMatches(p, text) then
 			out[#out + 1] = id
 			value[id] = sort.key and (sort.key(p) or -math.huge) or p.name:lower()
 		end

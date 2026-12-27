@@ -1,0 +1,8 @@
+<Bindings>
+	<Binding name="PLAYERJOURNAL_TARGET" category="Player Journal">
+		PlayerJournal_OpenTarget();
+	</Binding>
+	<Binding name="PLAYERJOURNAL_TOGGLE" category="Player Journal">
+		PlayerJournal_Toggle();
+	</Binding>
+</Bindings>

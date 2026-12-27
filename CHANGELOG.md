@@ -1,5 +1,13 @@
 # Player Journal
 
+## 0.7.0
+
+- New Ganker label. It appears by itself on enemies who kill you or a group member from 6 or more levels above.
+- A key that opens your target's entry. Pick it in the game's Key Bindings, under Player Journal, or use /pj target.
+- Your own labels, such as "good tank" or "crafter", with a filter in the People list.
+- A line in chat when someone you met before joins your group or whispers you.
+- After a dungeon, raid or battleground, a small box offers a page of everyone who was there, where you can tag, label and note them all at once. It works for past runs too.
+
 ## 0.6.0
 
 - Hover over a player to see their tag, your note and your history together in the game's tooltip.

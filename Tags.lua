@@ -1,4 +1,5 @@
--- Favorites, and the "friend", "avoid" and "Kill on Sight" tags.
+-- Favorites, the "friend", "avoid" and "Kill on Sight" tags, the automatic
+-- "Ganker" label, and the labels you make yourself.
 --
 -- A tag you set by hand is kept in the profile. Without one, players on your
 -- friends list count as friends, and players on Spy's list as Kill on Sight.
@@ -106,8 +107,103 @@ function ns.ToggleFavorite(id)
 	p.fav = not p.fav or nil
 end
 
--- `mark` is "fav" or a tag.
+-- Ganker -----------------------------------------------------------------------
+
+ns.GANK_GAP = 6 -- levels above the player who died
+
+-- Counts a kill by an enemy who was far above the one who died. `gap` is nil
+-- when the game showed ?? for their level. The label comes back with every such
+-- kill, also after you took it off.
+function ns.AddGank(id, gap)
+	local p = ns.db.players[id]
+	p.ganker = true
+	p.ganks = (p.ganks or 0) + 1
+	if gap then
+		p.gapMin = math.min(p.gapMin or gap, gap)
+		p.gapMax = math.max(p.gapMax or gap, gap)
+	else
+		p.gapHigh = true
+	end
+end
+
+function ns.ClearGanker(id) ns.db.players[id].ganker = nil end
+
+-- "3 kills, 8 to 11 levels above the player who died", or nil.
+function ns.GankText(p)
+	if not p.ganker then return nil end
+	local text = p.ganks .. (p.ganks == 1 and " kill, " or " kills, ")
+	if not p.gapMin then return text .. "too high for the game to show a level" end
+	return text .. (p.gapMin == p.gapMax and p.gapMin or p.gapMin .. " to " .. p.gapMax) .. (p.gapHigh and " or more" or "")
+		.. " levels above the player who died"
+end
+
+-- Labels -----------------------------------------------------------------------
+
+-- Names you make up yourself. The list is shared by your characters; a profile
+-- holds { [name] = true }, or nothing.
+
+ns.LABEL_MAX = 24
+
+local function SortNames(names)
+	table.sort(names, function(a, b) return a:lower() < b:lower() end)
+	return names
+end
+
+local function Existing(name)
+	for _, l in ipairs(ns.db.labels) do
+		if l:lower() == name:lower() then return l end
+	end
+end
+
+local function Clean(name)
+	name = strtrim((name:gsub("[|%c]", ""):gsub("%s+", " ")))
+	return name ~= "" and name or nil
+end
+
+function ns.LabelsOf(id)
+	local out = {}
+	local p = ns.db.players[id]
+	for name in pairs(p and p.labels or out) do out[#out + 1] = name end
+	return SortNames(out)
+end
+
+function ns.SetLabel(id, name, on)
+	local p = ns.db.players[id]
+	p.labels = p.labels or {}
+	p.labels[name] = on or nil
+	if not next(p.labels) then p.labels = nil end
+end
+
+-- Returns the label's name, which may be one you already had in other capitals.
+function ns.AddLabel(name)
+	name = Clean(name)
+	if not name then return nil end
+	local have = Existing(name)
+	if have then return have end
+	table.insert(ns.db.labels, name)
+	SortNames(ns.db.labels)
+	return name
+end
+
+-- Without a new name the label is deleted. Renaming to one that exists joins them.
+function ns.ChangeLabel(old, new)
+	new = new and Clean(new)
+	for i, l in ipairs(ns.db.labels) do
+		if l == old then table.remove(ns.db.labels, i) break end
+	end
+	new = new and ns.AddLabel(new)
+	for id, p in pairs(ns.db.players) do
+		if p.labels and p.labels[old] then
+			ns.SetLabel(id, old, false)
+			if new then ns.SetLabel(id, new, true) end
+		end
+	end
+	return new
+end
+
+-- `mark` is "fav", "ganker" or a tag.
 function ns.HasMark(id, mark)
+	if mark == "ganker" then return ns.db.players[id].ganker == true end
 	if mark == "fav" then return ns.db.players[id].fav == true end
 	return ns.TagOf(id) == mark
 end

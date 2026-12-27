@@ -16,9 +16,13 @@ local KIND_COLOR = {
 	w = "ffff80ff", W = "ffff80ff", s = "ffffffff", y = "ffff4040", e = "ffff8040", E = "ffff8040",
 	p = "ffaaaaff", r = "ffff7f00", i = "ffff7f00", g = "ff40ff40", c = "ffffc0c0",
 	m = "ffffd100", M = "ffffd100", t = "ff80d0ff", d = "ffff6060", l = "ffe6cc80", x = "ff999999", h = "ff888888",
-	k = "ff60ff60", K = "ffa0e0a0", v = "ffff3030", a = "ffff9060",
+	k = "ff60ff60", K = "ffa0e0a0", v = "ffff3030", V = "ffff5050", a = "ffff9060",
 	R = "ff80ffb0",
 }
+
+-- "Level and class", as short as a list needs it.
+local function LevelText(p) return p.high and "??" or p.level end
+ns.LevelText = LevelText
 
 local function ClassColor(p)
 	local color = p.class and RAID_CLASS_COLORS[p.class]
@@ -34,8 +38,9 @@ end
 ns.ColorName = ColorName
 
 local function ClassName(p)
-	return p.class and (LOCALIZED_CLASS_NAMES_MALE[p.class] or p.class)
+	return p.class and "|c" .. ClassColor(p) .. (LOCALIZED_CLASS_NAMES_MALE[p.class] or p.class) .. "|r"
 end
+ns.ClassColor, ns.ClassName = ClassColor, ClassName
 
 local function PlaceText(id)
 	local pl = id and ns.db.places[id]
@@ -66,6 +71,7 @@ local function Duration(run)
 	local m = math.max(1, math.floor((run.stop - run.start) / 60 + 0.5))
 	return m < 60 and (m .. " min") or string.format("%d h %02d min", math.floor(m / 60), m % 60)
 end
+ns.Duration = Duration
 
 -- Entry lists ----------------------------------------------------------------
 
@@ -110,7 +116,14 @@ local function EntryText(e)
 	end
 	if e.k == "x" then return Color(Look.GRAY, "You saw each other here") end
 	if e.k == "h" then return Color(Look.GRAY, e.text) end
-	return (e.text:gsub("\\n", " "))
+	local text = e.text:gsub("\\n", " ")
+	if e.k == "v" or e.k == "V" then
+		text = text:gsub(" %((level (%S+) against (%d+))%)$", function(all, killer, victim)
+			local far = killer == "??" or tonumber(killer) - tonumber(victim) >= ns.GANK_GAP
+			return "  " .. Color(far and Look.MARK.ganker.hex or Look.GRAY, all)
+		end)
+	end
+	return text
 end
 
 -- Where each part of an entry goes, per page. `name` is the width of the name
@@ -146,6 +159,9 @@ local function CreateScrollList(parent, extent, build, init, onClick, onEnter)
 	local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
 	bar:SetPoint("TOPLEFT", box, "TOPRIGHT", 6, -2)
 	bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 6, 2)
+	-- The bar is beside the list, not in it, so it has to be hidden along with it.
+	box:HookScript("OnShow", function() bar:Show() end)
+	box:HookScript("OnHide", function() bar:Hide() end)
 	local back = box:CreateTexture(nil, "BACKGROUND")
 	back:SetAllPoints()
 	back:SetColorTexture(0, 0, 0, 0.25)
@@ -170,7 +186,8 @@ local function CreateScrollList(parent, extent, build, init, onClick, onEnter)
 			line:SetHeight(1)
 			line:SetColorTexture(1, 1, 1, 0.07)
 			build(row)
-			row:SetScript("OnClick", function(self) if onClick then onClick(self.data) end end)
+			row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+			row:SetScript("OnClick", function(self, button) if onClick then onClick(self.data, button) end end)
 			row:SetScript("OnEnter", function(self) if onEnter then onEnter(self, self.data) end end)
 			row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		end
@@ -183,6 +200,7 @@ local function CreateScrollList(parent, extent, build, init, onClick, onEnter)
 	end
 	return box
 end
+ns.CreateScrollList = CreateScrollList
 
 local function RowText(row, font, wrap)
 	local fs = row:CreateFontString(nil, "ARTWORK", font)
@@ -190,6 +208,7 @@ local function RowText(row, font, wrap)
 	fs:SetWordWrap(wrap or false)
 	return fs
 end
+ns.RowText = RowText
 
 local function EntryTooltip(row, e)
 	if e.head then return end
@@ -300,13 +319,13 @@ end
 local function PaintPerson(row)
 	local d = row.data
 	if not ns.db.players[d.id] then return row.fill:Hide() end
-	local tag = ns.TagOf(d.id)
+	local tint = Look.Tint(d.id)
 	if d.main and ui.personId == d.id then
 		Look.Paint(row.fill, "6a5a2e", 0.5)
-	elseif tag then
-		Look.Paint(row.fill, Look.MARK[tag].tint, 0.4)
+	elseif tint then
+		Look.Paint(row.fill, tint, 0.4)
 	end
-	row.fill:SetShown(tag ~= nil or d.main and ui.personId == d.id or false)
+	row.fill:SetShown(tint ~= nil or d.main and ui.personId == d.id or false)
 end
 
 local function InitPerson(row, d)
@@ -331,8 +350,8 @@ local function InitPerson(row, d)
 	end
 	row.right:SetText(right)
 	local bits = {}
-	if p.level then bits[#bits + 1] = p.level end
-	if p.class then bits[#bits + 1] = "|c" .. ClassColor(p) .. ClassName(p) .. "|r" end
+	bits[1] = LevelText(p)
+	bits[#bits + 1] = ClassName(p)
 	if #bits == 0 then bits[1] = Color(Look.GRAY, "Level and class not known yet") end
 	if p.guild then bits[#bits + 1] = " " .. Color(Look.GOLD, "<" .. p.guild .. ">") end
 	row.bottom:SetText(table.concat(bits, " "))
@@ -416,9 +435,11 @@ local ShowTab, ShowPerson, ShowRun
 
 local function RefreshPeople(keep)
 	local items = {}
-	for i, id in ipairs(ns.ListPlayers(ui.peopleSearch:GetText(), ui.only)) do items[i] = { id = id, main = true } end
+	for i, id in ipairs(ns.ListPlayers(ui.peopleSearch:GetText(), ui.only, ui.label, ui.onlyThese)) do items[i] = { id = id, main = true } end
 	ui.peopleList:Fill(items, keep)
-	ui.peopleCount:SetText(#items .. (#items == 1 and " person" or " people"))
+	ui.peopleCount:SetText(#items .. (#items == 1 and " person" or " people")
+		.. (ui.onlyThese and " you met before" or ui.label and " with this label" or ""))
+	ui.peopleAll:SetShown(ui.onlyThese ~= nil)
 	for mark, b in pairs(ui.onlyButtons) do b:SetOn(ui.only == mark, "5c4a1c", Look.GOLD) end
 end
 
@@ -469,7 +490,7 @@ function ns.PvPText(p)
 	local out = {}
 	for _, c in ipairs({
 		{ p.kills, "killed by you " }, { p.groupKills, "by your group " },
-		{ p.deaths, "killed you " }, { p.attacks, "attacked you " },
+		{ p.deaths, "killed you " }, { p.groupDeaths, "killed your group " }, { p.attacks, "attacked you " },
 	}) do
 		if c[1] then out[#out + 1] = c[2] .. c[1] end
 	end
@@ -479,9 +500,9 @@ end
 -- "Level 23 Human Warrior".
 function ns.WhoText(p)
 	local who = {}
-	if p.level then who[#who + 1] = "Level " .. p.level end
-	if p.race then who[#who + 1] = p.race end
-	if p.class then who[#who + 1] = "|c" .. ClassColor(p) .. ClassName(p) .. "|r" end
+	if LevelText(p) then who[1] = "Level " .. LevelText(p) end
+	who[#who + 1] = p.race
+	who[#who + 1] = ClassName(p)
 	return #who > 0 and table.concat(who, " ") or Color(Look.GRAY, "Level and class not known yet")
 end
 
@@ -493,8 +514,11 @@ local function PersonFacts(id, p)
 	local last = "Last seen " .. Ago(p.last)
 	if PlaceText(p.lastPlace) then last = last .. " in " .. PlaceText(p.lastPlace) end
 	local together, pvp = ns.Together(id), ns.PvPText(p)
-	local lines = { first, last, together and "Shared: " .. together or "No shared runs yet" }
-	if pvp then lines[4] = "PvP: " .. pvp end
+	local lines = { first, last }
+	if together or not pvp then lines[3] = together and "Shared: " .. together or "No shared runs yet" end
+	if pvp then lines[#lines + 1] = "PvP: " .. pvp end
+	local gank = ns.GankText(p)
+	if gank then lines[#lines + 1] = Color(Look.MARK.ganker.hex, "Ganker: " .. gank) end
 	return table.concat(lines, "\n")
 end
 
@@ -514,27 +538,58 @@ local function RefreshBanner()
 	b.star.icon:SetDesaturated(not p.fav)
 	b.name:SetText(ColorName(id))
 	b.guild:SetText(p.guild and "<" .. p.guild .. ">" or "")
-	b.who:SetPoint("TOPLEFT", 84, p.guild and -57 or -40)
-	b.who:SetText(ns.WhoText(p))
-	b.tag:SetShown(tag ~= nil)
-	if tag then
-		local m = Look.MARK[tag]
-		b.tag.text:SetText(Icon(tag, 12) .. " " .. Color(m.hex, m.label:upper()))
-		b.tag:SetWidth(b.tag.text:GetStringWidth() + 16)
-		Look.Paint(b.tag.fill, m.dark)
-		b.tag.border:Paint(m.hex)
+	-- Next to the name there is room for one of them; two go on the guild's line.
+	local both = tag ~= nil and p.ganker == true
+	local first = p.ganker and b.ganker or b.tag
+	first:ClearAllPoints()
+	if both then
+		first:SetPoint("LEFT", b.guild, "RIGHT", p.guild and 10 or 0, 0)
+		b.tag:ClearAllPoints()
+		b.tag:SetPoint("LEFT", b.ganker, "RIGHT", 8, 0)
+	else
+		first:SetPoint("LEFT", b.star, "RIGHT", 8, 0)
 	end
+	b.who:SetPoint("TOPLEFT", 84, (p.guild or both) and -57 or -40)
+	b.who:SetText(ns.WhoText(p))
+	b.ganker:SetShown(p.ganker == true)
+	b.ganker:SetPill("ganker", Look.MARK.ganker.label:upper(), Look.MARK.ganker.hex, Look.MARK.ganker.dark)
+	b.tag:SetShown(tag ~= nil)
+	if tag then b.tag:SetPill(tag, Look.MARK[tag].label:upper(), Look.MARK[tag].hex, Look.MARK[tag].dark) end
 	b.side:SetText(p.faction and Color(side.ink, (p.faction == "Horde" and FACTION_HORDE or FACTION_ALLIANCE or p.faction):upper()) or "")
 	b.crest:SetShown(p.faction ~= nil)
 	if p.faction then Look.SetIcon(b.crest, p.faction) end
 	for _, t in ipairs(Look.TAGS) do
 		ui.tagButtons[t]:SetOn(tag == t, Look.MARK[t].on, Look.MARK[t].hex)
 	end
+	ui.labelRow:SetPerson(id)
 end
 
-local function MarksChanged()
+-- Keeps the list's filter on a label that was renamed, or drops it with the label.
+function ns.LabelChanged(old, new)
+	if ui.label == old then ui.label = new end
+	ui.peopleLabel:GenerateMenu()
+	ns.PersonChanged()
+end
+
+-- The profile as it is now. A note being written is left alone.
+local function RefreshPerson()
+	local p = ui.personId and ns.db.players[ui.personId]
+	if not p then return end
 	RefreshBanner()
-	RefreshPeople(true)
+	ui.personFacts:SetText(PersonFacts(ui.personId, p))
+	if not ui.note:HasFocus() then ui.note:SetText(p.note or "") end
+end
+
+-- Called after a mark or label changed, from any page.
+function ns.PersonChanged()
+	if not ui then return end
+	if ui.tab == 1 then
+		RefreshPerson()
+		RefreshPeople(true)
+	elseif ui.tab == 3 then
+		ui.runs.who:Refresh()
+	end
+	ns.RefreshCard()
 end
 
 -- The note shows its first lines until it is opened for writing.
@@ -551,12 +606,11 @@ function ShowPerson(id)
 	ShowTab(1)
 	-- Leaving the note box first files the note under the person it was written for.
 	ui.note:ClearFocus()
+	ns.CloseCard()
 	ns.FillIn(id)
 	ui.personId = id
 	ui.person:Show()
-	RefreshBanner()
-	ui.personFacts:SetText(PersonFacts(id, p))
-	ui.note:SetText(p.note or "")
+	RefreshPerson()
 	ui.note:SetCursorPosition(0)
 	SetNoteOpen(false)
 	ui.peopleList:ForEachFrame(PaintPerson)
@@ -608,20 +662,20 @@ local function BuildBanner(parent)
 	b.star:SetScript("OnClick", function()
 		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
 		ns.ToggleFavorite(ui.personId)
-		MarksChanged()
+		ns.PersonChanged()
 	end)
 	Look.Tip(b.star, "Favorite")
-	b.tag = CreateFrame("Frame", nil, b)
-	b.tag:SetHeight(20)
-	b.tag:SetPoint("LEFT", b.star, "RIGHT", 8, 0)
-	b.tag.fill = b.tag:CreateTexture(nil, "BACKGROUND")
-	b.tag.fill:SetAllPoints()
-	b.tag.border = Look.Border(b.tag, 0, 1)
-	b.tag.text = b.tag:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	b.tag.text:SetPoint("CENTER")
+	b.ganker = Look.Pill(b, function()
+		ns.ClearGanker(ui.personId)
+		ns.PersonChanged()
+	end)
+	Look.Tip(b.ganker, "Killed you or your group from " .. ns.GANK_GAP .. " or more levels above. "
+		.. "Remove it, and it stays off until they do it again.")
+	b.tag = Look.Pill(b)
 	Look.Tip(b.tag, function() return (select(2, ns.TagOf(ui.personId))) end)
 	b.guild = b:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-	b.guild:SetPoint("TOPLEFT", 84, -34)
+	b.guild:SetPoint("TOPLEFT", 84, -33)
+	b.guild:SetHeight(20) -- also when empty, because the tags line up with it
 	b.who = b:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	b.crest = b:CreateTexture(nil, "ARTWORK")
 	b.crest:SetSize(38, 38)
@@ -632,7 +686,7 @@ end
 
 local function BuildNote(person)
 	local label = person:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-	label:SetPoint("TOPLEFT", 0, -186)
+	label:SetPoint("TOPLEFT", 0, -194)
 	label:SetText("Your note")
 	ui.noteToggle = Look.Button(person, 58, 17, "", function()
 		if ui.noteOpen then ui.note:ClearFocus() end
@@ -642,7 +696,7 @@ local function BuildNote(person)
 
 	local box = CreateFrame("ScrollFrame", nil, person, "InputScrollFrameTemplate")
 	ui.noteBox = box
-	box:SetPoint("TOPLEFT", 73, -187)
+	box:SetPoint("TOPLEFT", 73, -195)
 	box:SetSize(548, NOTE_H)
 	box.CharCount:Hide()
 	local note = box.EditBox
@@ -664,7 +718,7 @@ end
 local function BuildPeople(page)
 	ui.peopleSearch = CreateSearch(page, "Name, guild, class or note", LEFT - 10, function() RefreshPeople() end)
 	ui.peopleSearch:SetPoint("TOPLEFT", 8, 0)
-	ui.peopleSort = CreateDropdown(page, 124, function(root)
+	ui.peopleSort = CreateDropdown(page, 122, function(root)
 		for _, s in ipairs(ns.SORTS) do
 			root:CreateRadio(s.label, function() return ns.CurrentSort() == s end, function()
 				ns.db.settings.sort = s.id
@@ -673,21 +727,38 @@ local function BuildPeople(page)
 		end
 	end)
 	ui.peopleSort:SetPoint("TOPLEFT", 2, -27)
+	ui.peopleLabel = CreateDropdown(page, 122, function(root)
+		local function Pick(name)
+			ui.label = name
+			RefreshPeople()
+		end
+		root:SetScrollMode(400)
+		root:CreateRadio("Any label", function() return ui.label == nil end, function() Pick(nil) end)
+		for _, name in ipairs(ns.db.labels) do
+			root:CreateRadio(name, function() return ui.label == name end, function() Pick(name) end)
+		end
+	end)
+	ui.peopleLabel:SetPoint("TOPLEFT", 128, -27)
 	ui.onlyButtons = {}
 	for i, mark in ipairs(Look.MARKS) do
-		local b = Look.Button(page, 27, 25, Icon(mark, 15), function()
+		local b = Look.Button(page, 46, 25, Icon(mark, 15), function()
 			ui.only = ui.only ~= mark and mark or nil
 			RefreshPeople()
 		end)
-		b:SetPoint("TOPLEFT", 100 + i * 30, -27)
+		b:SetPoint("TOPLEFT", 2 + (i - 1) * 50.5, -56)
 		Look.Tip(b, "Show only: " .. Look.MARK[mark].label)
 		ui.onlyButtons[mark] = b
 	end
 	ui.peopleList = CreatePeopleList(page, function(d) ShowPerson(d.id) end)
-	ui.peopleList:SetPoint("TOPLEFT", 0, -58)
+	ui.peopleList:SetPoint("TOPLEFT", 0, -88)
 	ui.peopleList:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", LEFT, 20)
 	ui.peopleCount = page:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 	ui.peopleCount:SetPoint("BOTTOMLEFT", 6, 2)
+	ui.peopleAll = Look.Button(page, 70, 17, "Show all", function()
+		ui.onlyThese = nil
+		RefreshPeople()
+	end)
+	ui.peopleAll:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", LEFT, 0)
 
 	local person = CreateFrame("Frame", nil, page)
 	person:SetPoint("TOPLEFT", LEFT + 34, 0)
@@ -705,7 +776,7 @@ local function BuildPeople(page)
 	for i, tag in ipairs(Look.TAGS) do
 		local b = Look.Button(person, 114, 20, Icon(tag, 13) .. " " .. Look.MARK[tag].label, function()
 			ns.ToggleTag(ui.personId, tag)
-			MarksChanged()
+			ns.PersonChanged()
 		end)
 		b:SetPoint("TOPRIGHT", 0, -70 - i * 22)
 		ui.tagButtons[tag] = b
@@ -717,6 +788,11 @@ local function BuildPeople(page)
 	del:SetScript("OnClick", function()
 		StaticPopup_Show("PLAYERJOURNAL_DELETE", ns.db.players[ui.personId].name, nil, ui.personId)
 	end)
+	local labels = person:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	labels:SetPoint("TOPLEFT", 0, -169)
+	labels:SetText("Labels")
+	ui.labelRow = ns.CreateLabelRow(person, 444, "+ Add label")
+	ui.labelRow:SetPoint("TOPLEFT", 68, -164)
 	BuildNote(person)
 
 	-- Everything below the note hangs from it, so it moves when the note grows.
@@ -729,8 +805,7 @@ local function BuildPeople(page)
 	ui.personOrder:SetPoint("TOPRIGHT", ui.noteBox, "BOTTOMRIGHT", 7, -11)
 
 	ui.timeline = CreateEntryList(person, "person", function(e)
-		local runId = e.runId or e.k == "R" and e.r
-		if runId then ShowRun(runId) end
+		if e.runId then ShowRun(e.runId, "log") elseif e.k == "R" then ShowRun(e.r, "who") end
 	end)
 	ui.timeline:SetPoint("TOPLEFT", ui.noteBox, "BOTTOMLEFT", -73, -42)
 	ui.timeline:SetPoint("BOTTOMRIGHT", person, "BOTTOMRIGHT", -22, 4)
@@ -798,11 +873,11 @@ local function BuildSearch(page)
 	s.order:SetPoint("TOPRIGHT", 0, 1)
 	s.list = CreateEntryList(page, "search", function(e)
 		if e.head then
-			if e.runId then ShowRun(e.runId) end
+			if e.runId then ShowRun(e.runId, "log") end
 		elseif e.p ~= 0 then
 			ShowPerson(e.p)
 		elseif e.r then
-			ShowRun(e.r)
+			ShowRun(e.r, "log")
 		end
 	end)
 	s.list:SetPoint("TOPLEFT", 0, -34)
@@ -835,12 +910,24 @@ local function RefreshRunLog()
 	end)
 end
 
+-- "who" lists the people with their marks, labels and notes; "log" is what was said.
+local function SetRunView(view)
+	local r = ui.runs
+	r.view = view
+	ns.CloseCard()
+	r.who:Leave()
+	for v, b in pairs(r.views) do b:SetOn(v == view, "5c4a1c", Look.GOLD) end
+	for _, part in ipairs({ r.people, r.log, r.order, r.category }) do part:SetShown(view == "log") end
+	r.who:SetShown(view == "who")
+	if view == "who" then r.who:SetRun(ns.db.runs[r.id]) else RefreshRunLog() end
+end
+
 local function PaintRun(row)
 	Look.Paint(row.fill, "6a5a2e", 0.5)
 	row.fill:SetShown(ui.runs.id == row.data.id)
 end
 
-function ShowRun(id)
+function ShowRun(id, view)
 	local run = ns.db.runs[id]
 	if not run then return end
 	ShowTab(3)
@@ -856,13 +943,13 @@ function ShowRun(id)
 	for _, pid in ipairs(run.players) do people[#people + 1] = { id = pid } end
 	for _, pid in ipairs(run.foes) do people[#people + 1] = { id = pid, foe = true } end
 	r.people:Fill(people)
-	r.others:SetText(#people .. (#people == 1 and " other" or " others"))
+	r.bar:SetPoint("TOPLEFT", 0, #run.bosses > 0 and -88 or -66)
 	r.list:ForEachFrame(PaintRun)
-	RefreshRunLog()
+	SetRunView(view or r.view)
 end
 
 local function BuildRuns(page)
-	local r = { state = {} }
+	local r = { state = {}, view = "who" }
 	ui.runs = r
 	r.filter = CreateDropdown(page, LEFT - 4, function(root)
 		for _, f in ipairs(RUN_FILTERS) do
@@ -914,17 +1001,26 @@ local function BuildRuns(page)
 	r.bosses:SetPoint("TOPRIGHT", -4, -68)
 	r.bosses:SetJustifyH("LEFT")
 	r.bosses:SetWordWrap(false)
-	r.others = d:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-	r.others:SetPoint("TOPLEFT", 0, -97)
+	r.bar = CreateFrame("Frame", nil, d)
+	r.bar:SetPoint("TOPLEFT", 0, -66)
+	r.bar:SetSize(628, 26)
+	r.views = {}
+	for i, v in ipairs({ { "who", "Who was there" }, { "log", "Messages" } }) do
+		r.views[v[1]] = Look.Button(r.bar, 128, 25, v[2], function() SetRunView(v[1]) end)
+		r.views[v[1]]:SetPoint("TOPLEFT", (i - 1) * 132, 0)
+	end
+	r.who = ns.CreateWho(d)
+	r.who:SetPoint("TOPLEFT", r.bar, "BOTTOMLEFT", 0, -7)
+	r.who:SetPoint("BOTTOMRIGHT")
 	r.order = CreateOrderButton(d, "run", RefreshRunLog)
-	r.order:SetPoint("TOPRIGHT", 0, -90)
+	r.order:SetPoint("RIGHT", r.bar, "RIGHT", 0, 0)
 	r.category = CreateDropdown(d, 190, CategoryMenu(r.state, RefreshRunLog))
 	r.category:SetPoint("RIGHT", r.order, "LEFT", -8, 0)
 	r.people = CreatePeopleList(d, function(p) ShowPerson(p.id) end)
-	r.people:SetPoint("TOPLEFT", 0, -122)
+	r.people:SetPoint("TOPLEFT", r.bar, "BOTTOMLEFT", 0, -7)
 	r.people:SetPoint("BOTTOMRIGHT", d, "BOTTOMLEFT", 206, 4)
 	r.log = CreateEntryList(d, "run", function(e) if not e.head and e.p ~= 0 then ShowPerson(e.p) end end)
-	r.log:SetPoint("TOPLEFT", 230, -122)
+	r.log:SetPoint("TOPLEFT", r.bar, "BOTTOMLEFT", 230, -7)
 	r.log:SetPoint("BOTTOMRIGHT", -22, 4)
 end
 
@@ -940,6 +1036,8 @@ local OPTIONS = {
 	{ "hover", "Show journal info when I hover over a player" },
 	{ "warn", "Warn me about marked players in my group" },
 	{ "warnSound", "Play a sound with the warning" },
+	{ "notices", "Tell me in chat when I meet someone again" },
+	{ "recap", "Offer who was there after a dungeon or battleground" },
 }
 
 local TABS = { "People", "Search", "Shared runs" }
@@ -948,8 +1046,18 @@ function ShowTab(n)
 	if ui.tab == n then return end
 	ui.tab = n
 	PanelTemplates_SetTab(ui.frame, n)
+	ns.CloseCard()
+	ui.runs.who:Leave()
 	for i, page in ipairs(ui.pages) do page:SetShown(i == n) end
-	if n == 1 then RefreshPeople(true) elseif n == 2 then RefreshSearch() else RefreshRuns(true) end
+	if n == 1 then
+		RefreshPeople(true)
+		RefreshPerson() -- the note or marks may have changed on the Shared runs page
+	elseif n == 2 then
+		RefreshSearch()
+	else
+		RefreshRuns(true)
+		if ui.runs.id and ui.runs.view == "who" then ui.runs.who:Refresh() end
+	end
 end
 
 local function Build()
@@ -1013,6 +1121,10 @@ local function Build()
 		ShowTab(n)
 		if n == 1 and ui.personId then ShowPerson(ui.personId) end
 	end)
+	f:SetScript("OnHide", function()
+		ns.CloseCard()
+		ui.runs.who:Leave()
+	end)
 	ns.ui = ui
 end
 
@@ -1034,16 +1146,58 @@ local function Status()
 		.. ". Recovered so far: " .. db.stats.recovered .. ". Lost: " .. db.stats.lost .. ".")
 	ns.Print("Attackers you survive: " .. (ns.MeterOn() and "|cff60ff60saved|r"
 		or "|cffff6060not saved|r, because the game's damage meter is off. Type /pj meter to turn it on") .. ".")
+	local read, missed = db.stats.groupRead, db.stats.groupMissed
+	ns.Print("Who killed your group members: " .. (read + missed == 0 and "no death seen yet"
+		or "read for " .. read .. " of " .. read + missed .. " deaths") .. ".")
 	local spy = ns.SpyCount()
 	ns.Print("Spy's Kill on Sight list: " .. (spy and spy .. (spy == 1 and " player" or " players") or "not found, Spy is not running") .. ".")
 end
 
--- For links and buttons outside the window.
+-- For links, keys and buttons outside the window.
+local function Open()
+	if not ui or not ui.frame:IsShown() then PlayerJournal_Toggle() end
+end
+
 function ns.OpenPerson(id)
 	if not ns.ready or not ns.db.players[id] then return end
-	if not ui or not ui.frame:IsShown() then PlayerJournal_Toggle() end
+	Open()
 	ShowPerson(id)
 end
+
+function ns.OpenRun(id)
+	if not ns.ready or not ns.db.runs[id] then return end
+	Open()
+	ShowRun(id, "who")
+end
+
+-- Shows only these people, until "Show all" is pressed.
+function ns.OpenPeople(set)
+	if not ns.ready then return end
+	Open()
+	ShowTab(1)
+	ui.onlyThese, ui.only, ui.label = set, nil, nil
+	ui.peopleLabel:GenerateMenu()
+	ui.peopleSearch:SetText("")
+	RefreshPeople()
+end
+
+-- The entry of the player you target, or point at. Again on the same one closes it.
+function PlayerJournal_OpenTarget()
+	if not ns.ready then return end
+	local id = ns.Snapshot("target", "target") or ns.Snapshot("mouseover", "target")
+	if ui and ui.frame:IsShown() and (not id or ui.tab == 1 and ui.personId == id) then
+		ui.frame:Hide()
+	elseif id then
+		ns.OpenPerson(id)
+	else
+		Open()
+		ShowTab(1)
+	end
+end
+
+-- Names for the game's Key Bindings screen; the keys are in Bindings.xml.
+BINDING_NAME_PLAYERJOURNAL_TARGET = "Open your target's entry"
+BINDING_NAME_PLAYERJOURNAL_TOGGLE = "Open the journal"
 
 SLASH_PLAYERJOURNAL1 = "/pj"
 SLASH_PLAYERJOURNAL2 = "/playerjournal"
@@ -1052,6 +1206,8 @@ SlashCmdList.PLAYERJOURNAL = function(msg)
 	msg = strtrim(msg or "")
 	if msg == "status" then
 		Status()
+	elseif msg == "target" then
+		PlayerJournal_OpenTarget()
 	elseif msg == "meter" then
 		C_CVar.SetCVar("damageMeterEnabled", "1")
 		ns.Print(ns.MeterOn() and "The game's damage meter is on. Players who attack you will now be saved."
@@ -1061,8 +1217,9 @@ SlashCmdList.PLAYERJOURNAL = function(msg)
 	else
 		-- "/pj Name" opens that person, or lists the matches.
 		local found = ns.ListPlayers(msg)
-		if not ui or not ui.frame:IsShown() then PlayerJournal_Toggle() end
+		Open()
 		ShowTab(1)
+		ui.onlyThese = nil
 		ui.peopleSearch:SetText(msg)
 		local pick = found[1]
 		for _, id in ipairs(found) do

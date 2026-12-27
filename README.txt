@@ -1,10 +1,17 @@
-PLAYER JOURNAL 0.6.0, for World of Warcraft: Forever
+PLAYER JOURNAL 0.7.0, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
   /pj Name      open that person
+  /pj target    open the player you target, or point at
   /pj meter     turn on the game's damage meter (see PVP)
   /pj status    counts, and whether the game is hiding chat right now
+
+KEYS
+  In the game's Key Bindings, under Player Journal: "Open your target's entry" and
+  "Open the journal". Neither has a key until you pick one. The first opens the
+  player you target, or else the one under your mouse, and creates their profile
+  if needed. Press it again to close the journal.
 
 WHO GETS A PROFILE
   Anyone who talks near you, whispers you, joins your group, shares your
@@ -22,6 +29,8 @@ PVP
                   kills where the game does not say who landed the blow. In
                   battlegrounds your own kills can end up here too.
   Killed by       the player who landed the killing blow on you.
+  Killed group    the player who landed the killing blow on a group member. Read
+                  after the fight, and only while the damage meter is on.
   Attacked by     players who damaged you, read after the fight. If you survive
                   this needs the game's own damage meter to be on.
   Not possible: attacks that never hurt you, and kills by your group that the
@@ -38,6 +47,18 @@ FRIENDS, AVOID, KILL ON SIGHT AND FAVORITES
   Battle.net friends count once you have been online with that character.
   "Options" can turn the automatic tags off.
 
+GANKERS
+  An enemy who kills you or a group member while 6 or more levels above the one
+  who died, or too high for the game to show a level, gets the Ganker label by
+  itself. It stands next to the other tags. The x takes it off until they do it
+  again. Duels do not count, nor do players who only hit you. When their level was
+  never seen, the kill is saved without the label.
+
+LABELS
+  "+ Add label" on a profile opens your list of labels. A person can have several.
+  Type a new one below the list; right-click one to rename or delete it. The list
+  above People filters by label. All your characters share them.
+
 HOVERING AND GROUPS
   Hover over a player who is in your journal, and the game's tooltip also shows
   their tag, the start of your note, your history together and where you last saw
@@ -45,6 +66,15 @@ HOVERING AND GROUPS
   When someone tagged Avoid or Kill on Sight is in your group, a box, a chat line
   and a sound tell you, once per group. Click the name in chat to open the profile.
   "Options" turns the hover info, the warning and the sound off separately.
+
+  Someone you ran with, whispered with, tagged, labelled or wrote a note about gets
+  a line in chat when they join your group or whisper you, once per visit. In a
+  raid or battleground it is one line for everybody. "Options" turns this off.
+
+AFTER A RUN
+  When a battleground ends or you leave a dungeon or raid, a small box offers to
+  show who was there. It goes away after a minute. The same page is on the Shared
+  runs tab for every past run. "Options" turns the box off.
 
 NOTES
   Click the note to write; it opens to its full size. Enter starts a new line.
@@ -59,17 +89,22 @@ SAVED DATA (for a later backup, sync or website tool)
 
   PlayerJournalDB
     players[id]   name, guid, class, race, faction, guild, level, note,
+                  labels = { [label] = true },
+                  ganker (true while labelled), ganks = such kills, gapMin,
+                  gapMax = levels above, gapHigh = some without a known level,
+                  high = last seen as ??, talk = last whisper, mail, trade or duel,
                   fav, tag (friend, avoid, kos, or none = no automatic tag),
                   first, last (unix time), firstPlace, lastPlace (place ids),
                   prev, prevPlace = last seen before the latest visit,
                   levels = { time, level, time, level, ... }, met = times seen,
                   messages, meetings (other entries), shared (dungeons, raids,
                   battlegrounds, arenas), groups, kills, groupKills, deaths,
-                  attacks = totals used for sorting
+                  groupDeaths, attacks = totals used for sorting
     places[id]    zone, sub, map
     runs[id]      kind (dungeon raid bg arena scenario group), name, diff, start,
                   stop, players, foes (player ids), bosses, result, char
     chars[id]     your own characters
+    labels[n]     your labels
     bnet[id]      the Battle.net friend a player belongs to
     chunks[n]     up to 500 log entries, one per line
     tail[n]       the newest entries, not yet joined into a chunk
@@ -81,4 +116,5 @@ SAVED DATA (for a later backup, sync or website tool)
           W whisper to, p party, r raid, i instance, g guild, c/Name channel,
           m mail from, M mail to, t trade, d duel, l loot, x crossed paths,
           k you killed them, K your group killed them, v they killed you,
+          V they killed a group member,
           a they attacked you, h messages the game hid and that could not be recovered

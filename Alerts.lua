@@ -1,5 +1,6 @@
 -- What the journal tells you outside its own window: lines in the tooltip of a
--- player you hover over, and a warning when a marked player is in your group.
+-- player you hover over, a warning when a marked player is in your group, and a
+-- line in chat when you meet someone again.
 local _, ns = ...
 local Plain, Look = ns.Plain, ns.Look
 local Color, Icon = Look.Color, Look.Icon
@@ -15,6 +16,12 @@ local function ShortNote(p, limit)
 	end
 	return "\"" .. s .. "\""
 end
+
+local function LabelText(id)
+	return Icon("label", 13) .. " " .. Color(Look.LABEL.hex, table.concat(ns.LabelsOf(id), ", "))
+end
+
+local function Link(id) return "|Haddon:PlayerJournal:" .. id .. "|h[" .. ns.ColorName(id) .. "]|h" end
 
 -- Hovering over or grouping with someone already counts as seeing them, so this
 -- is about the time before.
@@ -35,10 +42,11 @@ local function Lines(id)
 	local out = {}
 	local tag = ns.TagOf(id)
 	local marks = {}
-	for _, mark in ipairs({ tag or false, p.fav and "fav" or false }) do
+	for _, mark in ipairs({ p.ganker and "ganker" or false, tag or false, p.fav and "fav" or false }) do
 		if mark then marks[#marks + 1] = Icon(mark, 14) .. " " .. Color(Look.MARK[mark].hex, Look.MARK[mark].label) end
 	end
 	out[1] = #marks > 0 and table.concat(marks, "   ") or "In your journal since " .. date("%Y-%m-%d", p.first)
+	if p.labels then out[#out + 1] = LabelText(id) end
 	local note = ShortNote(p, NOTE_CHARS)
 	if note then out[#out + 1] = Color("ffe9a8", note) end
 	local together = ns.Together(id, true)
@@ -156,13 +164,110 @@ function ShowNext()
 	box:Show()
 end
 
+-- Met before -----------------------------------------------------------------------
+
+local NEW_VISIT = ns.SAME_VISIT
+
+-- "6 days ago".
+local function LongAgo(t)
+	local s = time() - t
+	for _, u in ipairs({ { 86400 * 60, 86400 * 30, "month" }, { 86400 * 14, 86400 * 7, "week" }, { 86400, 86400, "day" }, { 3600, 3600, "hour" } }) do
+		if s >= u[1] then
+			local n = math.floor(s / u[2])
+			return n .. " " .. u[3] .. (n == 1 and "" or "s") .. " ago"
+		end
+	end
+	return "less than an hour ago"
+end
+
+-- What to say about someone, or nil for people you only passed by. `last` is the
+-- latest run with them before now.
+local function Memory(id, last)
+	local p = ns.db.players[id]
+	local text
+	if last and time() - last.run.stop > NEW_VISIT then
+		local run, ago = last.run, LongAgo(last.run.stop)
+		if run.kind == "group" then
+			text = "You were in a group with " .. Link(id) .. " " .. ago .. "."
+		elseif last.foe then
+			text = "You fought against " .. Link(id) .. " in " .. run.name .. " " .. ago .. "."
+		elseif run.kind == "bg" or run.kind == "arena" then
+			text = "You were in " .. run.name .. " with " .. Link(id) .. " " .. ago .. "."
+		else
+			text = "You ran " .. run.name .. " with " .. Link(id) .. " " .. ago .. "."
+		end
+	elseif not last and p.talk and time() - p.talk > NEW_VISIT then
+		text = "You were last in touch with " .. Link(id) .. " " .. LongAgo(p.talk) .. "."
+	elseif not last and (p.note or p.labels or p.fav or p.tag and p.tag ~= "none") then
+		text = Link(id) .. " is in your journal."
+	end
+	if not text then return nil end
+	local tag = ns.TagOf(id)
+	if WARN[tag] then text = text .. " " .. Icon(tag, 13) .. " " .. Color(Look.MARK[tag].hex, Look.MARK[tag].label) end
+	if p.labels then text = text .. " " .. LabelText(id) end
+	local note = ShortNote(p, 80)
+	if note then text = text .. " " .. Color("ffe9a8", note) end
+	return text
+end
+
+-- `told` remembers whom this was looked up for already in this group.
+local function Greet(present, told)
+	local new, any = {}, false
+	for id in pairs(present) do
+		if not told[id] then
+			told[id], new[id], any = true, true, true
+		end
+	end
+	if not any or not ns.db.settings.notices then return end
+	local last = ns.LastRuns(new)
+	if not IsInRaid() then
+		for id in pairs(new) do
+			-- The warning has said more already.
+			local text = not ns.char.warned[id] and Memory(id, last[id])
+			if text then ns.Print(text) end
+		end
+		return
+	end
+	local crowd = ns.char.crowd or {} -- for the link in the line below
+	local first = not next(crowd)
+	for id in pairs(new) do
+		if Memory(id, last[id]) then crowd[id] = true end
+	end
+	ns.char.crowd = crowd
+	if not first or not next(crowd) then return end
+	-- A raid fills up over a few seconds, so the count waits for it.
+	C_Timer.After(10, function()
+		local n = 0
+		for _ in pairs(crowd) do n = n + 1 end
+		if n > 0 then
+			ns.Print("You've met " .. n .. " of these players before. |Haddon:PlayerJournal:met|h" .. Color("78d8ff", "[Show them]") .. "|h")
+		end
+	end)
+end
+
+-- Called before a whisper from someone is saved. In a conversation it stays quiet.
+function ns.CheckWhisper(id)
+	if not ns.db.settings.notices or members[id] then return end
+	local p = ns.db.players[id]
+	if p.talk and time() - p.talk <= NEW_VISIT then return end
+	local text = Memory(id, ns.LastRuns({ [id] = true })[id])
+	-- A moment later, so that it comes below the whisper.
+	if text then C_Timer.After(0.2, function() ns.Print(text) end) end
+end
+
 -- Called with everyone in your group whenever it changes. `complete` is false
 -- while the game does not know every name yet.
 function ns.CheckGroup(present, complete)
 	members = present
-	local warned = ns.char.warned or {}
-	ns.char.warned = warned -- saved, so a reload does not warn again
+	local warned, told = ns.char.warned or {}, ns.char.told or {}
+	ns.char.warned, ns.char.told = warned, told -- saved, so a reload does not repeat them
+	if not next(present) and complete then
+		ns.char.crowd = nil
+	end
 	if complete then
+		for id in pairs(told) do
+			if not present[id] then told[id] = nil end
+		end
 		for id in pairs(warned) do
 			if not present[id] then warned[id] = nil end
 		end
@@ -172,16 +277,15 @@ function ns.CheckGroup(present, complete)
 		end
 		if first and queue[1] ~= first then ShowNext() end
 	end
-	if not ns.db.settings.warn then return end
 	local new = false
-	for id in pairs(present) do
+	for id in pairs(ns.db.settings.warn and present or {}) do
 		local tag = ns.TagOf(id)
 		if WARN[tag] and not warned[id] then
 			warned[id], new = true, true
 			queue[#queue + 1] = id
 			local p = ns.db.players[id]
 			local note = ShortNote(p, 60)
-			ns.Print("|Haddon:PlayerJournal:" .. id .. "|h[" .. ns.ColorName(id) .. "]|h is in your group. "
+			ns.Print(Link(id) .. " is in your group. "
 				.. Color(Look.MARK[tag].hex, Look.MARK[tag].label) .. (note and ": " .. note or "."))
 		end
 	end
@@ -189,6 +293,7 @@ function ns.CheckGroup(present, complete)
 		ShowNext()
 		if ns.db.settings.warnSound then PlaySound(SOUNDKIT.RAID_WARNING) end
 	end
+	Greet(present, told)
 end
 
 -- You need no warning about someone you mark while already in a group with them.
@@ -198,6 +303,7 @@ end
 
 -- The name in the chat line opens the profile.
 EventRegistry:RegisterCallback("SetItemRef", function(_, link)
+	if Plain(link) == "addon:PlayerJournal:met" then return ns.OpenPeople(ns.char.crowd or {}) end
 	local id = Plain(link) and tonumber(link:match("^addon:PlayerJournal:(%d+)$"))
 	if id then ns.OpenPerson(id) end
 end, "PlayerJournal")

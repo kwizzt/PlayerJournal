@@ -72,7 +72,7 @@ def solve(f,memo):
     if 'm' in ys and ('t' in ys or 'b' in ys): # a corner and a middle stretch it, and texts sit in the middle
         print('STRETCHED',s[:40] if kind=='FontString' else kind); half=abs(ys['m']-(t if 't' in ys else b)); t,b=ys['m']-half,ys['m']+half
     memo[k]=(l,t,r,b); return memo[k]
-ICON={'AlertNew':('▲','#ffb84d'),'fav':('★','#ffd100'),'friend':('☻','#4fe08a'),'RaidTargetingIcon_8':('☠','#fff'),'pin':('⚑','#ffd100'),'Alliance':('♞','#8ab8ff'),'Horde':('♜','#ff6a5a'),'sortarrow':('▼','#ffd100'),'Question':('?','#ccc')}
+ICON={'ganker':('†','#d9a0ff'),'label':('◆','#f0dcae'),'UI-CheckBox-Check':('✓','#ffd100'),'AlertNew':('▲','#ffb84d'),'fav':('★','#ffd100'),'friend':('☻','#4fe08a'),'RaidTargetingIcon_8':('☠','#fff'),'pin':('⚑','#ffd100'),'Alliance':('♞','#8ab8ff'),'Horde':('♜','#ff6a5a'),'sortarrow':('▼','#ffd100'),'Question':('?','#ccc')}
 CLASS={'mage':'#3fc7eb','warrior':'#c69b6d','priest':'#ddd','rogue':'#d8cf50','hunter':'#aad372'}
 def icon(a,s,flip=False,gray=False,inline=False):
     m=re.match('classicon-(.*)',a)
@@ -120,12 +120,13 @@ def draw(n):
         if tpl=='PortraitFrameTemplate': put(r,'background:#1b1712;border:2px solid #6b6253;box-sizing:border-box;'); put((r[0],r[1],r[2],r[1]+22),'background:#332b20;color:#ffd100;font:500 12px/22px Inter;text-align:center;','Player Journal')
         if tpl=='SearchBoxTemplate' : put(r,'background:#0b0a08;border:1px solid #6b6253;box-sizing:border-box;color:#888;font:500 10px/20px Inter;padding-left:20px;overflow:hidden;white-space:nowrap;',html.escape(str(rg(f,'__text') or rg(rg(f,'Instructions'),'__text'))))
         if tpl=='WowStyle1DropdownTemplate':
-            ms=f.Menu(f); lab='Options' if ms[1][1].startswith('Save') else next((x[1] for x in ms.values() if x[2] is True),'')
+            ms=f.Menu(f); lab='Options' if ms[1][1].startswith('Save') else next((x[1] for x in ms.values() if len(x)>1 and x[2] is True),'')
             put(r,'background:#2a241b;border:1px solid #7a6a45;box-sizing:border-box;color:#ffd100;font:500 11px/23px Inter;padding-left:8px;overflow:hidden;white-space:nowrap;',html.escape(lab)+'<span style="position:absolute;right:6px">▾</span>')
         if tpl=='UIPanelButtonTemplate': put(r,'background:#6d1410;border:1px solid #a33;box-sizing:border-box;color:#ffd100;font:500 11px/19px Inter;text-align:center;',str(rg(f,'__text')))
+        if tpl=='InputBoxTemplate': put((r[0]-5,r[1],r[2],r[3]),'background:#0b0a08;border:1px solid #6b6253;box-sizing:border-box;')
         if tpl=='InputScrollFrameTemplate':
             put((r[0]-5,r[1]-5,r[2]+5,r[3]+5),'background:#0b0a08;border:1px solid #6b6253;box-sizing:border-box;')
-            put(r,'color:#fff;font:500 12px/14px Inter;white-space:pre-wrap;overflow:hidden;',html.escape(str(f.EditBox.GetText(f.EditBox)))); return
+            put(r,'color:#fff;font:500 12px/14px Inter;white-space:pre-wrap;overflow:hidden;',html.escape(str(f.EditBox.GetText(f.EditBox))) or '<span style="color:#888">'+str(rg(rg(f.EditBox,'Instructions'),'__text'))+'</span>'); return
         if kind=='EventFrame': put((r[0],r[1],r[0]+8,r[3]),'background:#3a3226;'); return
         kids=list((rg(f,'__kids') or L.table()).values())
         rows=rg(f,'__rows')
@@ -138,7 +139,7 @@ def draw(n):
         for t in sorted([k for k in kids if rg(k,'__kind') in('Texture','FontString')],key=lambda k:LAY.get(rg(k,'__layer'),2)): walk(t,clip)
         for k in kids:
             if rg(k,'__kind') not in('Texture','FontString') and rg(k,'__tpl')!='PanelTabButtonTemplate': walk(k,clip)
-    walk(G.NS.warning if n==8 else ui().frame,None)
+    walk(G.NS.warning if n==8 else G.NS.recap if n==14 else ui().frame,None)
     p=f'{OUT}/{n}.html'; open(p,'w').write("<meta charset=utf8><style>@font-face{font-family:Inter;src:url(file://"+FONT+")}body{margin:0;background:#35502f}</style>"+''.join(out))
     subprocess.run(['google-chrome','--headless','--no-sandbox','--disable-gpu','--hide-scrollbars','--allow-file-access-from-files',f'--screenshot={OUT}/{n}.png','--window-size=980,660','--force-device-scale-factor=1.5','file://'+os.path.abspath(p)],capture_output=True,timeout=60)
-for n in map(int,sys.argv[2:] or range(1,9)): draw(n)
+for n in map(int,sys.argv[2:] or range(1,15)): draw(n)

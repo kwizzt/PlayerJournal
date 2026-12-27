@@ -47,7 +47,27 @@ end
 
 -- Open world meetings --------------------------------------------------------
 
+-- Enemy players near you: character id -> level, until you log out. A stranger who
+-- kills someone may be out of sight by the time the death can be read.
+local levelSeen, levelsSeen = {}, 0
+
+local function NoteLevel(unit)
+	if not IsPlayerUnit(unit) then return end
+	if Plain(UnitFactionGroup(unit)) == UnitFactionGroup("player") and not Plain(UnitIsEnemy("player", unit)) then return end
+	local guid, level = Plain(UnitGUID(unit)), Plain(UnitLevel(unit))
+	if not guid or not level or level == 0 then return end
+	if not levelSeen[guid] then
+		if levelsSeen >= 500 then levelSeen, levelsSeen = {}, 0 end
+		levelsSeen = levelsSeen + 1
+	end
+	levelSeen[guid] = level
+end
+
+-- The level of someone you may not have a profile of, or -1 for "??".
+function ns.LevelSeen(guid) return levelSeen[guid] end
+
 local function Meet(unit, why)
+	NoteLevel(unit)
 	local id = ns.Snapshot(unit, why)
 	if not id or IsInInstance() or ns.InRun(ns.runId, id) then return end
 	local p = ns.db.players[id]
@@ -200,6 +220,8 @@ local function SaveChat(rule, text, name, guid, bnID, channel, ctx)
 	if rule.known and not ns.db.settings[rule.known] then return end
 	local id = ns.GetPlayer(name, guid, rule.why)
 	if not id then return end
+	-- Asked before this message counts as contact. Late messages are no news.
+	if rule.k == "w" and not rule.bnet and not ctx then ns.CheckWhisper(id) end
 	ns.RefreshPlayer(id, guid)
 	ns.Log(kind, id, text, ctx)
 end
@@ -616,8 +638,12 @@ local function CheckInstance()
 			ns.char.instance = saved
 		end
 		ns.instanceRun = saved
+		ns.RunEntered(saved)
 	else
-		if ns.instanceRun then ns.db.runs[ns.instanceRun].stop = time() end
+		if ns.instanceRun then
+			ns.db.runs[ns.instanceRun].stop = time()
+			ns.RunLeft(ns.instanceRun)
+		end
 		-- Dungeons can be walked back into. A battleground that was left is over.
 		if run and (run.kind == "bg" or run.kind == "arena") then ns.char.instance = nil end
 		ns.instanceRun = nil
@@ -665,6 +691,7 @@ ns.On("PVP_MATCH_COMPLETE", function(_, winner)
 		run.result = "Draw"
 	end
 	RequestBattlefieldScoreData()
+	ns.RunLeft(ns.instanceRun)
 end)
 
 -- Start-up --------------------------------------------------------------------

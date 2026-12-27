@@ -119,10 +119,10 @@ Fire("UNIT_DIED", "Player-1-V") Honor("Vic dies, honorable kill (9 Honor Points)
 -- killed by, with the damage meter off
 local function E(t, guid, name, spell) return {timestamp = t, sourceGUID = guid, sourceName = name, spellName = spell, amount = 40} end
 W.recap = {E(10, "Player-1-V", "Vic Tim", "Frostbolt"), E(9, "Creature-1", "Boar"), E(8, "Player-1-H2", "Second Foe"), E(7, "Player-1-V", "Vic Tim", "Fire Blast")}
-Fire("PLAYER_DEAD") Advance(5) eq(v.deaths, 1, "killed by") eq(rows{kinds = "v"}[1].text, "Killing blow: Frostbolt for 40", "killer text") eq(select(2, P("Second Foe")).attacks, 1, "helped") eq(rows{kinds = "a"}[1].text, "Hit you before you died: Melee for 40", "helper text") eq(v.attacks, nil, "killer not also attacker")
+Fire("PLAYER_DEAD") Advance(5) eq(v.deaths, 1, "killed by") eq(rows{kinds = "v"}[1].text, "Killing blow: Frostbolt for 40 (level 22 against 20)", "killer text") eq(select(2, P("Second Foe")).attacks, 1, "helped") eq(rows{kinds = "a"}[1].text, "Hit you before you died: Melee for 40", "helper text") eq(v.attacks, nil, "killer not also attacker")
 Fire("PLAYER_DEAD") Advance(1) W.recap = {E(20, "Creature-1", "Boar")} Advance(5) eq(#rows{kinds = "v"}, 1, "late recap, killed by a boar")
 Fire("PLAYER_DEAD") Advance(9) eq(#rows{kinds = "v"}, 1, "old recap not counted twice")
-W.recap = {E(30, "Pet-0-9", "Wolfie"), E(29, "Player-1-V", "Vic Tim")} Fire("PLAYER_DEAD") Advance(5) eq(rows{kinds = "v"}[1].text, "Killing blow by their pet", "pet killer")
+W.recap = {E(30, "Pet-0-9", "Wolfie"), E(29, "Player-1-V", "Vic Tim")} Fire("PLAYER_DEAD") Advance(5) eq(rows{kinds = "v"}[1].text, "Killing blow by their pet (level 22 against 20)", "pet killer")
 W.recap = {E(Secret(), Secret(), Secret(), Secret())} Fire("PLAYER_DEAD") Advance(5) eq(v.deaths, 2, "secret recap")
 -- attacked by, from the damage meter
 local function D(name, class, mob, spell, amount, pet, creature) return {spellID = spell, totalAmount = amount, creatureName = creature or "", combatSpellDetails = {unitName = name, unitClassFilename = class, isMob = mob, isPet = pet or false}} end
@@ -152,13 +152,13 @@ ui.frame.Tabs[3].__scripts.OnClick() Advance(1) assert(#ui.runs.list.__data >= 3
 SlashCmdList.PLAYERJOURNAL("vic") Advance(1) assert(ui.personFacts.__text:find("PvP: killed by you 2, by your group 4, killed you 3, attacked you 1", 1, true), ui.personFacts.__text)
 ui.personDropdown:Menu()["PvP: killed you"]() Advance(1) eq(#Entries(ui.timeline), 3, "killed-by filter") for _, r in ipairs(ui.timeline.__rows) do r.__scripts.OnEnter(r) end ui.personDropdown:Menu()["PvP: everything"]() Advance(1) eq(#Entries(ui.timeline), 10, "all PvP") ui.personDropdown:Menu()["Loot"]() Advance(1) eq(#Entries(ui.timeline), 0, "profile loot filter") ui.personDropdown:Menu()["Everything"]()
 ui.frame.Tabs[2].__scripts.OnClick() ui.search.time:Menu()["Any time"]() ui.search.place:Menu()["Everywhere"]() ui.search.category:Menu()["PvP: you killed"]() Advance(1) eq(#Entries(ui.search.list), 2, "who I killed") ui.search.category:Menu()["Loot"]() Advance(1) for _, x in ipairs(Entries(ui.search.list)) do eq(x.k, "l", "search loot filter") end ui.frame.Tabs[3].__scripts.OnClick() Advance(1)
-ui.runs.category:Menu()["Loot"]() Advance(1) for _, r in ipairs(ui.runs.list.__rows) do r.__scripts.OnClick(r) Advance(1) if #Entries(ui.runs.log) > 0 then for _, x in ipairs(Entries(ui.runs.log)) do eq(x.k, "l", "run loot filter") end for _, x in ipairs(ui.runs.log.__rows) do x.__scripts.OnEnter(x) end end end
+ui.runs.views.log.__scripts.OnClick() ui.runs.category:Menu()["Loot"]() Advance(1) for _, r in ipairs(ui.runs.list.__rows) do r.__scripts.OnClick(r) Advance(1) if #Entries(ui.runs.log) > 0 then for _, x in ipairs(Entries(ui.runs.log)) do eq(x.k, "l", "run loot filter") end for _, x in ipairs(ui.runs.log.__rows) do x.__scripts.OnEnter(x) end end end
 SlashCmdList.PLAYERJOURNAL("status")
 -- sorting: the running totals match a full recount, before and after an upgrade
 local function Totals() local s = {} for i = 1, NS.db.nextPlayer - 1 do local p = NS.db.players[i] s[#s + 1] = p and table.concat({p.messages or 0, p.meetings or 0, p.shared or 0, p.groups or 0, p.kills or 0, p.groupKills or 0, p.deaths or 0, p.attacks or 0}, "/") or "-" end return table.concat(s, " ") end
 local live = Totals()
 for _, p in pairs(NS.db.players) do p.messages, p.meetings, p.shared, p.groups = nil, nil, nil, nil end
-NS.db.schema, NS.db.settings.sort = 1, nil Boot(false) eq(Totals(), live, "upgrade recount") eq(NS.db.schema, 2, "schema") eq(NS.db.settings.sort, "recent", "default order")
+NS.db.schema, NS.db.settings.sort = 1, nil Boot(false) eq(Totals(), live, "upgrade recount") eq(NS.db.schema, 3, "schema") eq(NS.db.settings.sort, "recent", "default order")
 eq(NS.db.players[id].messages, #rows{playerId = id, kinds = "syeEwWprigcmM"}, "messages total") eq(NS.db.players[id].meetings, #rows{playerId = id, kinds = "tdx"}, "other total")
 SlashCmdList.PLAYERJOURNAL("") Advance(1) ui = NS.ui
 for _, s in ipairs(NS.SORTS) do
@@ -186,7 +186,7 @@ W.friends = {{name = Secret(), guid = Secret()}} W.bnet = {{battleTag = Secret()
 -- order, on every page, and with the limit
 local function Order(list) local last, up, down = nil, true, true for _, e in ipairs(Entries(list)) do if last then up, down = up and e.t >= last, down and e.t <= last end last = e.t end return up, down end
 for name, b in pairs({person = ui.personOrder, search = ui.search.order, run = ui.runs.order}) do
- if name == "search" then ui.search.category:Menu()["Everything"]() ui.frame.Tabs[2].__scripts.OnClick() elseif name == "run" then ui.frame.Tabs[3].__scripts.OnClick() Click(ui.runs.list.__rows[1]) end Advance(1)
+ if name == "search" then ui.search.category:Menu()["Everything"]() ui.frame.Tabs[2].__scripts.OnClick() elseif name == "run" then ui.frame.Tabs[3].__scripts.OnClick() Click(ui.runs.list.__rows[1]) Click(ui.runs.views.log) end Advance(1)
  local list = name == "person" and ui.timeline or name == "search" and ui.search.list or ui.runs.log
  eq(select(2, Order(list)), true, name .. " newest first") Click(b) eq(Order(list), true, name .. " oldest first") eq(NS.db.settings.oldest[name], true, name .. " saved") eq(b.text.__text, "Oldest first", "label") Click(b) end
 -- headings: one per place and day, runs named as such, entries follow their own heading

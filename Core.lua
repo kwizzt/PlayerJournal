@@ -1,7 +1,7 @@
 -- Shared helpers: events, "secret value" guards, and name handling.
 local ADDON, ns = ...
 
-ns.VERSION = "0.6.0"
+ns.VERSION = "0.7.0"
 
 -- The game hides some values from addons ("secret values"). Reading, comparing
 -- or saving one raises an error, so every outside value goes through here first.

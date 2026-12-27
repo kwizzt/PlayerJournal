@@ -22,11 +22,27 @@ local function id(n) return (NS.FindPlayer(n)) end
 NS.ToggleFavorite(id("Roland Ironvale")) NS.ToggleTag(id("Roland Ironvale"), "friend") NS.ToggleTag(id("Grom Skullsplitter"), "kos")
 NS.db.players[id("Roland Ironvale")].note = "Good tank, knows Deadmines well.\nOwes me 20 silver from the auction.\nPlays evenings, ask for Sunken Temple later."
 NS.db.settings.sort = "most"
+-- a ganker, labels and a battleground
+local function Sees(u) W.units.nameplate1 = u Fire("NAME_PLATE_UNIT_ADDED", "nameplate1") W.units.nameplate1 = nil end
+local V, M = {"Vexa", "Gravewhisper", "Player-1-V", "ROGUE", "Undead", "Horde", 34, "Night Harvest"}, {"Morgrath", "Duskbane", "Player-1-M", "MAGE", "Undead", "Horde", -1, "Night Harvest"}
+local function E(guid, name, spell, amount) return {timestamp = W.clock, sourceGUID = guid, sourceName = name, spellName = spell, amount = amount} end
+local function Die(u, spell, amount) W.units.target = u Fire("PLAYER_TARGET_CHANGED") W.recap = {E(u[3], u[1] .. " " .. u[2], spell, amount)} Fire("PLAYER_DEAD") Advance(200) W.units.target = nil end
+W.cvar, W.group, W.members, W.units.party1 = true, true, 2, P[2] Fire("GROUP_ROSTER_UPDATE") Advance(5) W.sub = "Raven Hill" Fire("ZONE_CHANGED") Die(M, "Fireball", 377) Die(V, "Ambush", 512)
+W.recaps[1] = {E("Player-1-V", "Vexa Gravewhisper", "Eviscerate", 604)} W.deaths[1] = {{sourceGUID = "Player-1-L", name = "Anna Lake", deathRecapID = 1}} W.combat = true Fire("UNIT_DIED", "Player-1-L") Fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 9, 1) W.combat = false Fire("PLAYER_REGEN_ENABLED") Advance(10)
+W.group, W.members, W.units.party1 = false, 0, nil Fire("GROUP_ROSTER_UPDATE") Advance(4000)
+NS.SetLabel(id("Roland Ironvale"), "good tank", true) NS.SetLabel(id("Roland Ironvale"), "crafter", true) NS.SetLabel(id("Anna Lake"), "good healer", true) NS.db.players[id("Vexa Gravewhisper")].note = "Waits near the Raven Hill graveyard."
+W.inst = {"Warsong Gulch", "pvp", 0, "", 10, 0, false, 489} Fire("PLAYER_ENTERING_WORLD", false, false) for i, p in ipairs({P[1], P[2], P[4], P[3], V}) do W.scores[i] = {name = p[1] .. " " .. p[2], guid = p[3], faction = p[6] == "Horde" and 0 or 1, classToken = p[4], raceName = p[5]} end
+for i, x in ipairs({"Hollis Marrow", "Isolde Fairweather", "Dunmor Coalhand", "Urzog Bonebreak", "Sivara Ashveil", "Tharok Mistcaller"}) do W.scores[#W.scores + 1] = {name = x, guid = "Player-1-X" .. i, faction = i > 3 and 0 or 1, classToken = ({"MAGE", "PRIEST", "HUNTER"})[i % 3 + 1], raceName = i > 3 and "Orc" or "Human"} end
+Advance(1300) Fire("PVP_MATCH_COMPLETE", 0, 60) Advance(5) W.inst = {"Elwynn Forest", "none", 0, "", 0, 0, false, 0} Fire("PLAYER_ENTERING_WORLD", false, false) Advance(3000)
+local function Run(kind) for i, r in pairs(NS.db.runs) do if r.kind == kind then return i end end end
 function Scene(n)
+ if n == 9 then NS.OpenPerson(id("Vexa Gravewhisper")) NS.ToggleTag(id("Vexa Gravewhisper"), "kos") NS.PersonChanged() elseif n == 10 then NS.OpenPerson(id("Roland Ironvale")) Advance(1) NS.ui.labelRow.add.__scripts.OnClick()
+ elseif n == 11 then NS.OpenRun(Run("dungeon")) elseif n == 12 then NS.OpenRun(Run("bg")) elseif n == 13 then local w = NS.ui.runs.who.foes.list.__rows[1] w.more.__scripts.OnClick()
+ elseif n == 14 then NS.RunLeft(Run("dungeon")) Advance(4) return end
  if n == 1 then SlashCmdList.PLAYERJOURNAL("roland") elseif n == 2 then SlashCmdList.PLAYERJOURNAL("grom")
  elseif n == 3 then SlashCmdList.PLAYERJOURNAL("roland") Advance(1) NS.ui.note:SetFocus()
  elseif n == 4 then NS.ui.frame.Tabs[2].__scripts.OnClick()
- elseif n == 5 then NS.ui.frame.Tabs[3].__scripts.OnClick() Advance(1) for _, r in ipairs(NS.ui.runs.list.__rows) do if NS.db.runs[r.data.id].kind == "dungeon" then r.__scripts.OnClick(r) end end
+ elseif n == 5 then NS.ui.frame.Tabs[3].__scripts.OnClick() Advance(1) for _, r in ipairs(NS.ui.runs.list.__rows) do if NS.db.runs[r.data.id].kind == "dungeon" then r.__scripts.OnClick(r) end end NS.ui.runs.views.log.__scripts.OnClick()
  elseif n == 6 then SlashCmdList.PLAYERJOURNAL("tilda")
  elseif n == 7 then local b = id("Pip Quickfoot") NS.ToggleTag(b, "avoid") NS.db.players[b].note = "Took the hammer in Deadmines without rolling, then left. Do not group again." NS.db.players[b].guild = "Night Shift" NS.OpenPerson(b) end
  if n == 8 then W.group, W.members = true, 3 W.units.party1, W.units.party2 = P[4], P[3] Fire("GROUP_ROSTER_UPDATE") Advance(3) return end

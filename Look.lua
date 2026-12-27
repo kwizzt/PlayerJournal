@@ -30,9 +30,11 @@ Look.MARK = {
 	friend = { hex = "4fe08a", label = "Friend", tint = "1d5c3a", dark = "0c2b1a", on = "1f6b3f" },
 	avoid = { hex = "ffb84d", label = "Avoid", tint = "6b4a12", dark = "1d1404", on = "6b4a12" },
 	kos = { hex = "ff7a45", label = "Kill on Sight", tint = "7a2410", dark = "140503", on = "7a2410" },
+	ganker = { hex = "d9a0ff", label = "Ganker", tint = "4a235e", dark = "1d0a29" },
 }
+Look.LABEL = { hex = "f0dcae", dark = "2b2416" }
 Look.TAGS = { "friend", "avoid", "kos" }
-Look.MARKS = { "fav", "friend", "avoid", "kos" }
+Look.MARKS = { "fav", "friend", "avoid", "kos", "ganker" }
 
 function Look.Faction(p) return Look.FACTION[p.faction] or Look.NO_FACTION end
 
@@ -45,6 +47,9 @@ local ART = {
 	friend = { "groupfinder-icon-friend", "Interface\\FriendsFrame\\PlusManz-Alliance" },
 	avoid = { nil, "Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew" },
 	kos = { nil, "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8" },
+	ganker = { nil, "Interface\\AddOns\\PlayerJournal\\ganker.tga" },
+	label = { nil, "Interface\\AddOns\\PlayerJournal\\label.tga" },
+	check = { nil, "Interface\\Buttons\\UI-CheckBox-Check" },
 	pin = { "waypoint-mappin-minimap-untracked", "Interface\\Icons\\INV_Misc_Map_01" },
 	Alliance = { "UI-HUD-UnitFrame-Player-PVP-AllianceIcon", "Interface\\Timer\\Alliance-Logo" },
 	Horde = { "UI-HUD-UnitFrame-Player-PVP-HordeIcon", "Interface\\Timer\\Horde-Logo" },
@@ -78,13 +83,21 @@ function Look.Icon(name, size)
 	return "|T" .. art[2] .. ":" .. size .. "|t"
 end
 
--- The icons of everything a player is marked with.
+-- The icons of everything a player is marked with, and a tag if they have a label.
 function Look.Marks(id, size)
 	local out = ""
 	for _, mark in ipairs(Look.MARKS) do
 		if ns.HasMark(id, mark) then out = out .. " " .. Look.Icon(mark, size) end
 	end
+	if ns.db.players[id].labels then out = out .. " " .. Look.Icon("label", size) end
 	return out
+end
+
+-- The color of a player's row: the strongest mark decides.
+function Look.Tint(id)
+	local tag = ns.TagOf(id)
+	if tag ~= "kos" and ns.HasMark(id, "ganker") then tag = "ganker" end
+	return tag and Look.MARK[tag].tint
 end
 
 -- Frames -----------------------------------------------------------------------
@@ -158,6 +171,43 @@ function Look.Button(parent, width, height, text, onClick)
 		self.border:Paint(on and edge or "7a6a45")
 	end
 	b:SetOn(false)
+	return b
+end
+
+-- A rounded-looking tag with a small x: SetPill(icon, text, ink, fill). The x calls
+-- onRemove, which may be left out.
+function Look.Pill(parent, onRemove)
+	local b = CreateFrame("Frame", nil, parent)
+	b:SetHeight(20)
+	b.fill = b:CreateTexture(nil, "BACKGROUND")
+	b.fill:SetAllPoints()
+	b.border = Look.Border(b, 0, 1)
+	b.text = b:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	b.text:SetPoint("LEFT", 8, 0)
+	if onRemove then
+		b.x = CreateFrame("Button", nil, b)
+		b.x:SetSize(18, 20)
+		b.x:SetPoint("RIGHT")
+		b.x.text = b.x:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+		b.x.text:SetPoint("CENTER", -2, 0)
+		local hl = b.x:CreateTexture(nil, "HIGHLIGHT")
+		hl:SetAllPoints()
+		hl:SetColorTexture(1, 1, 1, 0.15)
+		b.x:SetScript("OnClick", function()
+			PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+			onRemove(b)
+		end)
+		Look.Tip(b.x, "Remove")
+	end
+	function b:SetPill(icon, text, ink, fill)
+		self.text:SetText((icon and Look.Icon(icon, 12) .. " " or "") .. Look.Color(ink, text))
+		if self.x then self.x.text:SetText(Look.Color(ink, "x")) end
+		Look.Paint(self.fill, fill)
+		self.border:Paint(ink)
+		local width = math.ceil(self.text:GetStringWidth()) + (self.x and 28 or 16)
+		self:SetWidth(width)
+		return width
+	end
 	return b
 end
 

@@ -15,14 +15,14 @@ local db
 local byName, byGUID, placeByKey = {}, {}, {}
 
 local DEFAULTS = {
-	schema = 2,
+	schema = 3,
 	nextPlayer = 1, nextPlace = 1, nextRun = 1,
 	players = {}, places = {}, runs = {}, chars = {},
 	chunks = {}, chunkFrom = {}, chunkTo = {}, tail = {},
 	mail = {}, pending = {}, bnet = {},
-	stats = { recovered = 0, lost = 0 },
+	stats = { recovered = 0, lost = 0, groupRead = 0, groupMissed = 0 },
 	settings = { targets = true, nearby = false, general = true, guild = true, sort = "recent", lootAll = false,
-		autoTag = true, hover = true, warn = true, warnSound = true, oldest = { person = false, search = false, run = false } },
+		autoTag = true, hover = true, warn = true, warnSound = true, notices = true, recap = true, oldest = { person = false, search = false, run = false } },
 }
 
 local function Fill(target, defaults)
@@ -39,7 +39,8 @@ end
 -- Totals per player, kept up to date as entries are added, so that sorting the
 -- People list never has to read the log.
 local NOT_MESSAGE = { t = true, d = true, x = true }
-local PVP_TOTAL = { k = "kills", K = "groupKills", v = "deaths", a = "attacks" }
+local PVP_TOTAL = { k = "kills", K = "groupKills", v = "deaths", V = "groupDeaths", a = "attacks" }
+local PERSONAL = { w = true, W = true, m = true, M = true, t = true, d = true }
 
 local function Bump(id, field)
 	local p = db.players[id]
@@ -51,12 +52,18 @@ local function CountEntry(id, kind)
 	Bump(id, PVP_TOTAL[kind] or NOT_MESSAGE[kind] and "meetings" or "messages")
 end
 
+-- When you two last dealt with each other directly, not counting runs.
+local function CountContact(id, kind, t)
+	local p = PERSONAL[kind] and db.players[id]
+	if p and t > (p.talk or 0) then p.talk = t end
+end
+
 local function CountRun(id, run)
 	Bump(id, run.kind == "group" and "groups" or "shared")
 end
 
 function ns.Fights(p)
-	return (p.kills or 0) + (p.groupKills or 0) + (p.deaths or 0) + (p.attacks or 0)
+	return (p.kills or 0) + (p.groupKills or 0) + (p.deaths or 0) + (p.groupDeaths or 0) + (p.attacks or 0)
 end
 
 -- Everything between you: messages, trades, duels, meetings, runs and fights.
@@ -64,15 +71,18 @@ function ns.Interactions(p)
 	return (p.messages or 0) + (p.meetings or 0) + (p.shared or 0) + (p.groups or 0) + ns.Fights(p)
 end
 
--- Data from version 0.1.0 has no totals yet, so they are counted once.
+-- Data from an older version lacks some of the totals, so they are counted once.
 local function CountAll()
 	for _, p in pairs(db.players) do
 		p.messages, p.meetings, p.shared, p.groups = nil, nil, nil, nil
 		for _, field in pairs(PVP_TOTAL) do p[field] = nil end
 	end
 	local function Row(row)
-		local _, id, kind = ns.ParseRow(row)
-		if id then CountEntry(id, kind) end
+		local t, id, kind = ns.ParseRow(row)
+		if id then
+			CountEntry(id, kind)
+			CountContact(id, kind, t)
+		end
 	end
 	for _, chunk in ipairs(db.chunks) do
 		for row in chunk:gmatch("[^\n]+") do Row(row) end
@@ -87,12 +97,14 @@ end
 function ns.LoadStore()
 	PlayerJournalDB = PlayerJournalDB or {}
 	db = PlayerJournalDB
-	local upgrade = db.schema == 1
+	local upgrade = db.schema and db.schema < DEFAULTS.schema
 	Fill(db, DEFAULTS)
 	ns.db = db
+	-- Not part of the defaults, which would bring back the ones you delete.
+	db.labels = db.labels or { "crafter", "good healer", "good tank", "ninja looter" }
 	if upgrade then
 		CountAll()
-		db.schema = 2
+		db.schema = DEFAULTS.schema
 	end
 	for id, p in pairs(db.players) do
 		byName[p.name] = id
@@ -201,6 +213,8 @@ function ns.Update(id, info)
 	if info.faction then p.faction = info.faction end
 	if info.guildKnown then p.guild = info.guild end
 	local lvl = info.level
+	-- The game gives -1 for an enemy too high to tell, which it shows as "??".
+	if lvl and lvl ~= 0 then p.high = lvl < 0 or nil end
 	if lvl and lvl > 0 and lvl ~= p.level then
 		p.level = lvl
 		p.levels = p.levels or {}
@@ -266,6 +280,7 @@ function ns.Log(kind, player, text, ctx)
 	local tail = db.tail
 	tail[#tail + 1] = row
 	CountEntry(player, kind)
+	CountContact(player, kind, ctx.t)
 	if #tail >= CHUNK then Seal() end
 	local run = ctx.r and db.runs[ctx.r]
 	if run and ctx.t > run.stop then run.stop = ctx.t end
@@ -394,6 +409,48 @@ function ns.RunsWith(id)
 	end
 	table.sort(out, function(a, b) return a.run.start > b.run.start end)
 	return out
+end
+
+-- The latest run with each player of `set`, leaving out what you are doing now.
+-- A group and the dungeon it went to are one evening, so the dungeon is named.
+function ns.LastRuns(set)
+	local best, group = {}, {}
+	for runId, run in pairs(db.runs) do
+		if runId ~= ns.groupRun and runId ~= ns.instanceRun then
+			local into = run.kind == "group" and group or best
+			for _, list in ipairs({ run.players, run.foes }) do
+				for i = 1, #list do
+					local id = list[i]
+					if set[id] and (not into[id] or run.stop > into[id].run.stop) then
+						into[id] = { run = run, foe = list == run.foes }
+					end
+				end
+			end
+		end
+	end
+	for id, r in pairs(group) do
+		if not best[id] or best[id].run.stop < r.run.start - 60 then best[id] = r end
+	end
+	return best
+end
+
+-- How often you were together. A group and the runs it did count once.
+function ns.TimesTogether(id)
+	local runs = ns.RunsWith(id)
+	local n = 0
+	for _, r in ipairs(runs) do
+		local count = not r.foe
+		if count and r.run.kind == "group" then
+			for _, o in ipairs(runs) do
+				if o.run.kind ~= "group" and not o.foe and o.run.start <= r.run.stop and o.run.stop >= r.run.start then
+					count = false
+					break
+				end
+			end
+		end
+		if count then n = n + 1 end
+	end
+	return n, #runs
 end
 
 function ns.CountEntries()
