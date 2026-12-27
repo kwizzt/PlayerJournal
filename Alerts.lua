@@ -59,12 +59,30 @@ end
 
 local HEADING = "|TInterface\\AddOns\\PlayerJournal\\logo.tga:16|t " .. Color(Look.GOLD, "Player Journal")
 
--- A gold line beside our lines, because other addons write in the same tooltip.
-local side = GameTooltip:CreateTexture(nil, "ARTWORK")
-side:SetWidth(3)
-Look.Paint(side, "c9a24a")
-side:Hide()
-GameTooltip:HookScript("OnTooltipCleared", function() side:Hide() end)
+-- A box around our lines, because other addons write in the same tooltip. It is
+-- drawn on the tooltip itself, behind its text.
+local frame = { GameTooltip:CreateTexture(nil, "BORDER") }
+do
+	local fill = frame[1]
+	Look.Paint(fill, "c9a24a", 0.11)
+	fill:SetPoint("LEFT", 5, 0)
+	fill:SetPoint("RIGHT", -5, 0)
+	for i, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+		local line = GameTooltip:CreateTexture(nil, "BORDER", nil, 1)
+		local flat = i <= 2
+		line:SetPoint(flat and side .. "LEFT" or "TOP" .. side, fill)
+		line:SetPoint(flat and side .. "RIGHT" or "BOTTOM" .. side, fill)
+		if flat then line:SetHeight(1) else line:SetWidth(1) end
+		Look.Paint(line, "a8853c")
+		frame[i + 1] = line
+	end
+end
+
+local function ShowFrame(shown)
+	for _, part in ipairs(frame) do part:SetShown(shown) end
+end
+ShowFrame(false)
+GameTooltip:HookScript("OnTooltipCleared", function() ShowFrame(false) end)
 
 TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip, data)
 	if tooltip ~= GameTooltip or not ns.ready or not ns.db.settings.hover then return end
@@ -79,10 +97,9 @@ TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tool
 	tooltip:AddLine(HEADING)
 	local first = tooltip:NumLines()
 	for _, line in ipairs(shown.lines) do tooltip:AddLine(line, 0.79, 0.77, 0.72, true) end
-	side:ClearAllPoints()
-	side:SetPoint("TOPLEFT", tooltip:GetLeftLine(first), "TOPLEFT", -6, 0)
-	side:SetPoint("BOTTOMLEFT", tooltip:GetLeftLine(tooltip:NumLines()), "BOTTOMLEFT", -6, 0)
-	side:Show()
+	frame[1]:SetPoint("TOP", tooltip:GetLeftLine(first), "TOP", 0, 2)
+	frame[1]:SetPoint("BOTTOM", tooltip:GetLeftLine(tooltip:NumLines()), "BOTTOM", 0, -2)
+	ShowFrame(true)
 end)
 
 -- Group warning ------------------------------------------------------------------

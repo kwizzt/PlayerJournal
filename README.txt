@@ -62,7 +62,7 @@ LABELS
 HOVERING AND GROUPS
   Hover over a player who is in your journal, and the game's tooltip also shows
   their tag, the start of your note, your history together, when you met and where
-  you last saw them. The gold line shows which lines are from Player Journal.
+  you last saw them. The gold box marks the lines from Player Journal.
   When someone tagged Avoid or Kill on Sight is in your group, a box, a chat line
   and a sound tell you, once per group. Click the name in chat to open the profile.
   "Options" turns the hover info, the warning and the sound off separately.

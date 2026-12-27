@@ -2,7 +2,7 @@
 
 ## 0.8.1
 
-- The hover info now has a Player Journal heading and a gold line beside it, so you can tell it from what other addons add.
+- The hover info now has a Player Journal heading and a thin gold box around it, so you can tell it from what other addons add.
 - When you first met someone and when you last saw them are now on one line, and the empty line above is gone.
 
 ## 0.8.0

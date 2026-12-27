@@ -212,7 +212,7 @@ local tip = Hover("Player-1-A") assert(tip:find("Friend", 1, true) and tip:find(
 eq(Hover("Player-1-STRANGER"), "", "strangers unchanged") eq(Hover("Creature-0-1"), "", "no NPCs") eq(Hover(Secret()), "", "hidden id") eq(Hover(nil), "", "no id") NS.db.settings.hover = false eq(Hover("Player-1-A"), "", "hover off") NS.db.settings.hover = true
 GameTooltip.lines = {} W.tooltip({AddLine = error}, {guid = "Player-1-A"}) eq(#GameTooltip.lines, 0, "other tooltips unchanged")
 NS.db.players[id].tag, NS.db.players[id].fav, NS.db.players[id].note = nil, nil, nil Advance(2) do local t = Hover("Player-1-A") eq(GameTooltip.lines[1]:find("Player Journal", 1, true) ~= nil, true, "heading first") assert(not t:find("In your journal", 1, true) and select(2, t:gsub("First met", "")) == 1, t)
- local s = GameTooltip.side eq(s:IsShown(), true, "gold line") eq(s.__points.TOPLEFT[2], GameTooltip:GetLeftLine(1), "from the heading") eq(s.__points.BOTTOMLEFT[2], GameTooltip:GetLeftLine(#GameTooltip.lines), "to our last line") GameTooltip.cleared() eq(s:IsShown(), false, "gone with the tooltip") end
+ local s = GameTooltip.side eq(s:IsShown(), true, "box") eq(s.__points.TOP[2], GameTooltip:GetLeftLine(1), "from the heading") eq(s.__points.BOTTOM[2], GameTooltip:GetLeftLine(#GameTooltip.lines), "to our last line") GameTooltip.cleared() eq(s:IsShown(), false, "gone with the tooltip") end
 -- last seen is about the visit before this one
 local lp = NS.db.players[id] NS.Touch(id) Advance(8000) NS.Touch(id) Advance(60) NS.Touch(id) assert(Hover("Player-1-A"):find("last seen 2 h ago", 1, true), Hover("Player-1-A")) lp.prev = nil Advance(2) assert(Hover("Player-1-A"):find("First met", 1, true), "first visit") W.units.mouseover = nil
 -- group warning
