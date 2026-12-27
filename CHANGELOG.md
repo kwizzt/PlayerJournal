@@ -1,5 +1,10 @@
 # Player Journal
 
+## 0.8.0
+
+- Guild pages. Click a guild's name to see everyone you met from it, your PvP record against them and everything that happened with them.
+- New Stats tab: who you ran and talked with most, new people each week, your busiest places, guilds, opponents and milestones. It shows all your characters or only the one you are playing.
+
 ## 0.7.0
 
 - New Ganker label. It appears by itself on enemies who kill you or a group member from 6 or more levels above.

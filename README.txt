@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.7.0, for World of Warcraft: Forever
+PLAYER JOURNAL 0.8.0, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -75,6 +75,21 @@ AFTER A RUN
   When a battleground ends or you leave a dungeon or raid, a small box offers to
   show who was there. It goes away after a minute. The same page is on the Shared
   runs tab for every past run. "Options" turns the box off.
+
+GUILDS
+  Click a guild's name on a profile, in the People list, after a run or on the
+  Stats tab to open its page: the people you met from it, your PvP record against
+  them, and everything that happened with them. People count under the guild you
+  last saw them in, also for what happened before they joined it. To see everyone
+  again, clear the search box above the list, which then says <Guild name>.
+
+STATS
+  The Stats tab counts everything in your journal, for all your characters or only
+  the one you are playing. "Messages" are the lines, whispers, emotes and mail you
+  have from or to someone. A group and the dungeon it did count as one run in "You
+  ran with most", but both are in the total of shared runs. People you delete are
+  no longer counted. For one character, a person was met when that character first
+  had something with them.
 
 NOTES
   Click the note to write; it opens to its full size. Enter starts a new line.

@@ -50,7 +50,8 @@ local function BuildTall(row)
 	row.name:SetPoint("TOPLEFT", 68, -11)
 	row.sub = ns.RowText(row, "GameFontHighlightSmall")
 	row.sub:SetPoint("LEFT", row.name, "RIGHT", 8, 0)
-	row.sub:SetPoint("RIGHT", last, "LEFT", -8, 0)
+	row.guild = ns.CreateGuildLink(row)
+	row.guild:SetPoint("LEFT", row.sub, "RIGHT", 6, 0)
 	row.labels = ns.CreateLabelRow(row, 400, "+ Label")
 	row.labels:SetPoint("TOPLEFT", 68, -37)
 	row.times = ns.RowText(row, "GameFontHighlightSmall")
@@ -64,7 +65,8 @@ local function InitTall(row, d)
 	if not p then return end
 	InitBase(row, p)
 	row.name:SetText(ns.ColorName(d.id))
-	row.sub:SetText(Facts(p) .. (p.guild and "  " .. Color(Look.GOLD, "<" .. p.guild .. ">") or ""))
+	row.sub:SetText(Facts(p))
+	row.guild:SetGuild(p.guild, 535 - 68 - 14 - row.name:GetStringWidth() - row.sub:GetStringWidth())
 	for mark, b in pairs(row.marks) do ns.PaintMarkButton(b, d.id, mark) end
 	row.labels:SetPerson(d.id)
 	d.times = d.times or ns.TimesTogether(d.id)
@@ -94,7 +96,7 @@ local function History(id, p)
 	if p.groupDeaths then return "killed your group " .. p.groupDeaths end
 	if p.kills then return "killed by you " .. p.kills end
 	if p.groupKills then return "group killed " .. p.groupKills end
-	local _, met = ns.TimesTogether(id)
+	local met = #ns.RunsWith(id)
 	return met > 1 and "met " .. met .. " times" or "new"
 end
 

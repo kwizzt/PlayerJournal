@@ -58,7 +58,9 @@ local function Prepare(q)
 		f.kinds = {}
 		for c in q.kinds:gmatch(".") do f.kinds[c] = true end
 	end
-	if q.playerId then
+	if q.players then
+		f.players = q.players
+	elseif q.playerId then
 		f.players = { [q.playerId] = true }
 		f.tag = ";p" .. q.playerId .. ";"
 	elseif q.player and q.player ~= "" then
@@ -163,6 +165,33 @@ function ns.Search(q, slot, done)
 	Step()
 end
 
+-- Reads the whole log a little per frame: each(time, player, kind, place, character).
+-- Calls done() at the end, unless a newer call with the same `slot` came between.
+function ns.ReadLog(slot, each, done)
+	local token = {}
+	current[slot] = token
+	local db, i = ns.db, 1
+	local function Row(row)
+		local t, p, k, z, c = row:match("^(%d+);p(%d+);([^;]*);%d*;z(%d*);r%d*;c(%d*)")
+		if t then each(tonumber(t), tonumber(p), k, tonumber(z), tonumber(c)) end
+	end
+	local function Step()
+		if current[slot] ~= token then return end
+		local began = debugprofilestop()
+		while i <= #db.chunks do
+			for row in db.chunks[i]:gmatch("[^\n]+") do Row(row) end
+			i = i + 1
+			if debugprofilestop() - began > SLICE_MS then
+				C_Timer.After(0, Step)
+				return
+			end
+		end
+		for _, row in ipairs(db.tail) do Row(row) end
+		done()
+	end
+	Step()
+end
+
 -- Orders for the People list. `key` gives the number to sort by, largest first;
 -- players without one go last. `show` is the value printed next to each name.
 ns.SORTS = {
@@ -201,6 +230,9 @@ local function LabelMatches(p, text)
 	end
 end
 
+-- "<Guild Name>" in a search box means exactly that guild.
+function ns.GuildSearch(text) return text and text:match("^<(.+)>$") end
+
 -- Player ids in the chosen order. `text` matches name, note, guild, class and labels.
 -- `mark` keeps only players with that mark, `label` only those with that label, and
 -- `only` only the ids in that set.
@@ -208,9 +240,10 @@ function ns.ListPlayers(text, mark, label, only)
 	local players = ns.db.players
 	local out, value = {}, {}
 	local sort = ns.CurrentSort()
-	text = text and text ~= "" and text:lower() or nil
+	local guild = ns.GuildSearch(text)
+	text = not guild and text and text ~= "" and text:lower() or nil
 	for id, p in pairs(players) do
-		if mark and not ns.HasMark(id, mark) or label and not (p.labels and p.labels[label]) or only and not only[id] then
+		if mark and not ns.HasMark(id, mark) or label and not (p.labels and p.labels[label]) or only and not only[id] or guild and p.guild ~= guild then
 			-- not one of these
 		elseif not text or p.name:lower():find(text, 1, true)
 			or (p.note and p.note:lower():find(text, 1, true))

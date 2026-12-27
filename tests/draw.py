@@ -7,7 +7,7 @@ L=lupa.LuaRuntime(unpack_returned_tuples=True); L.execute(open(T+'/mock.lua').re
 G.FILES=L.table(*files); G.SRC=L.table(*[open(D+'/'+f).read() for f in files])
 rg=L.eval('function(t,k) return rawget(t,k) end')
 FONT='/usr/share/fonts/opentype/inter/Inter-Medium.otf'
-SIZE={'GameFontNormalHuge':20,'GameFontNormalLarge':16,'GameFontHighlight':12,'GameFontNormal':12,'GameFontDisable':12}
+SIZE={'GameFontNormalHuge':20,'GameFontHighlightLarge':16,'GameFontNormalLarge':16,'GameFontHighlight':12,'GameFontNormal':12,'GameFontDisable':12}
 SMALL={'small':10}
 font=functools.lru_cache(None)(lambda s:ImageFont.truetype(FONT,s))
 def size(f): return SIZE.get(rg(f,'__font'),10 if 'Small' in (rg(f,'__font') or '') else 12)
@@ -142,4 +142,4 @@ def draw(n):
     walk(G.NS.warning if n==8 else G.NS.recap if n==14 else ui().frame,None)
     p=f'{OUT}/{n}.html'; open(p,'w').write("<meta charset=utf8><style>@font-face{font-family:Inter;src:url(file://"+FONT+")}body{margin:0;background:#35502f}</style>"+''.join(out))
     subprocess.run(['google-chrome','--headless','--no-sandbox','--disable-gpu','--hide-scrollbars','--allow-file-access-from-files',f'--screenshot={OUT}/{n}.png','--window-size=980,660','--force-device-scale-factor=1.5','file://'+os.path.abspath(p)],capture_output=True,timeout=60)
-for n in map(int,sys.argv[2:] or range(1,15)): draw(n)
+for n in map(int,sys.argv[2:] or range(1,18)): draw(n)

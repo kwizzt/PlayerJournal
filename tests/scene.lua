@@ -38,6 +38,7 @@ local function Run(kind) for i, r in pairs(NS.db.runs) do if r.kind == kind then
 function Scene(n)
  if n == 9 then NS.OpenPerson(id("Vexa Gravewhisper")) NS.ToggleTag(id("Vexa Gravewhisper"), "kos") NS.PersonChanged() elseif n == 10 then NS.OpenPerson(id("Roland Ironvale")) Advance(1) NS.ui.labelRow.add.__scripts.OnClick()
  elseif n == 11 then NS.OpenRun(Run("dungeon")) elseif n == 12 then NS.OpenRun(Run("bg")) elseif n == 13 then local w = NS.ui.runs.who.foes.list.__rows[1] w.more.__scripts.OnClick()
+ elseif n == 15 then NS.OpenGuild("Night Harvest") elseif n == 16 then NS.OpenGuild("Knights of the Vale") elseif n == 17 then NS.db.chars[2] = {name = "Alt Bright", guid = "x"} NS.ui.frame.Tabs[4].__scripts.OnClick()
  elseif n == 14 then NS.RunLeft(Run("dungeon")) Advance(4) return end
  if n == 1 then SlashCmdList.PLAYERJOURNAL("roland") elseif n == 2 then SlashCmdList.PLAYERJOURNAL("grom")
  elseif n == 3 then SlashCmdList.PLAYERJOURNAL("roland") Advance(1) NS.ui.note:SetFocus()
@@ -46,4 +47,4 @@ function Scene(n)
  elseif n == 6 then SlashCmdList.PLAYERJOURNAL("tilda")
  elseif n == 7 then local b = id("Pip Quickfoot") NS.ToggleTag(b, "avoid") NS.db.players[b].note = "Took the hammer in Deadmines without rolling, then left. Do not group again." NS.db.players[b].guild = "Night Shift" NS.OpenPerson(b) end
  if n == 8 then W.group, W.members = true, 3 W.units.party1, W.units.party2 = P[4], P[3] Fire("GROUP_ROSTER_UPDATE") Advance(3) return end
- Advance(1) if NS.ui.peopleSearch.__text ~= "" then NS.ui.peopleSearch:SetText("") Advance(1) end end
+ Advance(1) if NS.ui.peopleSearch.__text ~= "" and n ~= 15 and n ~= 16 then NS.ui.peopleSearch:SetText("") Advance(1) end end

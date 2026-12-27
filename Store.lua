@@ -22,7 +22,7 @@ local DEFAULTS = {
 	mail = {}, pending = {}, bnet = {},
 	stats = { recovered = 0, lost = 0, groupRead = 0, groupMissed = 0 },
 	settings = { targets = true, nearby = false, general = true, guild = true, sort = "recent", lootAll = false,
-		autoTag = true, hover = true, warn = true, warnSound = true, notices = true, recap = true, oldest = { person = false, search = false, run = false } },
+		autoTag = true, hover = true, warn = true, warnSound = true, notices = true, recap = true, oldest = { person = false, search = false, run = false, guild = false } },
 }
 
 local function Fill(target, defaults)
@@ -47,9 +47,15 @@ local function Bump(id, field)
 	if p then p[field] = (p[field] or 0) + 1 end
 end
 
+-- The total an entry of this kind adds to.
+function ns.TotalOf(kind)
+	if kind == "l" then return nil end -- what someone picked up is not an interaction
+	return PVP_TOTAL[kind] or NOT_MESSAGE[kind] and "meetings" or "messages"
+end
+
 local function CountEntry(id, kind)
-	if kind == "l" then return end -- what someone picked up is not an interaction
-	Bump(id, PVP_TOTAL[kind] or NOT_MESSAGE[kind] and "meetings" or "messages")
+	local total = ns.TotalOf(kind)
+	if total then Bump(id, total) end
 end
 
 -- When you two last dealt with each other directly, not counting runs.
@@ -434,23 +440,43 @@ function ns.LastRuns(set)
 	return best
 end
 
--- How often you were together. A group and the runs it did count once.
-function ns.TimesTogether(id)
-	local runs = ns.RunsWith(id)
-	local n = 0
-	for _, r in ipairs(runs) do
-		local count = not r.foe
-		if count and r.run.kind == "group" then
-			for _, o in ipairs(runs) do
-				if o.run.kind ~= "group" and not o.foe and o.run.start <= r.run.stop and o.run.stop >= r.run.start then
-					count = false
-					break
+-- When you were together with each player, oldest first: { [id] = { time, ... } }.
+-- A group and the runs it did count once. `only` limits it to one player, `char`
+-- to one of your characters.
+function ns.TogetherTimes(only, char)
+	local solid, groups, out = {}, {}, {}
+	for _, run in pairs(db.runs) do
+		if not char or run.char == char then
+			local into = run.kind == "group" and groups or solid
+			for _, id in ipairs(run.players) do
+				if not only or id == only then
+					into[id] = into[id] or {}
+					table.insert(into[id], run)
 				end
 			end
 		end
-		if count then n = n + 1 end
 	end
-	return n, #runs
+	for id, list in pairs(solid) do
+		out[id] = {}
+		for i, run in ipairs(list) do out[id][i] = run.start end
+	end
+	for id, list in pairs(groups) do
+		out[id] = out[id] or {}
+		for _, g in ipairs(list) do
+			local apart = true
+			for _, run in ipairs(solid[id] or {}) do
+				if run.start <= g.stop and run.stop >= g.start then apart = false break end
+			end
+			if apart then table.insert(out[id], g.start) end
+		end
+	end
+	for _, times in pairs(out) do table.sort(times) end
+	return out
+end
+
+function ns.TimesTogether(id)
+	local times = ns.TogetherTimes(id)[id]
+	return times and #times or 0
 end
 
 function ns.CountEntries()

@@ -111,6 +111,9 @@ end
 
 local function EntryText(e)
 	if e.k == "R" then
+		if e.members then
+			return Color(Look.GRAY, e.members .. (e.members == 1 and " member" or " members") .. (e.foe and " against you" or " with you") .. ", " .. Duration(e.run))
+		end
 		return Color(Look.GRAY, (e.foe and "You were opponents" or e.run.kind == "group" and "You grouped up" or "You were in this together")
 			.. ", " .. Duration(e.run))
 	end
@@ -131,6 +134,7 @@ end
 local COLUMNS = {
 	person = { width = 606, label = 48, labelWidth = 104, text = 158 },
 	search = { width = 890, name = 48, nameWidth = 186, label = 240, labelWidth = 92, text = 338 },
+	guild = { width = 606, name = 48, nameWidth = 176, label = 230, labelWidth = 90, text = 324 },
 	run = { width = 376, name = 48, nameWidth = 210, label = 262, labelWidth = 106, text = 8, stacked = true },
 }
 
@@ -280,7 +284,7 @@ local function CreateEntryList(parent, page, onClick)
 			row.text:SetText(EntryText(e))
 			if col.name then
 				local p = ns.db.players[e.p]
-				row.name:SetText(e.k == "h" and "" or (p and Icon(p.class or "unknown", 15) .. " " or "")
+				row.name:SetText((e.k == "h" or e.k == "R") and "" or (p and Icon(p.class or "unknown", 15) .. " " or "")
 					.. ColorName(e.p) .. (p and Look.Marks(e.p, 13) or ""))
 			end
 		end
@@ -313,7 +317,8 @@ local function BuildPerson(row)
 	row.top:SetPoint("TOPRIGHT", row.right, "TOPLEFT", -5, 1)
 	row.bottom = RowText(row, "GameFontHighlightSmall")
 	row.bottom:SetPoint("BOTTOMLEFT", 46, 7)
-	row.bottom:SetPoint("BOTTOMRIGHT", -7, 7)
+	row.guild = ns.CreateGuildLink(row)
+	row.guild:SetPoint("LEFT", row.bottom, "RIGHT", 7, 0)
 end
 
 local function PaintPerson(row)
@@ -334,7 +339,7 @@ local function InitPerson(row, d)
 	row.icon:SetShown(p ~= nil)
 	row.stripe:SetShown(p ~= nil)
 	if not p then
-		row.top:SetText("") row.bottom:SetText("") row.right:SetText("")
+		row.top:SetText("") row.bottom:SetText("") row.right:SetText("") row.guild:SetGuild(nil)
 		return
 	end
 	ns.FillIn(d.id)
@@ -353,8 +358,8 @@ local function InitPerson(row, d)
 	bits[1] = LevelText(p)
 	bits[#bits + 1] = ClassName(p)
 	if #bits == 0 then bits[1] = Color(Look.GRAY, "Level and class not known yet") end
-	if p.guild then bits[#bits + 1] = " " .. Color(Look.GOLD, "<" .. p.guild .. ">") end
 	row.bottom:SetText(table.concat(bits, " "))
+	row.guild:SetGuild(p.guild, LEFT - 60 - row.bottom:GetStringWidth())
 end
 
 local function CreatePeopleList(parent, onClick)
@@ -431,14 +436,21 @@ end
 
 -- People ------------------------------------------------------------------------
 
-local ShowTab, ShowPerson, ShowRun
+local ShowTab, ShowPerson, ShowRun, Open
+
+-- For the pages in other files.
+ns.Parts = {
+	EntryList = CreateEntryList, Dropdown = CreateDropdown, CategoryMenu = CategoryMenu, KindsOf = KindsOf,
+	OrderButton = CreateOrderButton, WithHeadings = WithHeadings,
+	ShowRun = function(...) ShowRun(...) end,
+}
 
 local function RefreshPeople(keep)
 	local items = {}
 	for i, id in ipairs(ns.ListPlayers(ui.peopleSearch:GetText(), ui.only, ui.label, ui.onlyThese)) do items[i] = { id = id, main = true } end
 	ui.peopleList:Fill(items, keep)
 	ui.peopleCount:SetText(#items .. (#items == 1 and " person" or " people")
-		.. (ui.onlyThese and " you met before" or ui.label and " with this label" or ""))
+		.. (ns.GuildSearch(ui.peopleSearch:GetText()) and " from this guild" or ui.onlyThese and " you met before" or ui.label and " with this label" or ""))
 	ui.peopleAll:SetShown(ui.onlyThese ~= nil)
 	for mark, b in pairs(ui.onlyButtons) do b:SetOn(ui.only == mark, "5c4a1c", Look.GOLD) end
 end
@@ -537,7 +549,7 @@ local function RefreshBanner()
 	Look.SetIcon(b.star.icon, p.fav and "fav" or "favOff")
 	b.star.icon:SetDesaturated(not p.fav)
 	b.name:SetText(ColorName(id))
-	b.guild:SetText(p.guild and "<" .. p.guild .. ">" or "")
+	b.guild:SetGuild(p.guild)
 	-- Next to the name there is room for one of them; two go on the guild's line.
 	local both = tag ~= nil and p.ganker == true
 	local first = p.ganker and b.ganker or b.tag
@@ -585,6 +597,7 @@ function ns.PersonChanged()
 	if not ui then return end
 	if ui.tab == 1 then
 		RefreshPerson()
+		if ui.guild:IsShown() then ui.guild:Refresh() end
 		RefreshPeople(true)
 	elseif ui.tab == 3 then
 		ui.runs.who:Refresh()
@@ -609,6 +622,7 @@ function ShowPerson(id)
 	ns.CloseCard()
 	ns.FillIn(id)
 	ui.personId = id
+	ui.guild:Hide()
 	ui.person:Show()
 	RefreshPerson()
 	ui.note:SetCursorPosition(0)
@@ -673,9 +687,8 @@ local function BuildBanner(parent)
 		.. "Remove it, and it stays off until they do it again.")
 	b.tag = Look.Pill(b)
 	Look.Tip(b.tag, function() return (select(2, ns.TagOf(ui.personId))) end)
-	b.guild = b:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+	b.guild = ns.CreateGuildLink(b, "GameFontNormalLarge") -- there without a guild too, because the tags line up with it
 	b.guild:SetPoint("TOPLEFT", 84, -33)
-	b.guild:SetHeight(20) -- also when empty, because the tags line up with it
 	b.who = b:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	b.crest = b:CreateTexture(nil, "ARTWORK")
 	b.crest:SetSize(38, 38)
@@ -765,6 +778,10 @@ local function BuildPeople(page)
 	person:SetPoint("BOTTOMRIGHT")
 	person:Hide()
 	ui.person = person
+	ui.guild = ns.CreateGuildPage(page)
+	ui.guild:SetPoint("TOPLEFT", LEFT + 34, 0)
+	ui.guild:SetPoint("BOTTOMRIGHT")
+	ui.guild:Hide()
 	BuildBanner(person)
 	ui.personFacts = person:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	ui.personFacts:SetPoint("TOPLEFT", 0, -95)
@@ -812,6 +829,22 @@ local function BuildPeople(page)
 	ui.timelineEmpty = person:CreateFontString(nil, "ARTWORK", "GameFontDisable")
 	ui.timelineEmpty:SetPoint("CENTER", ui.timeline)
 	ui.timelineEmpty:SetText("Nothing recorded here yet")
+end
+
+-- The page of a guild, with its members in the list.
+function ns.OpenGuild(name)
+	if not ns.ready then return end
+	Open()
+	ShowTab(1)
+	ns.CloseCard()
+	ui.note:ClearFocus()
+	ui.personId, ui.onlyThese, ui.only, ui.label = nil, nil, nil, nil
+	ui.peopleLabel:GenerateMenu()
+	ui.person:Hide()
+	ui.guild:Show()
+	ui.guild:SetGuild(name)
+	ui.peopleSearch:SetText("<" .. name .. ">")
+	RefreshPeople()
 end
 
 -- Search -----------------------------------------------------------------------
@@ -1040,7 +1073,7 @@ local OPTIONS = {
 	{ "recap", "Offer who was there after a dungeon or battleground" },
 }
 
-local TABS = { "People", "Search", "Shared runs" }
+local TABS = { "People", "Search", "Shared runs", "Stats" }
 
 function ShowTab(n)
 	if ui.tab == n then return end
@@ -1051,9 +1084,12 @@ function ShowTab(n)
 	for i, page in ipairs(ui.pages) do page:SetShown(i == n) end
 	if n == 1 then
 		RefreshPeople(true)
+		if ui.guild:IsShown() then ui.guild:Refresh() end
 		RefreshPerson() -- the note or marks may have changed on the Shared runs page
 	elseif n == 2 then
 		RefreshSearch()
+	elseif n == 4 then
+		ui.stats:Refresh()
 	else
 		RefreshRuns(true)
 		if ui.runs.id and ui.runs.view == "who" then ui.runs.who:Refresh() end
@@ -1115,6 +1151,7 @@ local function Build()
 	BuildPeople(ui.pages[1])
 	BuildSearch(ui.pages[2])
 	BuildRuns(ui.pages[3])
+	ui.stats = ns.CreateStats(ui.pages[4])
 	f:SetScript("OnShow", function()
 		local n = ui.tab or 1
 		ui.tab = nil
@@ -1154,7 +1191,7 @@ local function Status()
 end
 
 -- For links, keys and buttons outside the window.
-local function Open()
+function Open()
 	if not ui or not ui.frame:IsShown() then PlayerJournal_Toggle() end
 end
 
