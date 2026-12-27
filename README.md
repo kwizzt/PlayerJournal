@@ -37,3 +37,7 @@ To publish a beta, add `-beta` to the tag, such as `v0.6.0-beta`. The version in
 CurseForge needs a one-time setup: save a [CurseForge API token](https://authors.curseforge.com/#/settings/api-tokens) in this repo under Settings > Secrets and variables > Actions, named `CF_API_KEY`.
 
 Until it is there, a version tag only makes the GitHub release.
+
+## License
+
+[MIT](LICENSE)
