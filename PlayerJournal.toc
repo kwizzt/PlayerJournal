@@ -6,6 +6,7 @@
 ## SavedVariables: PlayerJournalDB
 ## IconTexture: Interface\AddOns\PlayerJournal\logo.tga
 ## AddonCompartmentFunc: PlayerJournal_Toggle
+## X-Curse-Project-ID: 1907809
 
 Core.lua
 Store.lua
