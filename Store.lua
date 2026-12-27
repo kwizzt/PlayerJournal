@@ -9,6 +9,7 @@ local Plain = ns.Plain
 
 local CHUNK = 500
 ns.CHUNK = CHUNK
+ns.SAME_VISIT = 1800 -- seconds without seeing someone before it counts as a new visit
 
 local db
 local byName, byGUID, placeByKey = {}, {}, {}
@@ -21,7 +22,7 @@ local DEFAULTS = {
 	mail = {}, pending = {}, bnet = {},
 	stats = { recovered = 0, lost = 0 },
 	settings = { targets = true, nearby = false, general = true, guild = true, sort = "recent", lootAll = false,
-		autoTag = true, oldest = { person = false, search = false, run = false } },
+		autoTag = true, hover = true, warn = true, warnSound = true, oldest = { person = false, search = false, run = false } },
 }
 
 local function Fill(target, defaults)
@@ -184,6 +185,8 @@ end
 function ns.Touch(id, info)
 	local p = db.players[id]
 	local now = time()
+	-- The time before is kept, to say when you last saw someone you are with now.
+	if now - p.last > ns.SAME_VISIT then p.prev, p.prevPlace = p.last, p.lastPlace end
 	p.last = now
 	p.lastPlace = ns.placeId
 	if info then ns.Update(id, info) end

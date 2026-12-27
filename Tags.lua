@@ -1,8 +1,8 @@
--- Favorites, and the "friend" and "Kill on Sight" tags.
+-- Favorites, and the "friend", "avoid" and "Kill on Sight" tags.
 --
 -- A tag you set by hand is kept in the profile. Without one, players on your
 -- friends list count as friends, and players on Spy's list as Kill on Sight.
--- Both lists are only ever read.
+-- Both lists are only ever read. "Avoid" is only ever set by hand.
 local _, ns = ...
 local Plain = ns.Plain
 
@@ -80,7 +80,7 @@ local function AutoTag(id, p)
 	if IsFriend(id, p) then return "friend", "On your friends list" end
 end
 
--- Returns "friend", "kos" or nil, and where the tag comes from.
+-- Returns "friend", "avoid", "kos" or nil, and where the tag comes from.
 function ns.TagOf(id)
 	local p = ns.db.players[id]
 	if not p or p.tag == "none" then return nil end
@@ -98,6 +98,7 @@ function ns.ToggleTag(id, tag)
 	else
 		p.tag = want or "none"
 	end
+	ns.MarkedByHand(id)
 end
 
 function ns.ToggleFavorite(id)
@@ -105,7 +106,7 @@ function ns.ToggleFavorite(id)
 	p.fav = not p.fav or nil
 end
 
--- `mark` is "fav", "friend" or "kos".
+-- `mark` is "fav" or a tag.
 function ns.HasMark(id, mark)
 	if mark == "fav" then return ns.db.players[id].fav == true end
 	return ns.TagOf(id) == mark

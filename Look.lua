@@ -28,9 +28,11 @@ Look.GOLD = "ffd100"
 Look.MARK = {
 	fav = { hex = "ffd100", label = "Favorite" },
 	friend = { hex = "4fe08a", label = "Friend", tint = "1d5c3a", dark = "0c2b1a", on = "1f6b3f" },
+	avoid = { hex = "ffb84d", label = "Avoid", tint = "6b4a12", dark = "1d1404", on = "6b4a12" },
 	kos = { hex = "ff7a45", label = "Kill on Sight", tint = "7a2410", dark = "140503", on = "7a2410" },
 }
-Look.MARKS = { "fav", "friend", "kos" }
+Look.TAGS = { "friend", "avoid", "kos" }
+Look.MARKS = { "fav", "friend", "avoid", "kos" }
 
 function Look.Faction(p) return Look.FACTION[p.faction] or Look.NO_FACTION end
 
@@ -41,6 +43,7 @@ local ART = {
 	fav = { "auctionhouse-icon-favorite", "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1" },
 	favOff = { "auctionhouse-icon-favorite-off", "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1" },
 	friend = { "groupfinder-icon-friend", "Interface\\FriendsFrame\\PlusManz-Alliance" },
+	avoid = { nil, "Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew" },
 	kos = { nil, "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8" },
 	pin = { "waypoint-mappin-minimap-untracked", "Interface\\Icons\\INV_Misc_Map_01" },
 	Alliance = { "UI-HUD-UnitFrame-Player-PVP-AllianceIcon", "Interface\\Timer\\Alliance-Logo" },

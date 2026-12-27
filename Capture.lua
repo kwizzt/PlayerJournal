@@ -532,11 +532,14 @@ local function ScanRoster()
 		ns.groupRun, ns.char.group = nil, nil
 	end
 	local n = GetNumGroupMembers()
+	local present, complete = {}, true
 	if n > 0 then
 		local raid = IsInRaid()
 		for i = 1, raid and n or n - 1 do
-			local id = ns.Snapshot((raid and "raid" or "party") .. i, "group")
+			local unit = (raid and "raid" or "party") .. i
+			local id = ns.Snapshot(unit, "group")
 			if id then
+				present[id] = true
 				if ns.instanceRun then ns.AddToRun(ns.instanceRun, id) end
 				if home and not instanceGroup then
 					if not ns.groupRun then
@@ -550,10 +553,13 @@ local function ScanRoster()
 					end
 					ns.AddToRun(ns.groupRun, id)
 				end
+			elseif not UnitExists(unit) or UnitIsPlayer(unit) and not UnitIsUnit(unit, "player") then
+				complete = false -- a member the game cannot name yet
 			end
 		end
 	end
 	SetCurrentRun()
+	ns.CheckGroup(present, complete)
 end
 local rosterSoon = ns.Throttle(1, ScanRoster)
 ns.On("GROUP_ROSTER_UPDATE", rosterSoon)

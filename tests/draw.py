@@ -72,7 +72,7 @@ def solve(f,memo):
     if 'm' in ys and ('t' in ys or 'b' in ys): # a corner and a middle stretch it, and texts sit in the middle
         print('STRETCHED',s[:40] if kind=='FontString' else kind); half=abs(ys['m']-(t if 't' in ys else b)); t,b=ys['m']-half,ys['m']+half
     memo[k]=(l,t,r,b); return memo[k]
-ICON={'fav':('★','#ffd100'),'friend':('☻','#4fe08a'),'RaidTargetingIcon_8':('☠','#fff'),'pin':('⚑','#ffd100'),'Alliance':('♞','#8ab8ff'),'Horde':('♜','#ff6a5a'),'sortarrow':('▼','#ffd100'),'Question':('?','#ccc')}
+ICON={'AlertNew':('▲','#ffb84d'),'fav':('★','#ffd100'),'friend':('☻','#4fe08a'),'RaidTargetingIcon_8':('☠','#fff'),'pin':('⚑','#ffd100'),'Alliance':('♞','#8ab8ff'),'Horde':('♜','#ff6a5a'),'sortarrow':('▼','#ffd100'),'Question':('?','#ccc')}
 CLASS={'mage':'#3fc7eb','warrior':'#c69b6d','priest':'#ddd','rogue':'#d8cf50','hunter':'#aad372'}
 def icon(a,s,flip=False,gray=False,inline=False):
     m=re.match('classicon-(.*)',a)
@@ -138,7 +138,7 @@ def draw(n):
         for t in sorted([k for k in kids if rg(k,'__kind') in('Texture','FontString')],key=lambda k:LAY.get(rg(k,'__layer'),2)): walk(t,clip)
         for k in kids:
             if rg(k,'__kind') not in('Texture','FontString') and rg(k,'__tpl')!='PanelTabButtonTemplate': walk(k,clip)
-    walk(ui().frame,None)
+    walk(G.NS.warning if n==8 else ui().frame,None)
     p=f'{OUT}/{n}.html'; open(p,'w').write("<meta charset=utf8><style>@font-face{font-family:Inter;src:url(file://"+FONT+")}body{margin:0;background:#35502f}</style>"+''.join(out))
     subprocess.run(['google-chrome','--headless','--no-sandbox','--disable-gpu','--hide-scrollbars','--allow-file-access-from-files',f'--screenshot={OUT}/{n}.png','--window-size=980,660','--force-device-scale-factor=1.5','file://'+os.path.abspath(p)],capture_output=True,timeout=60)
-for n in map(int,sys.argv[2:] or range(1,7)): draw(n)
+for n in map(int,sys.argv[2:] or range(1,9)): draw(n)

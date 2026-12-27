@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.5.1, for World of Warcraft: Forever
+PLAYER JOURNAL 0.6.0, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -27,15 +27,24 @@ PVP
   Not possible: attacks that never hurt you, and kills by your group that the
   game does not report to you, such as far away ones.
 
-FRIENDS, KILL ON SIGHT AND FAVORITES
-  The star next to a name makes that person a favorite. The Friend and Kill on
-  Sight buttons on a profile set a tag, one at a time. The three small buttons
-  above the People list show only favorites, friends or Kill on Sight.
+FRIENDS, AVOID, KILL ON SIGHT AND FAVORITES
+  The star next to a name makes that person a favorite. The Friend, Avoid
+  and Kill on Sight buttons on a profile set a tag, one at a time. The four small
+  buttons above the People list show only the people with that mark. Avoid is for
+  people you do not want to group with again. Only you set it.
   Tags also come by themselves: Friend from your friends lists, Kill on Sight
   from the Spy addon's list for this character while Spy is running. A tag you set
   or remove yourself wins. The journal never changes those lists.
   Battle.net friends count once you have been online with that character.
   "Options" can turn the automatic tags off.
+
+HOVERING AND GROUPS
+  Hover over a player who is in your journal, and the game's tooltip also shows
+  their tag, the start of your note, your history together and where you last saw
+  them.
+  When someone tagged Avoid or Kill on Sight is in your group, a box, a chat line
+  and a sound tell you, once per group. Click the name in chat to open the profile.
+  "Options" turns the hover info, the warning and the sound off separately.
 
 NOTES
   Click the note to write; it opens to its full size. Enter starts a new line.
@@ -50,8 +59,9 @@ SAVED DATA (for a later backup, sync or website tool)
 
   PlayerJournalDB
     players[id]   name, guid, class, race, faction, guild, level, note,
-                  fav, tag (friend, kos, or none = no automatic tag),
+                  fav, tag (friend, avoid, kos, or none = no automatic tag),
                   first, last (unix time), firstPlace, lastPlace (place ids),
+                  prev, prevPlace = last seen before the latest visit,
                   levels = { time, level, time, level, ... }, met = times seen,
                   messages, meetings (other entries), shared (dungeons, raids,
                   battlegrounds, arenas), groups, kills, groupKills, deaths,

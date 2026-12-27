@@ -1,5 +1,11 @@
 # Player Journal
 
+## 0.6.0
+
+- Hover over a player to see their tag, your note and your history together in the game's tooltip.
+- A warning when someone you marked is in your group.
+- New Avoid tag, for people on your own side you don't want to group with again.
+
 ## 0.5.1
 
 - New logo, as the addon icon and in the corner of the window.

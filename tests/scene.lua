@@ -27,5 +27,7 @@ function Scene(n)
  elseif n == 3 then SlashCmdList.PLAYERJOURNAL("roland") Advance(1) NS.ui.note:SetFocus()
  elseif n == 4 then NS.ui.frame.Tabs[2].__scripts.OnClick()
  elseif n == 5 then NS.ui.frame.Tabs[3].__scripts.OnClick() Advance(1) for _, r in ipairs(NS.ui.runs.list.__rows) do if NS.db.runs[r.data.id].kind == "dungeon" then r.__scripts.OnClick(r) end end
- elseif n == 6 then SlashCmdList.PLAYERJOURNAL("tilda") end
+ elseif n == 6 then SlashCmdList.PLAYERJOURNAL("tilda")
+ elseif n == 7 then local b = id("Pip Quickfoot") NS.ToggleTag(b, "avoid") NS.db.players[b].note = "Took the hammer in Deadmines without rolling, then left. Do not group again." NS.db.players[b].guild = "Night Shift" NS.OpenPerson(b) end
+ if n == 8 then W.group, W.members = true, 3 W.units.party1, W.units.party2 = P[4], P[3] Fire("GROUP_ROSTER_UPDATE") Advance(3) return end
  Advance(1) if NS.ui.peopleSearch.__text ~= "" then NS.ui.peopleSearch:SetText("") Advance(1) end end

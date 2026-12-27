@@ -31,6 +31,7 @@ local function ColorName(id)
 	if not p then return "|cff888888(deleted)|r" end
 	return "|c" .. ClassColor(p) .. p.name .. "|r"
 end
+ns.ColorName = ColorName
 
 local function ClassName(p)
 	return p.class and (LOCALIZED_CLASS_NAMES_MALE[p.class] or p.class)
@@ -41,6 +42,7 @@ local function PlaceText(id)
 	if not pl then return nil end
 	return pl.sub and (pl.sub .. ", " .. pl.zone) or pl.zone
 end
+ns.PlaceText = PlaceText
 
 local function RunText(run)
 	local name = run.kind == "group" and "Group" or run.name
@@ -58,6 +60,7 @@ local function Ago(t)
 	if s < 86400 * 60 then return math.floor(s / 86400) .. " d ago" end
 	return date("%Y-%m-%d", t)
 end
+ns.Ago = Ago
 
 local function Duration(run)
 	local m = math.max(1, math.floor((run.stop - run.start) / 60 + 0.5))
@@ -441,6 +444,47 @@ local function RefreshTimeline()
 	end)
 end
 
+-- "3 dungeons, 1 group", or nil. `before` leaves out what you are doing together now.
+function ns.Together(id, before)
+	local n = {}
+	for _, r in ipairs(ns.RunsWith(id)) do
+		if not before or r.id ~= ns.groupRun and r.id ~= ns.instanceRun then
+			n[r.run.kind] = (n[r.run.kind] or 0) + 1
+		end
+	end
+	local out = {}
+	for _, c in ipairs({
+		{ "dungeon", "dungeon", "dungeons" }, { "raid", "raid", "raids" },
+		{ "bg", "battleground", "battlegrounds" }, { "arena", "arena match", "arena matches" },
+		{ "group", "group", "groups" },
+	}) do
+		local v = n[c[1]]
+		if v then out[#out + 1] = v .. " " .. (v == 1 and c[2] or c[3]) end
+	end
+	return #out > 0 and table.concat(out, ", ") or nil
+end
+
+-- "killed by you 2, attacked you 1", or nil.
+function ns.PvPText(p)
+	local out = {}
+	for _, c in ipairs({
+		{ p.kills, "killed by you " }, { p.groupKills, "by your group " },
+		{ p.deaths, "killed you " }, { p.attacks, "attacked you " },
+	}) do
+		if c[1] then out[#out + 1] = c[2] .. c[1] end
+	end
+	return #out > 0 and table.concat(out, ", ") or nil
+end
+
+-- "Level 23 Human Warrior".
+function ns.WhoText(p)
+	local who = {}
+	if p.level then who[#who + 1] = "Level " .. p.level end
+	if p.race then who[#who + 1] = p.race end
+	if p.class then who[#who + 1] = "|c" .. ClassColor(p) .. ClassName(p) .. "|r" end
+	return #who > 0 and table.concat(who, " ") or Color(Look.GRAY, "Level and class not known yet")
+end
+
 local function PersonFacts(id, p)
 	local first = "First met " .. When(p.first)
 	if PlaceText(p.firstPlace) then first = first .. " in " .. PlaceText(p.firstPlace) end
@@ -448,28 +492,9 @@ local function PersonFacts(id, p)
 	if p.formerly then first = first .. "  (formerly " .. p.formerly .. ")" end
 	local last = "Last seen " .. Ago(p.last)
 	if PlaceText(p.lastPlace) then last = last .. " in " .. PlaceText(p.lastPlace) end
-	local n = {}
-	for _, r in ipairs(ns.RunsWith(id)) do n[r.run.kind] = (n[r.run.kind] or 0) + 1 end
-	local counts = {}
-	for _, c in ipairs({
-		{ "dungeon", "dungeon run", "dungeon runs" }, { "raid", "raid", "raids" },
-		{ "bg", "battleground", "battlegrounds" }, { "arena", "arena match", "arena matches" },
-		{ "group", "group", "groups" },
-	}) do
-		local v = n[c[1]]
-		if v then counts[#counts + 1] = v .. " " .. (v == 1 and c[2] or c[3]) end
-	end
-	local lines = { first, last, #counts > 0 and "Shared: " .. table.concat(counts, ", ") or "No shared runs yet" }
-	if ns.Fights(p) > 0 then
-		local f = {}
-		for _, c in ipairs({
-			{ p.kills, "killed by you " }, { p.groupKills, "by your group " },
-			{ p.deaths, "killed you " }, { p.attacks, "attacked you " },
-		}) do
-			if c[1] then f[#f + 1] = c[2] .. c[1] end
-		end
-		lines[4] = "PvP: " .. table.concat(f, ", ")
-	end
+	local together, pvp = ns.Together(id), ns.PvPText(p)
+	local lines = { first, last, together and "Shared: " .. together or "No shared runs yet" }
+	if pvp then lines[4] = "PvP: " .. pvp end
 	return table.concat(lines, "\n")
 end
 
@@ -479,7 +504,8 @@ local function RefreshBanner()
 	local side, tag = Look.Faction(p), ns.TagOf(id)
 	Look.Paint(b.fill, tag == "kos" and side.dark or side.fill)
 	b.border:Paint(side.edge)
-	b.ring:SetShown(tag == "friend")
+	b.ring:SetShown(tag == "friend" or tag == "avoid")
+	if tag then b.ring:Paint(Look.MARK[tag].hex) end
 	b.halo:SetShown(tag == "friend")
 	b.corners:SetShown(tag == "kos")
 	Look.SetIcon(b.icon, p.class or "unknown")
@@ -489,11 +515,7 @@ local function RefreshBanner()
 	b.name:SetText(ColorName(id))
 	b.guild:SetText(p.guild and "<" .. p.guild .. ">" or "")
 	b.who:SetPoint("TOPLEFT", 84, p.guild and -57 or -40)
-	local who = {}
-	if p.level then who[#who + 1] = "Level " .. p.level end
-	if p.race then who[#who + 1] = p.race end
-	if p.class then who[#who + 1] = "|c" .. ClassColor(p) .. ClassName(p) .. "|r" end
-	b.who:SetText(#who > 0 and table.concat(who, " ") or Color(Look.GRAY, "Level and class not known yet"))
+	b.who:SetText(ns.WhoText(p))
 	b.tag:SetShown(tag ~= nil)
 	if tag then
 		local m = Look.MARK[tag]
@@ -505,7 +527,7 @@ local function RefreshBanner()
 	b.side:SetText(p.faction and Color(side.ink, (p.faction == "Horde" and FACTION_HORDE or FACTION_ALLIANCE or p.faction):upper()) or "")
 	b.crest:SetShown(p.faction ~= nil)
 	if p.faction then Look.SetIcon(b.crest, p.faction) end
-	for _, t in ipairs({ "friend", "kos" }) do
+	for _, t in ipairs(Look.TAGS) do
 		ui.tagButtons[t]:SetOn(tag == t, Look.MARK[t].on, Look.MARK[t].hex)
 	end
 end
@@ -565,7 +587,6 @@ local function BuildBanner(parent)
 	b.fill:SetAllPoints()
 	b.border = Look.Border(b, 0, 2)
 	b.ring = Look.Border(b, 3, 3)
-	b.ring:Paint(Look.MARK.friend.hex)
 	b.halo = Look.Border(b, 6, 3)
 	b.halo:Paint(Look.MARK.friend.hex, 0.3)
 	b.corners = Look.Corners(b, 5, 22, 4, Look.MARK.kos.hex)
@@ -611,7 +632,7 @@ end
 
 local function BuildNote(person)
 	local label = person:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-	label:SetPoint("TOPLEFT", 0, -168)
+	label:SetPoint("TOPLEFT", 0, -186)
 	label:SetText("Your note")
 	ui.noteToggle = Look.Button(person, 58, 17, "", function()
 		if ui.noteOpen then ui.note:ClearFocus() end
@@ -621,7 +642,7 @@ local function BuildNote(person)
 
 	local box = CreateFrame("ScrollFrame", nil, person, "InputScrollFrameTemplate")
 	ui.noteBox = box
-	box:SetPoint("TOPLEFT", 73, -169)
+	box:SetPoint("TOPLEFT", 73, -187)
 	box:SetSize(548, NOTE_H)
 	box.CharCount:Hide()
 	local note = box.EditBox
@@ -643,7 +664,7 @@ end
 local function BuildPeople(page)
 	ui.peopleSearch = CreateSearch(page, "Name, guild, class or note", LEFT - 10, function() RefreshPeople() end)
 	ui.peopleSearch:SetPoint("TOPLEFT", 8, 0)
-	ui.peopleSort = CreateDropdown(page, 152, function(root)
+	ui.peopleSort = CreateDropdown(page, 124, function(root)
 		for _, s in ipairs(ns.SORTS) do
 			root:CreateRadio(s.label, function() return ns.CurrentSort() == s end, function()
 				ns.db.settings.sort = s.id
@@ -658,7 +679,7 @@ local function BuildPeople(page)
 			ui.only = ui.only ~= mark and mark or nil
 			RefreshPeople()
 		end)
-		b:SetPoint("TOPLEFT", 130 + i * 30, -27)
+		b:SetPoint("TOPLEFT", 100 + i * 30, -27)
 		Look.Tip(b, "Show only: " .. Look.MARK[mark].label)
 		ui.onlyButtons[mark] = b
 	end
@@ -681,17 +702,17 @@ local function BuildPeople(page)
 	ui.personFacts:SetSpacing(4)
 
 	ui.tagButtons = {}
-	for i, tag in ipairs({ "friend", "kos" }) do
-		local b = Look.Button(person, 114, 21, Icon(tag, 13) .. " " .. Look.MARK[tag].label, function()
+	for i, tag in ipairs(Look.TAGS) do
+		local b = Look.Button(person, 114, 20, Icon(tag, 13) .. " " .. Look.MARK[tag].label, function()
 			ns.ToggleTag(ui.personId, tag)
 			MarksChanged()
 		end)
-		b:SetPoint("TOPRIGHT", 0, -70 - i * 23)
+		b:SetPoint("TOPRIGHT", 0, -70 - i * 22)
 		ui.tagButtons[tag] = b
 	end
 	local del = CreateFrame("Button", nil, person, "UIPanelButtonTemplate")
-	del:SetSize(114, 21)
-	del:SetPoint("TOPRIGHT", 0, -139)
+	del:SetSize(114, 20)
+	del:SetPoint("TOPRIGHT", 0, -158)
 	del:SetText("Delete profile")
 	del:SetScript("OnClick", function()
 		StaticPopup_Show("PLAYERJOURNAL_DELETE", ns.db.players[ui.personId].name, nil, ui.personId)
@@ -916,6 +937,9 @@ local OPTIONS = {
 	{ "guild", "Keep guild chat from people I already met" },
 	{ "lootAll", "Also keep grey and white loot" },
 	{ "autoTag", "Tag friends and Spy's Kill on Sight list automatically" },
+	{ "hover", "Show journal info when I hover over a player" },
+	{ "warn", "Warn me about marked players in my group" },
+	{ "warnSound", "Play a sound with the warning" },
 }
 
 local TABS = { "People", "Search", "Shared runs" }
@@ -1012,6 +1036,13 @@ local function Status()
 		or "|cffff6060not saved|r, because the game's damage meter is off. Type /pj meter to turn it on") .. ".")
 	local spy = ns.SpyCount()
 	ns.Print("Spy's Kill on Sight list: " .. (spy and spy .. (spy == 1 and " player" or " players") or "not found, Spy is not running") .. ".")
+end
+
+-- For links and buttons outside the window.
+function ns.OpenPerson(id)
+	if not ns.ready or not ns.db.players[id] then return end
+	if not ui or not ui.frame:IsShown() then PlayerJournal_Toggle() end
+	ShowPerson(id)
 end
 
 SLASH_PLAYERJOURNAL1 = "/pj"

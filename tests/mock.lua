@@ -97,7 +97,7 @@ ScrollUtil = {InitScrollBoxListWithScrollBar = function(b, _, v) b.__view = v en
 ScrollBoxConstants = {RetainScrollPosition = true}
 PanelTemplates_SetNumTabs = function() end PanelTemplates_SetTab = function() end
 UISpecialFrames, StaticPopupDialogs, SlashCmdList, SOUNDKIT = {}, {}, {}, {}
-PlaySound = function() end
+PlaySound = function(s) if s == "alarm" then W.alarms = (W.alarms or 0) + 1 end end SOUNDKIT.RAID_WARNING = "alarm"
 StaticPopup_Show = function(w, _, _, d) StaticPopupDialogs[w].OnAccept(nil, d) end
 RAID_CLASS_COLORS = {MAGE = {colorStr = "ff3fc7eb"}, WARRIOR = {colorStr = "ffc69b6d"}}
 LOCALIZED_CLASS_NAMES_MALE = {MAGE = "Mage", WARRIOR = "Warrior"}
@@ -144,6 +144,9 @@ C_FriendList = {GetNumFriends = function() return #W.friends end, GetFriendInfoB
 BNGetNumFriends = function() return #W.bnet end
 C_Texture = {GetAtlasInfo = function(a) return W.atlas and {} or nil end}
 GetClassAtlas = function(c) return "classicon-" .. c end
+UnitIsUnit = function(a, b) return W.units[a] ~= nil and W.units[a] == W.units[b] end
+TooltipDataProcessor = {AddTooltipPostCall = function(t, f) assert(t == 2) W.tooltip = f end}
+EventRegistry = {RegisterCallback = function(_, e, f, o) assert(e == "SetItemRef") W.link = function(l) f(o, l) end end}
 FACTION_ALLIANCE, FACTION_HORDE = "Alliance", "Horde"
 C_BattleNet = {GetFriendAccountInfo = function(i) return W.bnet[i] end, GetFriendNumGameAccounts = function(i) return #W.bnet[i].games end, GetFriendGameAccountInfo = function(i, j) return W.bnet[i].games[j] end,
  GetAccountInfoByID = function() return {gameAccountInfo = {characterName = "Bnet Friend", playerGuid = "Player-1-BN"}} end}
@@ -165,7 +168,7 @@ GetSendMailItem = function() end GetSendMailMoney = function() return 0 end GetS
 SendMail = function() end StartDuel = function() end InboxFrame_OnClick = function() end
 hooksecurefunc = function(n, f) local o = _G[n] _G[n] = function(...) o(...) f(...) end end
 COMBATLOG_HONORGAIN = "%s dies, honorable kill Rank: %s (Estimated Honor Points: %d)" COMBATLOG_HONORGAIN_NO_RANK = "%s dies, honorable kill (%d Honor Points)" UNKNOWN = "Unknown"
-Enum = {DamageMeterType = {DamageDone = 0, DamageTaken = 7}}
+Enum = {TooltipDataType = {Unit = 2}, DamageMeterType = {DamageDone = 0, DamageTaken = 7}}
 W.cvar, W.fights = false, {}
 InCombatLockdown = function() return W.combat or false end
 C_CVar = {GetCVarBool = function() return W.cvar end, SetCVar = function(_, v) W.cvar = v == "1" end}

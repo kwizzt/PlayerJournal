@@ -204,6 +204,28 @@ Chat("YELL", "hi", "Soon Known", "Player-1-SK") W.known["Player-1-SK"] = {"Soon"
 -- without the newer artwork the window still opens
 W.atlas = false NS.Look.ART.fav.atlas, NS.Look.ART.Alliance.atlas = nil, nil SlashCmdList.PLAYERJOURNAL("roland") Advance(1) eq(ui.banner.crest.__atlas, "Interface\\Timer\\Alliance-Logo", "fallback crest") W.atlas = true NS.Look.ART.Alliance.atlas = nil
 ui.peopleSearch:SetText("") Advance(1)
+-- hover info
+NS.db.bnet = {}
+local function Hover(guid) GameTooltip.lines = {} W.tooltip(GameTooltip, {guid = guid}) return table.concat(GameTooltip.lines, "\n") end
+W.units.mouseover = {"Roland", "Ironvale", "Player-1-A", "WARRIOR", "Human", "Alliance", 24} NS.db.players[id].note = "Great tank.\n\nBrings" .. (" ünïcode"):rep(30) NS.db.players[id].fav = true NS.db.players[id].tag = "friend" Advance(2)
+local tip = Hover("Player-1-A") assert(tip:find("Friend", 1, true) and tip:find("Favorite", 1, true) and tip:find("Together: 2 dungeons, 1 group", 1, true), tip) assert(tip:find('"Great tank. Brings', 1, true) and tip:find('..."', 1, true), "note on one line, cut") assert(not tip:find("[\195]%.") , "no half characters")
+eq(Hover("Player-1-STRANGER"), "", "strangers unchanged") eq(Hover("Creature-0-1"), "", "no NPCs") eq(Hover(Secret()), "", "hidden id") eq(Hover(nil), "", "no id") NS.db.settings.hover = false eq(Hover("Player-1-A"), "", "hover off") NS.db.settings.hover = true
+GameTooltip.lines = {} W.tooltip({AddLine = error}, {guid = "Player-1-A"}) eq(#GameTooltip.lines, 0, "other tooltips unchanged")
+NS.db.players[id].tag, NS.db.players[id].fav, NS.db.players[id].note = nil, nil, nil Advance(2) assert(Hover("Player-1-A"):find("In your journal since", 1, true), "no tag")
+-- last seen is about the visit before this one
+local lp = NS.db.players[id] NS.Touch(id) Advance(8000) NS.Touch(id) Advance(60) NS.Touch(id) assert(Hover("Player-1-A"):find("Last seen 2 h ago", 1, true), Hover("Player-1-A")) lp.prev = nil Advance(2) assert(Hover("Player-1-A"):find("First met", 1, true), "first visit") W.units.mouseover = nil
+-- group warning
+local function Group(...) local n = 0 for i = 1, 4 do W.units["party" .. i] = nil end for i, u in ipairs({...}) do W.units["party" .. i] = u n = i end W.group, W.members = n > 0, n > 0 and n + 1 or 0 Fire("GROUP_ROSTER_UPDATE") Advance(2) end
+local RO, BA, GO = {"Roland", "Ironvale", "Player-1-A", "WARRIOR", "Human", "Alliance", 24}, {"Bad", "Apple", "Player-1-BA", "MAGE", "Human", "Alliance", 20, "Rotten"}, {"Good", "Egg", "Player-1-GE", "MAGE", "Human", "Alliance", 20}
+Group(RO, BA, GO) eq(NS.warning, nil, "nobody marked") local bad = P("Bad Apple") NS.ToggleTag(bad, "avoid") Fire("GROUP_ROSTER_UPDATE") Advance(2) eq(NS.warning, nil, "no warning about someone just marked") Group() W.alarms, W.prints = 0, {}
+NS.db.players[bad].note = "Took the hammer" Group(RO, BA) local w = NS.warning eq(w:IsShown(), true, "warns") eq(W.alarms, 1, "one sound") assert(w.title.__text:find("Someone you avoid", 1, true) and w.name.__text:find("Bad Apple", 1, true) and w.text.__text:find("Took the hammer", 1, true), "says who and why") local all, before = NS.Together(bad), NS.Together(bad, true) eq(tonumber(all:match("(%d+) group")) - tonumber((before or "0 group"):match("(%d+) group")), 1, "the group just joined is not history") assert(W.prints[1]:find("|Haddon:PlayerJournal:" .. bad .. "|h", 1, true), "chat line")
+Click(w.ok) eq(w:IsShown(), false, "closed") Group(RO, BA, GO) eq(w:IsShown(), false, "once per group") eq(W.alarms, 1, "no second sound") Boot(false) eq(NS.warning, nil, "not again after a reload")
+Group(RO, GO) Group(RO, BA) w = NS.warning eq(w:IsShown(), true, "again when they come back") Group(RO) eq(w:IsShown(), false, "goes away when they leave") Group()
+NS.ToggleTag(id, "kos") Group(RO, BA) eq(w:IsShown(), true, "two at once") local t1 = w.name.__text assert(w.ok.text.__text:find("Next (1 more)", 1, true), w.ok.text.__text) Click(w.ok) assert(w:IsShown() and w.name.__text ~= t1, "the second") eq(w.ok.text.__text, "OK", "last one") Click(w.open) eq(w:IsShown(), false, "done") eq(NS.db.players[NS.ui.personId].name, w.name.__text:match("|c%x%x%x%x%x%x%x%x(.-)|r"), "opens that profile")
+Group() NS.db.settings.warnSound = false W.alarms = 0 Group(BA) eq(W.alarms, 0, "sound off") eq(w:IsShown(), true, "still warns") Group() NS.db.settings.warn = false Group(BA) eq(w:IsShown(), false, "warning off") NS.db.settings.warn, NS.db.settings.warnSound = true, true Group()
+Group(BA) W.units.party1 = {Secret(), Secret(), Secret(), Secret(), Secret(), Secret(), Secret(), Secret()} Fire("GROUP_ROSTER_UPDATE") Advance(2) eq(w:IsShown(), true, "a name the game hides for a moment changes nothing") Group()
+W.link("addon:PlayerJournal:" .. bad) eq(NS.ui.personId, bad, "chat link opens the profile") W.link("addon:Other:1") W.link("item:1") eq(NS.ui.banner.ring[1]:IsShown(), true, "avoid has its own ring")
+ui = NS.ui NS.ToggleTag(id, "kos") ui.peopleSearch:SetText("") Click(ui.onlyButtons.avoid) eq(#ui.peopleList.__data, 1, "avoid filter") Click(ui.onlyButtons.avoid) Click(ui.tagButtons.avoid) eq(NS.TagOf(bad), nil, "avoid off by button")
 -- delete
 NS.ReplaceRow("nope", "x") SlashCmdList.PLAYERJOURNAL("roland") StaticPopup_Show("PLAYERJOURNAL_DELETE", "", nil, id) eq(NS.db.players[id], nil, "deleted") eq(#rows{text = "psst"}, 0, "messages deleted")
 for _, x in pairs(NS.db.runs) do for _, v in ipairs(x.players) do assert(v ~= id, "still in run") end end
