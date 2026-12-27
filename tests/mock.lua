@@ -94,6 +94,8 @@ CreateFrame = New
 UIParent = New("Frame")
 DEFAULT_CHAT_FRAME = {AddMessage = function(_, m) table.insert(W.prints, m) end}
 GameTooltip = setmetatable({lines = {}}, {__index = function() return function() end end})
+GameTooltip.NumLines = function(s) return #s.lines end GameTooltip.GetLeftLine = function(s, n) assert(s.lines[n], "no such line") local f = rawget(s, n) or New("FontString") rawset(s, n, f) return f end
+GameTooltip.CreateTexture = function(s) s.side = New("Texture") return s.side end GameTooltip.HookScript = function(s, k, f) assert(k == "OnTooltipCleared") s.cleared = f end
 GameTooltip.AddLine = function(s, t) assert(type(t) == "string") table.insert(s.lines, t) end
 CreateDataProvider = function(t) return t end
 CreateScrollBoxListLinearView = function() local v = {} v.SetElementExtent = function(_, h) v.height = function() return h end end v.SetElementExtentCalculator = function(_, f) v.height = f end v.SetElementInitializer = function(_, _, f) v.init = f end return v end

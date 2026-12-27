@@ -30,7 +30,7 @@ local function LastSeen(p)
 	if time() - t < ns.SAME_VISIT then t, place = p.prev, p.prevPlace end
 	if not t then return "First met " .. ns.Ago(p.first) end
 	place = ns.PlaceText(place)
-	return "Last seen " .. ns.Ago(t) .. (place and " in " .. place or "")
+	return "First met " .. date("%Y-%m-%d", p.first) .. ", last seen " .. ns.Ago(t) .. (place and " in " .. place or "")
 end
 
 -- Tooltip ----------------------------------------------------------------------
@@ -45,7 +45,7 @@ local function Lines(id)
 	for _, mark in ipairs({ p.ganker and "ganker" or false, tag or false, p.fav and "fav" or false }) do
 		if mark then marks[#marks + 1] = Icon(mark, 14) .. " " .. Color(Look.MARK[mark].hex, Look.MARK[mark].label) end
 	end
-	out[1] = #marks > 0 and table.concat(marks, "   ") or "In your journal since " .. date("%Y-%m-%d", p.first)
+	if #marks > 0 then out[1] = table.concat(marks, "   ") end
 	if p.labels then out[#out + 1] = LabelText(id) end
 	local note = ShortNote(p, NOTE_CHARS)
 	if note then out[#out + 1] = Color("ffe9a8", note) end
@@ -57,6 +57,15 @@ local function Lines(id)
 	return out
 end
 
+local HEADING = "|TInterface\\AddOns\\PlayerJournal\\logo.tga:16|t " .. Color(Look.GOLD, "Player Journal")
+
+-- A gold line beside our lines, because other addons write in the same tooltip.
+local side = GameTooltip:CreateTexture(nil, "ARTWORK")
+side:SetWidth(3)
+Look.Paint(side, "c9a24a")
+side:Hide()
+GameTooltip:HookScript("OnTooltipCleared", function() side:Hide() end)
+
 TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip, data)
 	if tooltip ~= GameTooltip or not ns.ready or not ns.db.settings.hover then return end
 	local guid = data and Plain(data.guid)
@@ -67,8 +76,13 @@ TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tool
 	if shown.id ~= id or GetTime() - shown.at > 1 then
 		shown = { id = id, at = GetTime(), lines = Lines(id) }
 	end
-	tooltip:AddLine(" ")
+	tooltip:AddLine(HEADING)
+	local first = tooltip:NumLines()
 	for _, line in ipairs(shown.lines) do tooltip:AddLine(line, 0.79, 0.77, 0.72, true) end
+	side:ClearAllPoints()
+	side:SetPoint("TOPLEFT", tooltip:GetLeftLine(first), "TOPLEFT", -6, 0)
+	side:SetPoint("BOTTOMLEFT", tooltip:GetLeftLine(tooltip:NumLines()), "BOTTOMLEFT", -6, 0)
+	side:Show()
 end)
 
 -- Group warning ------------------------------------------------------------------
