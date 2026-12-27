@@ -1,0 +1,144 @@
+"""Draws the addon's window as the simulated game laid it out: python3 draw.py OUTDIR"""
+import lupa.lua51 as lupa, os, sys, re, html, subprocess, functools
+from PIL import ImageFont
+T=os.path.dirname(os.path.abspath(__file__)); D=os.path.dirname(T); OUT=sys.argv[1]; os.makedirs(OUT,exist_ok=True)
+files=[l.strip() for l in open(D+'/PlayerJournal.toc') if l.strip().endswith('.lua')]
+L=lupa.LuaRuntime(unpack_returned_tuples=True); L.execute(open(T+'/mock.lua').read()); G=L.globals()
+G.FILES=L.table(*files); G.SRC=L.table(*[open(D+'/'+f).read() for f in files])
+rg=L.eval('function(t,k) return rawget(t,k) end')
+FONT='/usr/share/fonts/opentype/inter/Inter-Medium.otf'
+SIZE={'GameFontNormalHuge':20,'GameFontNormalLarge':16,'GameFontHighlight':12,'GameFontNormal':12,'GameFontDisable':12}
+SMALL={'small':10}
+font=functools.lru_cache(None)(lambda s:ImageFont.truetype(FONT,s))
+def size(f): return SIZE.get(rg(f,'__font'),10 if 'Small' in (rg(f,'__font') or '') else 12)
+TOK=re.compile(r'\|c([0-9a-f]{8})|\|cn(\w+):|\|r|\|A:([^:]+):(\d+):\d+\|a|\|T([^:]+):(\d+)\|t|\|H.*?\|h|\|h',re.I)
+def parts(s):
+    col=None; i=0
+    for m in TOK.finditer(s):
+        if m.start()>i: yield 't',s[i:m.start()],col
+        i=m.end()
+        if m[1]: col='#'+m[1][2:]
+        elif m[2]: col='#0070dd'
+        elif m[0]=='|r': col=None
+        elif m[3]: yield 'i',m[3],int(m[4])
+        elif m[5]: yield 'i',m[5],int(m[6])
+    if i<len(s): yield 't',s[i:],col
+def width(s,z): return max(sum(font(z).getlength(p[1]) if p[0]=='t' else p[2] for p in parts(l)) for l in s.split('\n'))
+def height(f,w):
+    s=str(rg(f,'__text') or ''); z=size(f); sp=4 if rg(f,'__spacing') else 0; n=0
+    for l in s.split('\n'):
+        n+=1; x=0
+        if w and rg(f,'__wrap') is not False:
+            for word in re.findall(r'\S+\s*',re.sub(TOK,'',l)):
+                a=font(z).getlength(word)
+                if x and x+font(z).getlength(word.rstrip())>w: n+=1; x=0
+                x+=a
+    return n*z+(n-1)*sp
+G.MEASURE_W=lambda f:width(str(rg(f,'__text')),size(f)); G.MEASURE_H=lambda f:height(f,rg(f,'__w'))
+L.execute('''local mt = getmetatable(UIParent) local M = mt.__index GetM = M''')
+L.execute('''local old = CreateFrame local probe = CreateFrame("Frame") local idx = getmetatable(probe).__index
+getmetatable(probe).__index = function(t, k) if k == "GetStringWidth" then return function(s) return MEASURE_W(s) end elseif k == "GetStringHeight" then return function(s) return MEASURE_H(s) end elseif k == "SetSpacing" then return function(s) s.__spacing = true end elseif k == "SetTexCoord" then return function(s, _, _, a) s.__flip = a == 1 end elseif k == "SetDesaturated" then return function(s, b) s.__gray = b end elseif k == "SetAlpha" then return function(s, a) s.__alpha = a end end return idx(t, k) end''')
+L.execute(open(T+'/scene.lua').read())
+ui=lambda:G.NS.ui
+key=L.eval('function(t) return tostring(t) end')
+def solve(f,memo):
+    k=key(f)
+    if k in memo: return memo[k]
+    memo[k]=(0,0,0,0)
+    a=rg(f,'__all')
+    if a is not None: r=solve(a,memo); memo[k]=r; return r
+    if k==key(G.UIParent): r=(0,0,980,660); memo[k]=r; return r
+    w,h=rg(f,'__w'),rg(f,'__h'); xs,ys={},{}; pts=rg(f,'__points'); par=rg(f,'__parent')
+    if pts is None:
+        r=solve(par,memo) if par is not None else (0,0,0,0); memo[k]=r; return r
+    for _,p in pts.items():
+        q=solve(p[2],memo) if p[2] is not None else (0,0,980,660); rp=p[3]
+        x=q[0] if 'LEFT' in rp else q[2] if 'RIGHT' in rp else (q[0]+q[2])/2
+        y=q[1] if 'TOP' in rp else q[3] if 'BOTTOM' in rp else (q[1]+q[3])/2
+        x+=p[4]; y-=p[5]; me=p[1]
+        xs['l' if 'LEFT' in me else 'r' if 'RIGHT' in me else 'c']=x; ys['t' if 'TOP' in me else 'b' if 'BOTTOM' in me else 'm']=y
+    kind=rg(f,'__kind')
+    if kind=='FontString':
+        s=str(rg(f,'__text') or '')
+        ww=xs['r']-xs['l'] if 'l' in xs and 'r' in xs else w
+        if w is None: w=ww if ww is not None else width(s,size(f))
+        h=height(f,ww)
+    if w is None: w=0
+    if h is None: h=25 if rg(f,'__tpl')=='WowStyle1DropdownTemplate' else 0
+    l=xs['l'] if 'l' in xs else xs['r']-w if 'r' in xs else xs['c']-w/2
+    r=xs['r'] if 'r' in xs else l+w
+    t=ys['t'] if 't' in ys else ys['b']-h if 'b' in ys else ys['m']-h/2
+    b=ys['b'] if 'b' in ys else t+h
+    if 'm' in ys and ('t' in ys or 'b' in ys): # a corner and a middle stretch it, and texts sit in the middle
+        print('STRETCHED',s[:40] if kind=='FontString' else kind); half=abs(ys['m']-(t if 't' in ys else b)); t,b=ys['m']-half,ys['m']+half
+    memo[k]=(l,t,r,b); return memo[k]
+ICON={'fav':('★','#ffd100'),'friend':('☻','#4fe08a'),'RaidTargetingIcon_8':('☠','#fff'),'pin':('⚑','#ffd100'),'Alliance':('♞','#8ab8ff'),'Horde':('♜','#ff6a5a'),'sortarrow':('▼','#ffd100'),'Question':('?','#ccc')}
+CLASS={'mage':'#3fc7eb','warrior':'#c69b6d','priest':'#ddd','rogue':'#d8cf50','hunter':'#aad372'}
+def icon(a,s,flip=False,gray=False,inline=False):
+    m=re.match('classicon-(.*)',a)
+    if m: ch,c,bg=m[1][0].upper(),'#111',CLASS[m[1]]
+    else:
+        ch,c=next((v for k,v in ICON.items() if k.lower() in a.lower()),('▪','#fff')); bg='none'
+        if 'favorite' in a: ch,c='★','#ffd100'
+        if 'mappin' in a: ch,c='⚑','#86eadb'
+        if 'icon-friend' in a: ch,c='☻','#4fe08a'
+    if gray: c='#777'
+    st=f"font:bold {s*0.8:.0f}px/{s:.0f}px sans-serif;width:{s:.0f}px;height:{s:.0f}px;text-align:center;color:{c};background:{bg};"
+    if flip: st+='transform:scaleY(-1);'
+    return f"<span style='display:inline-block;vertical-align:middle;overflow:hidden;{st}'>{ch}</span>"
+LAY={'BACKGROUND':0,'BORDER':1,'ARTWORK':2,None:2,'OVERLAY':3,'HIGHLIGHT':9}
+def draw(n):
+    G.Scene(n); memo={}; out=[]; box={}
+    def put(r,st,inner='',clip=None):
+        if r[2]<=r[0] or r[3]<=r[1]: 
+            if not inner: return
+        x0,y0,x1,y1=r
+        c=''
+        if clip: 
+            c=f"clip-path:inset({max(0,clip[1]-y0):.1f}px {max(0,x1-clip[2]):.1f}px {max(0,y1-clip[3]):.1f}px {max(0,clip[0]-x0):.1f}px);"
+        out.append(f"<div style='position:absolute;left:{x0:.1f}px;top:{y0:.1f}px;width:{x1-x0:.1f}px;height:{y1-y0:.1f}px;{st}{c}'>{inner}</div>")
+    def walk(f,clip):
+        if not rg(f,'__shown'): return
+        kind,tpl=rg(f,'__kind'),rg(f,'__tpl'); r=solve(f,memo)
+        if kind=='Texture':
+            if rg(f,'__layer')=='HIGHLIGHT': return
+            a=rg(f,'__atlas'); c=rg(f,'__color')
+            if a: put(r,'',icon(a,r[3]-r[1],rg(f,'__flip'),rg(f,'__gray')),clip)
+            elif c: put(r,f"background:rgba({c[1]*255:.0f},{c[2]*255:.0f},{c[3]*255:.0f},{c[4]});",'',clip)
+            return
+        if kind=='FontString':
+            if rg(f,'__alpha')==0: return
+            s=str(rg(f,'__text') or ''); z=size(f); fn=rg(f,'__font') or ''
+            base='#888' if 'Disable' in fn else '#ffd100' if 'Normal' in fn else '#fff'
+            t=''.join(f"<span style='color:{p[2] or base}'>{html.escape(p[1])}</span>" if p[0]=='t' else icon(p[1],p[2],inline=True) for p in parts(s)).replace('\n','<br>')
+            wrap=rg(f,'__wrap') is not False
+            nat=width(s,z); fixed=r[2]-r[0]
+            ws='pre-wrap' if wrap and nat>fixed+1 else 'pre'
+            just='center' if fixed-nat<1 else 'left'
+            lh=z+(4 if rg(f,'__spacing') else 0)
+            put((r[0],r[1],r[2]+1,r[3]+4),f"font:500 {z}px/{lh}px Inter;color:{base};white-space:{ws};overflow:hidden;text-overflow:ellipsis;text-shadow:1px 1px 1px #000;",t,clip); return
+        if tpl=='PortraitFrameTemplate': put(r,'background:#1b1712;border:2px solid #6b6253;box-sizing:border-box;'); put((r[0],r[1],r[2],r[1]+22),'background:#332b20;color:#ffd100;font:500 12px/22px Inter;text-align:center;','Player Journal')
+        if tpl=='SearchBoxTemplate' : put(r,'background:#0b0a08;border:1px solid #6b6253;box-sizing:border-box;color:#888;font:500 10px/20px Inter;padding-left:20px;overflow:hidden;white-space:nowrap;',html.escape(str(rg(f,'__text') or rg(rg(f,'Instructions'),'__text'))))
+        if tpl=='WowStyle1DropdownTemplate':
+            ms=f.Menu(f); lab='Options' if ms[1][1].startswith('Save') else next((x[1] for x in ms.values() if x[2] is True),'')
+            put(r,'background:#2a241b;border:1px solid #7a6a45;box-sizing:border-box;color:#ffd100;font:500 11px/23px Inter;padding-left:8px;overflow:hidden;white-space:nowrap;',html.escape(lab)+'<span style="position:absolute;right:6px">▾</span>')
+        if tpl=='UIPanelButtonTemplate': put(r,'background:#6d1410;border:1px solid #a33;box-sizing:border-box;color:#ffd100;font:500 11px/19px Inter;text-align:center;',str(rg(f,'__text')))
+        if tpl=='InputScrollFrameTemplate':
+            put((r[0]-5,r[1]-5,r[2]+5,r[3]+5),'background:#0b0a08;border:1px solid #6b6253;box-sizing:border-box;')
+            put(r,'color:#fff;font:500 12px/14px Inter;white-space:pre-wrap;overflow:hidden;',html.escape(str(f.EditBox.GetText(f.EditBox)))); return
+        if kind=='EventFrame': put((r[0],r[1],r[0]+8,r[3]),'background:#3a3226;'); return
+        kids=list((rg(f,'__kids') or L.table()).values())
+        rows=rg(f,'__rows')
+        if rows is not None:
+            clip=r; put(r,'background:rgba(0,0,0,.25);'); y=r[1]; hs=rg(f,'__heights')
+            for i,row in rows.items():
+                memo[key(row)]=(r[0],y,r[2],y+hs[i]); y+=hs[i]
+                if y-hs[i]<r[3]: walk(row,clip)
+            return
+        for t in sorted([k for k in kids if rg(k,'__kind') in('Texture','FontString')],key=lambda k:LAY.get(rg(k,'__layer'),2)): walk(t,clip)
+        for k in kids:
+            if rg(k,'__kind') not in('Texture','FontString') and rg(k,'__tpl')!='PanelTabButtonTemplate': walk(k,clip)
+    walk(ui().frame,None)
+    p=f'{OUT}/{n}.html'; open(p,'w').write("<meta charset=utf8><style>@font-face{font-family:Inter;src:url(file://"+FONT+")}body{margin:0;background:#35502f}</style>"+''.join(out))
+    subprocess.run(['google-chrome','--headless','--no-sandbox','--disable-gpu','--hide-scrollbars','--allow-file-access-from-files',f'--screenshot={OUT}/{n}.png','--window-size=980,660','--force-device-scale-factor=1.5','file://'+os.path.abspath(p)],capture_output=True,timeout=60)
+for n in map(int,sys.argv[2:] or range(1,7)): draw(n)

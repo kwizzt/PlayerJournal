@@ -1,0 +1,56 @@
+name: Addon
+
+# Every push runs the tests. Only a version tag such as v0.5.1 is packaged and published.
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install lupa==2.9
+      - run: python tests/run.py
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to attach the zip to a GitHub release
+    env:
+      CF_API_TOKEN: ${{ secrets.CF_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the packager reads the tags
+      - name: Check that the tag matches the version in the files
+        run: |
+          version=$(sed -n 's/^## Version: *//p' PlayerJournal.toc | tr -d '\r')
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but PlayerJournal.toc says $version"
+            exit 1
+          fi
+          for want in "Core.lua:ns.VERSION = \"$version\"" "README.txt:PLAYER JOURNAL $version," "CHANGELOG.md:## $version"; do
+            if ! grep -qF "${want#*:}" "${want%%:*}"; then
+              echo "::error::${want%%:*} does not mention version $version"
+              exit 1
+            fi
+          done
+      - name: Say whether CurseForge is set up
+        run: |
+          if [ -z "$CF_API_TOKEN" ] || ! grep -q '^## X-Curse-Project-ID:' PlayerJournal.toc; then
+            echo "::warning::Not sent to CurseForge: needs the CF_API_KEY secret and X-Curse-Project-ID in PlayerJournal.toc"
+          fi
+      - uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+        env:
+          GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}

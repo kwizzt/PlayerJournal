@@ -1,0 +1,182 @@
+-- Minimal fake game. SECRET values raise on any use, like the real ones.
+W = { now = 1766784000, clock = 0, timers = {}, frames = {}, prints = {}, units = {}, lines = {}, locked = false, inst = {"Elwynn Forest","none",0,"",0,0,false,0} }
+local smt = {}
+for _, m in ipairs{"__index","__newindex","__concat","__lt","__le","__add","__call","__tostring","__len"} do smt[m] = function() error("touched a secret value", 2) end end
+smt.__eq = function() error("compared a secret value", 2) end
+SECRETS = setmetatable({}, {__mode="k"})
+function Secret() local s = setmetatable({}, smt) SECRETS[s] = true return s end
+function issecretvalue(v) return type(v) == "table" and rawget(SECRETS, v) == true end
+function time(t) if t then return os.time(t) end return math.floor(W.now) end
+date = os.date
+function GetTime() return W.clock end
+local dbg = os.clock
+function debugprofilestop() return dbg() * 1000 end
+C_Timer = {
+ After = function(d, f) table.insert(W.timers, {at = W.clock + d, f = f}) end,
+ NewTicker = function(d, f) local t = {} t.Cancel = function() t.dead = true end
+  local function go() if t.dead then return end f() if not t.dead then C_Timer.After(d, go) end end
+  C_Timer.After(d, go) return t end }
+function Advance(s)
+ local stop = W.clock + s
+ while true do
+  local bi for i, t in ipairs(W.timers) do if t.at <= stop and (not bi or t.at < W.timers[bi].at) then bi = i end end
+  if not bi then break end
+  local t = table.remove(W.timers, bi) 
+  if t.at > W.clock then W.now = W.now + (t.at - W.clock) W.clock = t.at end
+  t.f()
+ end
+ W.now = W.now + (stop - W.clock) W.clock = stop W.now = math.floor(W.now)
+end
+strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+-- frames
+local fmt
+local function New(kind, name, parent, tpl)
+ local f = {__kind = kind, __tpl = tpl, __scripts = {}, __shown = true, __text = "", __parent = parent}
+ if kind == "EditBox" or tpl == "SearchBoxTemplate" then f.Instructions = New2() end
+ setmetatable(f, fmt) if name then _G[name] = f end
+ if tpl == "PanelTabButtonTemplate" then parent.Tabs = rawget(parent, "Tabs") or {} table.insert(parent.Tabs, f) end
+ if tpl == "InputScrollFrameTemplate" then f.EditBox, f.CharCount = New("EditBox", nil, f), New("FontString", nil, f) f.EditBox.__edit = true end
+ if parent and rawget(parent, "__kids") == nil then parent.__kids = {} end if parent then table.insert(parent.__kids, f) end
+ table.insert(W.frames, f) return f
+end
+local M = {}
+fmt = {__index = function(t, k) if M[k] then return M[k] end if type(k) == "string" and k:match("^[A-Z]") and KNOWN[k] then return function() return t end end end}
+function New2() return New("FontString") end
+KNOWN = {}
+for w in ([[EnableMouse SetSpacing SetMaxLetters SetAutoFocus SetCursorPosition SetFrameStrata SetTitle SetTexCoord SetMaxLines SetFontObject SetVerticalScroll SetDesaturated SetAlpha SetPortraitToAsset SetMovable SetClampedToScreen EnableMouse RegisterForDrag SetID StartMoving StopMovingOrSizing OverrideText]]):gmatch("%S+") do KNOWN[w] = true end
+function M:RegisterEvent(e) W.events = W.events or {} W.events[e] = W.events[e] or {} table.insert(W.events[e], self) end
+function M:SetScript(n, f) self.__scripts[n] = f end
+function M:HookScript(n, f) local o = self.__scripts[n] self.__scripts[n] = function(...) if o then o(...) end f(...) end end
+function M:CreateTexture(_, layer) local t = New("Texture", nil, self) t.__layer = layer return t end
+function M:CreateFontString(_, layer, font) local t = New("FontString", nil, self) t.__layer, t.__font = layer, font return t end
+function M:SetPoint(p, a, b, c, d) local pt
+ if type(a) == "table" then if type(b) == "string" then pt = {p, a, b, c or 0, d or 0} else pt = {p, a, p, b or 0, c or 0} end
+ elseif type(a) == "string" then error("relative point without frame") else pt = {p, self.__parent, p, a or 0, b or 0} end
+ self.__points = self.__points or {} self.__points[p] = pt end
+function M:SetAllPoints(o) self.__all = o or self.__parent end
+function M:SetSize(w, h) self.__w, self.__h = w, h end
+function M:SetWidth(w) assert(type(w) == "number") self.__w = w end
+function M:SetHeight(h) assert(type(h) == "number") self.__h = h end
+function M:SetColorTexture(r, g, b, a) assert(r and g and b) self.__color = {r, g, b, a or 1} self.__atlas = nil end
+function M:SetAtlas(a) assert(type(a) == "string") self.__atlas = a end
+function M:SetTexture(a) assert(type(a) == "string") self.__atlas = a end
+function M:SetJustifyH(j) self.__justify = j end
+function M:SetWordWrap(b) self.__wrap = b end
+local function Seen(t) return tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|A.-|a", "xx"):gsub("|T.-|t", "xx") end
+function M:GetStringWidth() return #Seen(self.__text) * 6 end
+function M:GetStringHeight() return math.ceil(#Seen(self.__text) * 6 / self.__w) * 12 end
+function M:SetText(t) assert(type(t) == "string" or type(t) == "number", "SetText " .. type(t)) self.__text = t if self.__scripts.OnTextChanged then self.__scripts.OnTextChanged(self) end end
+function M:GetText() return self.__text end
+function M:Show() local w = self.__shown self.__shown = true if not w and self.__scripts.OnShow then self.__scripts.OnShow(self) end end
+function M:Hide() self.__shown = false end
+function M:SetShown(b) if b then self:Show() else self:Hide() end end
+function M:IsShown() return self.__shown end
+function M:IsVisible() return self.__shown end
+function M:SetFocus() if not self.__focus then self.__focus = true if self.__scripts.OnEditFocusGained then self.__scripts.OnEditFocusGained(self) end end end
+function M:ClearFocus() if self.__focus then self.__focus = false if self.__scripts.OnEditFocusLost then self.__scripts.OnEditFocusLost(self) end end end
+function M:SetupMenu(g) self.__menu = g self:Menu() end
+function M:Menu()
+ local items = {}
+ local root = {SetScrollMode = function() end, CreateTitle = function(_, t) table.insert(items, {t}) end}
+ function root:CreateRadio(t, is, set, d) is(d) items[t] = function() set(d) end table.insert(items, {t, is(d)}) end
+ root.CreateCheckbox = root.CreateRadio
+ self.__menu(self, root) return items
+end
+function M:SetDataProvider(d) self.__data = d self.__rows = {}
+ self.__heights = {} for i, x in ipairs(d) do self.__heights[i] = self.__view.height(i, x) end
+ for i, x in ipairs(d) do if i > 30 then break end local r = New("Button", nil, self) self.__view.init(r, x) self.__rows[i] = r end end
+function M:ForEachFrame(f) for _, r in ipairs(rawget(self, "__rows") or {}) do f(r) end end
+CreateFrame = New
+UIParent = New("Frame")
+DEFAULT_CHAT_FRAME = {AddMessage = function(_, m) table.insert(W.prints, m) end}
+GameTooltip = setmetatable({lines = {}}, {__index = function() return function() end end})
+GameTooltip.AddLine = function(s, t) assert(type(t) == "string") table.insert(s.lines, t) end
+CreateDataProvider = function(t) return t end
+CreateScrollBoxListLinearView = function() local v = {} v.SetElementExtent = function(_, h) v.height = function() return h end end v.SetElementExtentCalculator = function(_, f) v.height = f end v.SetElementInitializer = function(_, _, f) v.init = f end return v end
+ScrollUtil = {InitScrollBoxListWithScrollBar = function(b, _, v) b.__view = v end}
+ScrollBoxConstants = {RetainScrollPosition = true}
+PanelTemplates_SetNumTabs = function() end PanelTemplates_SetTab = function() end
+UISpecialFrames, StaticPopupDialogs, SlashCmdList, SOUNDKIT = {}, {}, {}, {}
+PlaySound = function() end
+StaticPopup_Show = function(w, _, _, d) StaticPopupDialogs[w].OnAccept(nil, d) end
+RAID_CLASS_COLORS = {MAGE = {colorStr = "ff3fc7eb"}, WARRIOR = {colorStr = "ffc69b6d"}}
+LOCALIZED_CLASS_NAMES_MALE = {MAGE = "Mage", WARRIOR = "Warrior"}
+DUEL_WINNER_KNOCKOUT = "%1$s has defeated %2$s in a duel"
+DUEL_WINNER_RETREAT = "%2$s has fled from %1$s in a duel"
+INSTANCE_RESET_SUCCESS = "%s has been reset."
+LOOT_ITEM = "%s receives loot: %s." LOOT_ITEM_MULTIPLE = "%s receives loot: %sx%d."
+LOOT_ITEM_SELF = "You receive loot: %s." LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %sx%d."
+C_Item = {GetItemQualityByID = function(l) return W.quality end}
+ERR_TRADE_COMPLETE = "Trade complete."
+LE_PARTY_CATEGORY_HOME, LE_PARTY_CATEGORY_INSTANCE = 1, 2
+RegionalUniqueNamesEnabled = function() return true end
+GetNormalizedRealmName = function() return "Forever" end
+-- units: {first, sur, guid, class, race, faction, level, guild}
+local function U(u) return W.units[u] end
+UnitExists = function(u) return U(u) ~= nil end
+UnitIsPlayer = function(u) return U(u) ~= nil and not U(u).npc end
+UnitName = function(u) local x = U(u) if x then return x[1], x[2] end end
+UnitNameUnmodified = UnitName
+UnitGUID = function(u) local x = U(u) return x and x[3] end
+UnitClass = function(u) local x = U(u) return x[4], x[4] end
+UnitRace = function(u) return U(u)[5] end
+UnitFactionGroup = function(u) return U(u)[6] end
+UnitLevel = function(u) return U(u)[7] end
+UnitIsVisible = function() return true end
+GetGuildInfo = function(u) return U(u)[8] end
+UnitTokenFromGUID = function(g) for k, x in pairs(W.units) do if x[3] == g then return k end end end
+GetPlayerInfoByGUID = function(g) local x = W.known and W.known[g] if x then return x[4], x[4], x[5], x[5], 2, x[1], "", x[7] end end
+GetRealZoneText = function() return W.inst[2] ~= "none" and W.inst[1] or W.zone or "Elwynn Forest" end
+GetZoneText = GetRealZoneText
+GetSubZoneText = function() return W.sub or "Goldshire" end
+C_Map = {GetBestMapForUnit = function() return 37 end, GetPlayerMapPosition = function() return {GetXY = function() return 0.452, 0.613 end} end}
+IsInInstance = function() return W.inst[2] ~= "none", W.inst[2] end
+GetInstanceInfo = function() return unpack(W.inst) end
+IsInGroup = function(c) return c == 2 and W.igroup or c == 1 and W.group or false end
+IsInRaid = function() return W.raid or false end
+GetNumGroupMembers = function() return W.members or 0 end
+C_ChatInfo = {InChatMessagingLockdown = function() return W.locked end,
+ GetChatLineText = function(l) if W.locked then return Secret() end return W.lines[l] and W.lines[l][1] end,
+ GetChatLineSenderName = function(l) if W.locked then return Secret() end return W.lines[l] and W.lines[l][2] end,
+ GetChatLineSenderGUID = function(l) if W.locked then return Secret() end return W.lines[l] and W.lines[l][3] end}
+W.friends, W.bnet, W.atlas = {}, {}, true
+C_FriendList = {GetNumFriends = function() return #W.friends end, GetFriendInfoByIndex = function(i) return W.friends[i] end, ShowFriends = function() Fire("FRIENDLIST_UPDATE") end}
+BNGetNumFriends = function() return #W.bnet end
+C_Texture = {GetAtlasInfo = function(a) return W.atlas and {} or nil end}
+GetClassAtlas = function(c) return "classicon-" .. c end
+FACTION_ALLIANCE, FACTION_HORDE = "Alliance", "Horde"
+C_BattleNet = {GetFriendAccountInfo = function(i) return W.bnet[i] end, GetFriendNumGameAccounts = function(i) return #W.bnet[i].games end, GetFriendGameAccountInfo = function(i, j) return W.bnet[i].games[j] end,
+ GetAccountInfoByID = function() return {gameAccountInfo = {characterName = "Bnet Friend", playerGuid = "Player-1-BN"}} end}
+W.scores = {}
+C_PvP = {GetScoreInfo = function(i) return W.scores[i] end, IsMatchFactional = function() return true end}
+GetNumBattlefieldScores = function() return #W.scores end
+GetBattlefieldArenaFaction = function() return 1 end
+RequestBattlefieldScoreData = function() Fire("UPDATE_BATTLEFIELD_SCORE") end
+W.gave, W.got = {}, {}
+GetTradePlayerItemLink = function(i) return W.gave[i] end GetTradeTargetItemLink = function(i) return W.got[i] end
+GetTradePlayerItemInfo = function() return "x", 1, 5 end GetTradeTargetItemInfo = function() return "x", 1, 1 end
+GetPlayerTradeMoney = function() return 0 end GetTargetTradeMoney = function() return 12345 end
+W.inbox = {}
+InboxFrame = New("Frame") InboxFrame.openMailID = 0 OpenMailFrame = New("Frame") OpenMailFrame:Hide()
+GetInboxNumItems = function() return #W.inbox, #W.inbox end
+GetInboxHeaderInfo = function(i) return unpack(W.inbox[i], 1, 13) end
+GetInboxText = function(i) return W.inbox[i].body end
+GetSendMailItem = function() end GetSendMailMoney = function() return 0 end GetSendMailCOD = function() return 0 end
+SendMail = function() end StartDuel = function() end InboxFrame_OnClick = function() end
+hooksecurefunc = function(n, f) local o = _G[n] _G[n] = function(...) o(...) f(...) end end
+COMBATLOG_HONORGAIN = "%s dies, honorable kill Rank: %s (Estimated Honor Points: %d)" COMBATLOG_HONORGAIN_NO_RANK = "%s dies, honorable kill (%d Honor Points)" UNKNOWN = "Unknown"
+Enum = {DamageMeterType = {DamageDone = 0, DamageTaken = 7}}
+W.cvar, W.fights = false, {}
+InCombatLockdown = function() return W.combat or false end
+C_CVar = {GetCVarBool = function() return W.cvar end, SetCVar = function(_, v) W.cvar = v == "1" end}
+C_DeathRecap = {HasRecapEvents = function() return W.recap ~= nil end, GetRecapEvents = function() return W.recap end}
+C_DamageMeter = {IsDamageMeterAvailable = function() return true, "" end, GetCombatSessionSourceFromID = function(i, t, g) assert(t == 7 and g == "Player-1-ME") if W.combat then return Secret() end return W.fights[i] end}
+C_Spell = {GetSpellName = function(i) return ({"Frostbolt", "Fire Blast"})[i] end}
+function Fire(e, ...) for _, f in ipairs(W.events[e] or {}) do f.__scripts.OnEvent(f, e, ...) end end
+LINE = 100
+function Chat(e, text, name, guid, zone, base)
+ LINE = LINE + 1 W.lines[LINE] = {text, name, guid}
+ if W.locked then text, name, guid = Secret(), Secret(), Secret() end
+ Fire("CHAT_MSG_" .. e, text, name, "", base or "", "", "", zone or 0, 0, base or "", 0, LINE, guid, 0)
+end
+function Load(dir, files, src) local ns = {} for i, f in ipairs(files) do assert(loadstring(src[i], "@" .. f))("PlayerJournal", ns) end NS = ns Fire("ADDON_LOADED", "PlayerJournal") return ns end

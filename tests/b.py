@@ -1,0 +1,7 @@
+import lupa.lua51 as lupa, os, sys, time
+T=os.path.dirname(os.path.abspath(__file__)); D=os.path.dirname(T)
+files=[l.strip() for l in open(D+'/PlayerJournal.toc') if l.strip().endswith('.lua')]
+def fresh():
+    L=lupa.LuaRuntime(unpack_returned_tuples=True); L.execute(open(T+'/mock.lua').read())
+    L.globals().FILES=L.table(*files); L.globals().SRC=L.table(*[open(D+'/'+f).read() for f in files]); return L
+L=fresh(); L.execute(open(T+'/bench.lua').read())

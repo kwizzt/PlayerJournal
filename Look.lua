@@ -1,0 +1,170 @@
+-- Colors, icons and small building blocks for the window.
+local _, ns = ...
+
+local Look = {}
+ns.Look = Look
+
+-- "rrggbb" to the three numbers textures want.
+function Look.RGB(hex)
+	return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
+end
+local RGB = Look.RGB
+
+function Look.Paint(texture, hex, alpha)
+	local r, g, b = RGB(hex)
+	texture:SetColorTexture(r, g, b, alpha or 1)
+end
+
+function Look.Color(hex, text) return "|cff" .. hex .. text .. "|r" end
+
+Look.FACTION = {
+	Alliance = { fill = "14284f", dark = "0a1226", edge = "3f7de0", ink = "a9c8ff" },
+	Horde = { fill = "541513", dark = "260706", edge = "d8382c", ink = "ffb3a8" },
+}
+Look.NO_FACTION = { fill = "2b2720", dark = "14110d", edge = "5d574b", ink = "b9b2a3" }
+Look.PLACE = { fill = "123b39", edge = "2f8f86", ink = "86eadb", sub = "a5cfc8" }
+Look.GRAY = "b9b2a3"
+Look.GOLD = "ffd100"
+Look.MARK = {
+	fav = { hex = "ffd100", label = "Favorite" },
+	friend = { hex = "4fe08a", label = "Friend", tint = "1d5c3a", dark = "0c2b1a", on = "1f6b3f" },
+	kos = { hex = "ff7a45", label = "Kill on Sight", tint = "7a2410", dark = "140503", on = "7a2410" },
+}
+Look.MARKS = { "fav", "friend", "kos" }
+
+function Look.Faction(p) return Look.FACTION[p.faction] or Look.NO_FACTION end
+
+-- Icons ------------------------------------------------------------------------
+
+-- The game's own art: an atlas name, and a file for builds without that atlas.
+local ART = {
+	fav = { "auctionhouse-icon-favorite", "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1" },
+	favOff = { "auctionhouse-icon-favorite-off", "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1" },
+	friend = { "groupfinder-icon-friend", "Interface\\FriendsFrame\\PlusManz-Alliance" },
+	kos = { nil, "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8" },
+	pin = { "waypoint-mappin-minimap-untracked", "Interface\\Icons\\INV_Misc_Map_01" },
+	Alliance = { "UI-HUD-UnitFrame-Player-PVP-AllianceIcon", "Interface\\Timer\\Alliance-Logo" },
+	Horde = { "UI-HUD-UnitFrame-Player-PVP-HordeIcon", "Interface\\Timer\\Horde-Logo" },
+	unknown = { nil, "Interface\\Icons\\INV_Misc_QuestionMark" },
+}
+Look.ART = ART
+
+local function Resolve(name)
+	local art = ART[name]
+	if not art then -- a class
+		art = { GetClassAtlas(name:lower()), ART.unknown[2] }
+		ART[name] = art
+	end
+	if art.atlas == nil then art.atlas = art[1] ~= nil and C_Texture.GetAtlasInfo(art[1]) ~= nil end
+	return art
+end
+
+function Look.SetIcon(texture, name)
+	local art = Resolve(name)
+	if art.atlas then
+		texture:SetAtlas(art[1])
+	else
+		texture:SetTexture(art[2])
+	end
+end
+
+-- The same icon as part of a text.
+function Look.Icon(name, size)
+	local art = Resolve(name)
+	if art.atlas then return "|A:" .. art[1] .. ":" .. size .. ":" .. size .. "|a" end
+	return "|T" .. art[2] .. ":" .. size .. "|t"
+end
+
+-- The icons of everything a player is marked with.
+function Look.Marks(id, size)
+	local out = ""
+	for _, mark in ipairs(Look.MARKS) do
+		if ns.HasMark(id, mark) then out = out .. " " .. Look.Icon(mark, size) end
+	end
+	return out
+end
+
+-- Frames -----------------------------------------------------------------------
+
+-- Four lines around a frame, `out` pixels outside it.
+function Look.Border(frame, out, size, layer)
+	local lines = {}
+	for i = 1, 4 do lines[i] = frame:CreateTexture(nil, layer or "BORDER") end
+	local top, bottom, left, right = lines[1], lines[2], lines[3], lines[4]
+	top:SetPoint("TOPLEFT", -out, out)
+	top:SetPoint("TOPRIGHT", out, out)
+	top:SetHeight(size)
+	bottom:SetPoint("BOTTOMLEFT", -out, -out)
+	bottom:SetPoint("BOTTOMRIGHT", out, -out)
+	bottom:SetHeight(size)
+	left:SetPoint("TOPLEFT", -out, out - size)
+	left:SetPoint("BOTTOMLEFT", -out, size - out)
+	left:SetWidth(size)
+	right:SetPoint("TOPRIGHT", out, out - size)
+	right:SetPoint("BOTTOMRIGHT", out, size - out)
+	right:SetWidth(size)
+	function lines:Paint(hex, alpha)
+		for i = 1, 4 do Look.Paint(self[i], hex, alpha) end
+	end
+	function lines:SetShown(shown)
+		for i = 1, 4 do self[i]:SetShown(shown) end
+	end
+	return lines
+end
+
+-- Marks in the four corners, like a target.
+function Look.Corners(frame, out, long, thick, hex)
+	local all = {}
+	for _, v in ipairs({ "TOP", "BOTTOM" }) do
+		for _, h in ipairs({ "LEFT", "RIGHT" }) do
+			local x, y = h == "LEFT" and -out or out, v == "TOP" and out or -out
+			for _, size in ipairs({ { long, thick }, { thick, long } }) do
+				local t = frame:CreateTexture(nil, "OVERLAY")
+				t:SetSize(size[1], size[2])
+				t:SetPoint(v .. h, x, y)
+				Look.Paint(t, hex)
+				all[#all + 1] = t
+			end
+		end
+	end
+	function all:SetShown(shown)
+		for i = 1, #self do self[i]:SetShown(shown) end
+	end
+	return all
+end
+
+-- A flat button with a border that can look pressed in.
+function Look.Button(parent, width, height, text, onClick)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(width, height)
+	b.fill = b:CreateTexture(nil, "BACKGROUND")
+	b.fill:SetAllPoints()
+	b.border = Look.Border(b, 0, 1)
+	local hl = b:CreateTexture(nil, "HIGHLIGHT")
+	hl:SetAllPoints()
+	hl:SetColorTexture(1, 1, 1, 0.1)
+	b.text = b:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	b.text:SetPoint("CENTER")
+	b.text:SetText(text)
+	b:SetScript("OnClick", function()
+		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+		onClick()
+	end)
+	function b:SetOn(on, fill, edge)
+		Look.Paint(self.fill, on and fill or "2a241b")
+		self.border:Paint(on and edge or "7a6a45")
+	end
+	b:SetOn(false)
+	return b
+end
+
+function Look.Tip(frame, text)
+	frame:SetScript("OnEnter", function(self)
+		local line = type(text) == "function" and text() or text
+		if not line then return end
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:AddLine(line, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
