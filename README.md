@@ -32,9 +32,12 @@ git push origin v0.5.1
 
 GitHub then runs the checks, builds the zip, attaches it to a GitHub release and sends it to CurseForge.
 
-CurseForge needs a one-time setup:
+To publish a beta, add `-beta` to the tag, such as `v0.6.0-beta`. The version in the files stays `0.6.0`.
 
-- Add `## X-Curse-Project-ID: <number>` to `PlayerJournal.toc`. The number is on the CurseForge project page.
-- Save a [CurseForge API token](https://authors.curseforge.com/#/settings/api-tokens) in this repo under Settings > Secrets and variables > Actions, named `CF_API_KEY`.
+CurseForge needs a one-time setup: save a [CurseForge API token](https://authors.curseforge.com/#/settings/api-tokens) in this repo under Settings > Secrets and variables > Actions, named `CF_API_KEY`.
 
-Until both are there, a version tag only makes the GitHub release.
+Until it is there, a version tag only makes the GitHub release.
+
+## License
+
+[MIT](LICENSE)
