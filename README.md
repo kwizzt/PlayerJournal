@@ -22,21 +22,15 @@ GitHub runs the checks on every push.
 
 ## Publish a version
 
-1. Change the version in `PlayerJournal.toc`, `Core.lua` and `README.txt`, add what is new to `CHANGELOG.md`, and commit. Players see the changelog on CurseForge.
-2. Tag that commit with the same version and push the tag:
+Change the version in `PlayerJournal.toc`, `Core.lua` and `README.txt`, add what is new to `CHANGELOG.md`, and push to `main`. Players see the changelog on CurseForge.
 
-```
-git tag v0.5.1
-git push origin v0.5.1
-```
+When the checks pass, GitHub tags the version, builds the zip, attaches it to a GitHub release and sends it to CurseForge. Pushes that keep the version are not published.
 
-GitHub then runs the checks, builds the zip, attaches it to a GitHub release and sends it to CurseForge.
-
-To publish a beta, add `-beta` to the tag, such as `v0.6.0-beta`. The version in the files stays `0.6.0`.
+`## X-Release-Type` in `PlayerJournal.toc` is `beta` or `release`. Changing it from `beta` to `release` publishes the same version again as a full release.
 
 CurseForge needs a one-time setup: save a [CurseForge API token](https://authors.curseforge.com/#/settings/api-tokens) in this repo under Settings > Secrets and variables > Actions, named `CF_API_KEY`.
 
-Until it is there, a version tag only makes the GitHub release.
+Until it is there, a new version only makes the GitHub release.
 
 ## License
 

@@ -1,11 +1,13 @@
 name: Addon
 
-# Every push runs the tests. Only a version tag such as v0.5.1 is packaged and published.
+# Every push runs the tests. When the version in PlayerJournal.toc changes on main, the
+# "tag" job tags it and starts this workflow again on the tag, which packages and publishes it.
 on:
   push:
     branches: ["**"]
     tags: ["v*"]
   pull_request:
+  workflow_dispatch: # used by the tag job; run by hand on a branch it only tests
 
 permissions:
   contents: read
@@ -21,6 +23,28 @@ jobs:
       - run: pip install lupa==2.9
       - run: python tests/run.py
 
+  tag:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    concurrency: tag
+    permissions:
+      contents: write # to create the tag
+      actions: write # to start the publishing run
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          tag=$(bash tests/version.sh)
+          if [ -n "$(git ls-remote origin "refs/tags/$tag")" ]; then
+            echo "$tag exists already, nothing to publish"
+            exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA"
+          # a tag made with this token starts no workflow by itself
+          gh workflow run addon.yml --repo "$GITHUB_REPOSITORY" --ref "$tag"
+
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: test
@@ -35,18 +59,20 @@ jobs:
           fetch-depth: 0 # the packager reads the tags
       - name: Check that the tag matches the version in the files
         run: |
-          version=$(sed -n 's/^## Version: *//p' PlayerJournal.toc | tr -d '\r')
-          # v1.2.3-beta or v1.2.3-beta2 publishes version 1.2.3 as a beta
-          if ! [[ "$GITHUB_REF_NAME" =~ ^v([0-9.]+)(-(alpha|beta)[0-9]*)?$ ]] || [ "${BASH_REMATCH[1]}" != "$version" ]; then
-            echo "::error::The tag is $GITHUB_REF_NAME but PlayerJournal.toc says $version"
+          tag=$(bash tests/version.sh)
+          if [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but the files say $tag"
             exit 1
           fi
-          for want in "Core.lua:ns.VERSION = \"$version\"" "README.txt:PLAYER JOURNAL $version," "CHANGELOG.md:## $version"; do
-            if ! grep -qF "${want#*:}" "${want%%:*}"; then
-              echo "::error::${want%%:*} does not mention version $version"
-              exit 1
-            fi
-          done
+      - name: Check that this version was not published before
+        if: github.run_attempt == 1 # re-running a failed upload is allowed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null | grep -q '\.zip$'; then
+            echo "::error::$GITHUB_REF_NAME already has a zip, so it was published before"
+            exit 1
+          fi
       - name: Say whether CurseForge is set up
         run: |
           if [ -z "$CF_API_TOKEN" ] || ! grep -q '^## X-Curse-Project-ID:' PlayerJournal.toc; then
