@@ -384,8 +384,8 @@ function ns.CreateGuilds(page, left)
 		row.fill:SetShown(on)
 	end
 
-	G.search = Parts.Search(page, "Guild name", left - 10, function() G:RefreshList() end)
-	G.search:SetPoint("TOPLEFT", 8, 0)
+	G.search = Parts.Search(page, "Guild name", left - ns.INDENT - 2, function() G:RefreshList() end)
+	G.search:SetPoint("TOPLEFT", ns.INDENT, 0)
 	G.sort = Parts.Dropdown(page, 140, function(root)
 		for _, s in ipairs(SORTS) do
 			root:CreateRadio(s.label, function() return CurrentSort() == s end, function()

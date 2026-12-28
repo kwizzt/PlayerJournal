@@ -380,9 +380,9 @@ local TILES = {
 function ns.CreateStats(parent)
 	local page = { tiles = {} }
 	page.all = Look.Button(parent, 146, 27, "All characters", function() page:Show(nil) end)
-	page.all:SetPoint("TOPLEFT")
+	page.all:SetPoint("TOPLEFT", ns.INDENT - 4, 0)
 	page.mine = Look.Button(parent, 146, 27, "", function() page:Show(ns.charId) end)
-	page.mine:SetPoint("TOPLEFT", 150, 0)
+	page.mine:SetPoint("LEFT", page.all, "RIGHT", 4, 0)
 	page.since = ns.RowText(parent, "GameFontHighlightSmall")
 	page.since:SetPoint("TOPRIGHT", 0, -8)
 	for i, t in ipairs(TILES) do
@@ -394,13 +394,13 @@ function ns.CreateStats(parent)
 		text:SetText(Color(Look.GRAY, t[2]))
 		page.tiles[t[1]] = f
 	end
-	page.ran = BarPanel(parent, 0, 102, 296, 202, "You ran with most", "shared runs", SAND, "person")
-	page.talked = BarPanel(parent, 308, 102, 296, 202, "You talked with most", "messages", SAND, "person")
-	page.weeks = WeekPanel(parent, 616, 102, 296, 202)
-	page.places = BarPanel(parent, 0, 314, 219, 210, "Busiest places", "people met", TEAL, "place")
-	page.guilds = BarPanel(parent, 231, 314, 219, 210, "Guilds you know", "members met", SAND, "guild")
-	page.opponents = OpponentPanel(parent, 462, 314, 219, 210)
-	page.milestones = MilestonePanel(parent, 693, 314, 219, 210)
+	page.ran = BarPanel(parent, 0, 110, 296, 202, "You ran with most", "shared runs", SAND, "person")
+	page.talked = BarPanel(parent, 308, 110, 296, 202, "You talked with most", "messages", SAND, "person")
+	page.weeks = WeekPanel(parent, 616, 110, 296, 202)
+	page.places = BarPanel(parent, 0, 330, 219, 210, "Busiest places", "people met", TEAL, "place")
+	page.guilds = BarPanel(parent, 231, 330, 219, 210, "Guilds you know", "members met", SAND, "guild")
+	page.opponents = OpponentPanel(parent, 462, 330, 219, 210)
+	page.milestones = MilestonePanel(parent, 693, 330, 219, 210)
 
 	function page:Refresh()
 		-- With one character there is nothing to switch.

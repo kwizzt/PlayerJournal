@@ -5,6 +5,9 @@ local Color, Icon = Look.Color, Look.Icon
 
 local WIDTH, HEIGHT = 940, 600
 local LEFT = 250
+-- The round picture in the window's corner reaches this far into the first row of a page.
+local INDENT = 46
+ns.INDENT = INDENT
 local PERSON_H, RUN_H, HEAD_H = 42, 38, 25
 local NOTE_H, NOTE_BIG_H = 34, 170
 
@@ -740,8 +743,8 @@ local function BuildNote(person)
 end
 
 local function BuildPeople(page)
-	ui.peopleSearch = CreateSearch(page, "Name, guild, class or note", LEFT - 10, function() RefreshPeople() end)
-	ui.peopleSearch:SetPoint("TOPLEFT", 8, 0)
+	ui.peopleSearch = CreateSearch(page, "Name, guild, class or note", LEFT - INDENT - 2, function() RefreshPeople() end)
+	ui.peopleSearch:SetPoint("TOPLEFT", INDENT, 0)
 	ui.peopleSort = CreateDropdown(page, 122, function(root)
 		for _, s in ipairs(ns.SORTS) do
 			root:CreateRadio(s.label, function() return ns.CurrentSort() == s end, function()
@@ -884,9 +887,9 @@ end
 local function BuildSearch(page)
 	local s = { state = {} }
 	ui.search = s
-	s.text = CreateSearch(page, "Words in a message", 192, RefreshSearch)
-	s.text:SetPoint("TOPLEFT", 8, 0)
-	s.player = CreateSearch(page, "Player name", 138, RefreshSearch)
+	s.text = CreateSearch(page, "Words in a message", 172, RefreshSearch)
+	s.text:SetPoint("TOPLEFT", INDENT, 0)
+	s.player = CreateSearch(page, "Player name", 120, RefreshSearch)
 	s.player:SetPoint("LEFT", s.text, "RIGHT", 14, 0)
 	s.category = CreateDropdown(page, 154, CategoryMenu(s.state, RefreshSearch))
 	s.category:SetPoint("LEFT", s.player, "RIGHT", 8, 0)
@@ -983,7 +986,7 @@ end
 local function BuildRuns(page)
 	local r = { state = {}, view = "who" }
 	ui.runs = r
-	r.filter = CreateDropdown(page, LEFT - 4, function(root)
+	r.filter = CreateDropdown(page, LEFT - INDENT + 2, function(root)
 		for _, f in ipairs(RUN_FILTERS) do
 			root:CreateRadio(f[1], function() return r.kinds == f[2] end, function()
 				r.kinds = f[2]
@@ -991,7 +994,7 @@ local function BuildRuns(page)
 			end)
 		end
 	end)
-	r.filter:SetPoint("TOPLEFT", 2, 0)
+	r.filter:SetPoint("TOPLEFT", INDENT - 4, 0)
 	r.list = CreateScrollList(page, RUN_H, function(row)
 		row.top = RowText(row, "GameFontHighlight")
 		row.top:SetPoint("TOPLEFT", 10, -5)
@@ -1111,7 +1114,7 @@ local function Build()
 	f:SetTitle("Player Journal")
 	-- On the title's own frame: the window's border would cover it on the window itself.
 	local version = f.TitleContainer:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	version:SetPoint("RIGHT", -6, 0)
+	version:SetPoint("RIGHT", -32, 0)
 	version:SetText("v" .. ns.VERSION)
 	f:SetPortraitToAsset("Interface\\AddOns\\PlayerJournal\\corner.tga")
 	f:SetMovable(true)
@@ -1123,7 +1126,8 @@ local function Build()
 	f:Hide()
 	table.insert(UISpecialFrames, "PlayerJournalFrame") -- closes with Escape
 
-	local options = CreateDropdown(f, 130, function(root)
+	local options = CreateFrame("DropdownButton", nil, f.TitleContainer, "UIPanelIconDropdownButtonTemplate") -- a gear
+	options:SetupMenu(function(_, root)
 		for _, o in ipairs(OPTIONS) do
 			root:CreateCheckbox(o[2], function() return ns.db.settings[o[1]] end, function()
 				ns.db.settings[o[1]] = not ns.db.settings[o[1]]
@@ -1134,12 +1138,12 @@ local function Build()
 			end)
 		end
 	end)
-	options:OverrideText("Options")
-	options:SetPoint("TOPRIGHT", -14, -30)
+	options:SetPoint("RIGHT", -9, 0)
+	Look.Tip(options, "Options")
 
 	for i, name in ipairs(TABS) do
 		local page = CreateFrame("Frame", nil, f)
-		page:SetPoint("TOPLEFT", 16, -66)
+		page:SetPoint("TOPLEFT", 16, -33)
 		page:SetPoint("BOTTOMRIGHT", -12, 10)
 		page:Hide()
 		ui.pages[i] = page

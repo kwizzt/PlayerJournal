@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.9.1, for World of Warcraft: Forever
+PLAYER JOURNAL 0.9.2, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -17,7 +17,7 @@ WHO GETS A PROFILE
   Anyone who talks near you, whispers you, joins your group, shares your
   battleground, trades, duels or exchanges mail with you, or whom you target.
   Both factions. Seeing someone in General chat does not create a profile.
-  "Options" in the window changes this.
+  "Options", the gear at the top right of the window, changes this.
 
 LOOT
   Items your group members and you pick up in a dungeon, raid or group are saved,

@@ -91,9 +91,12 @@ def icon(a,s,flip=False,gray=False,inline=False):
     st=f"font:bold {s*0.8:.0f}px/{s:.0f}px sans-serif;width:{s:.0f}px;height:{s:.0f}px;text-align:center;color:{c};background:{bg};"
     if flip: st+='transform:scaleY(-1);'
     return f"<span style='display:inline-block;vertical-align:middle;overflow:hidden;{st}'>{ch}</span>"
+import base64, io
+from PIL import Image
+b=io.BytesIO(); Image.open(D+'/corner.tga').convert('RGBA').save(b,'PNG'); CORNER='data:image/png;base64,'+base64.b64encode(b.getvalue()).decode()
 LAY={'BACKGROUND':0,'BORDER':1,'ARTWORK':2,None:2,'OVERLAY':3,'HIGHLIGHT':9}
 def draw(n):
-    G.Scene(n); memo={}; out=[]; box={}
+    G.Scene(n); memo={}; out=[]; box={}; late=[]
     def put(r,st,inner='',clip=None):
         if r[2]<=r[0] or r[3]<=r[1]: 
             if not inner: return
@@ -125,10 +128,12 @@ def draw(n):
             put((r[0],r[1],r[2]+1,r[3]+4),f"font:500 {z}px/{lh}px Inter;color:{base};white-space:{ws};overflow:hidden;text-overflow:ellipsis;text-shadow:1px 1px 1px #000;",t,clip); return
         if kind=='GameTooltip': put(r,'background:#111;border:2px solid #8d6e52;border-radius:4px;box-sizing:border-box;')
         if tpl=='PortraitFrameTemplate': put(r,'background:#1b1712;border:2px solid #6b6253;box-sizing:border-box;'); put((r[0],r[1],r[2],r[1]+22),'background:#332b20;color:#ffd100;font:500 12px/22px Inter;text-align:center;','Player Journal')
+        if tpl=='PortraitFrameTemplate': late.append(lambda: (put((r[0]-5,r[1]-7,r[0]+57,r[1]+55),f'background:url({CORNER}) center/100%;border:3px solid #c9a24a;border-radius:50%;box-sizing:border-box;'), put((r[2]-23,r[1]+1,r[2]-3,r[1]+21),'background:#7a1510;border:1px solid #c9a24a;border-radius:3px;box-sizing:border-box;color:#ffd100;font:bold 12px/18px sans-serif;text-align:center;','✕')))
         if tpl=='SearchBoxTemplate' : put(r,'background:#0b0a08;border:1px solid #6b6253;box-sizing:border-box;color:#888;font:500 10px/20px Inter;padding-left:20px;overflow:hidden;white-space:nowrap;',html.escape(str(rg(f,'__text') or rg(rg(f,'Instructions'),'__text'))))
         if tpl=='WowStyle1DropdownTemplate':
             ms=f.Menu(f); lab='Options' if ms[1][1].startswith('Save') else next((x[1] for x in ms.values() if len(x)>1 and x[2] is True),'')
             put(r,'background:#2a241b;border:1px solid #7a6a45;box-sizing:border-box;color:#ffd100;font:500 11px/23px Inter;padding-left:8px;overflow:hidden;white-space:nowrap;',html.escape(lab)+'<span style="position:absolute;right:6px">▾</span>')
+        if tpl=='UIPanelIconDropdownButtonTemplate': c=((r[0]+r[2])/2,(r[1]+r[3])/2); put((c[0]-8,c[1]-9,c[0]+8,c[1]+9),'color:#d9c48a;font:15px/18px DejaVu Sans,sans-serif;text-align:center;','⚙')
         if tpl=='UIPanelButtonTemplate': put(r,'background:#6d1410;border:1px solid #a33;box-sizing:border-box;color:#ffd100;font:500 11px/19px Inter;text-align:center;',str(rg(f,'__text')))
         if tpl=='InputBoxTemplate': put((r[0]-5,r[1],r[2],r[3]),'background:#0b0a08;border:1px solid #6b6253;box-sizing:border-box;')
         if tpl=='InputScrollFrameTemplate':
@@ -147,6 +152,7 @@ def draw(n):
         for k in kids:
             if rg(k,'__kind') not in('Texture','FontString') and rg(k,'__tpl')!='PanelTabButtonTemplate': walk(k,clip)
     walk(G.NS.warning if n==8 else G.NS.recap if n==14 else G.GameTooltip if 17<n<22 else ui().frame,None)
+    for f in late: f()
     if ui() and ui().frame and rg(ui().frame,'__shown') and n not in (8,14,18,19,20,21):
         fr=solve(ui().frame,memo); x=fr[0]+12
         for i,tab in enumerate(ui().frame.Tabs.values(),1):
