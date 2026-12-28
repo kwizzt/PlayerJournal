@@ -89,6 +89,11 @@ W.units.target = {"Roland", "Ironvale", "Player-1-A", "WARRIOR", "Human", "Allia
 StartDuel("target") Fire("CHAT_MSG_SYSTEM", "Roland has fled from Hero in a duel") eq(rows{kinds = "d"}[1].text, "You won a duel (they fled)", "duel")
 Fire("CHAT_MSG_SYSTEM", "Ann Bee has defeated Cy Dee in a duel") eq(#rows{kinds = "d"}, 1, "others' duels ignored")
 W.units.npc = W.units.target W.gave = {"[Linen]"} Fire("TRADE_SHOW") Fire("TRADE_ACCEPT_UPDATE", 1, 1) W.gave = {} Fire("UI_INFO_MESSAGE", 1, "Trade complete.") eq(rows{kinds = "t"}[1].text, "Gave [Linen] x5; received 1g 23s 45c", "trade")
+do -- the slot that is not traded
+ local function Trade(gave, got, work, money) W.gave, W.got, W.work, W.money = gave, got, work, money Fire("TRADE_SHOW") Fire("TRADE_ACCEPT_UPDATE", 0, 1) Fire("TRADE_ACCEPT_UPDATE", 1, 1) W.gave, W.got = {}, {} Fire("TRADE_ACCEPT_UPDATE", 0, 0) Fire("UI_INFO_MESSAGE", 1, "Trade complete.") W.now = W.now + 60 W.work, W.money = nil, nil return rows{kinds = "t"}[1].text end
+ eq(Trade({[7] = "[Boots]"}, {}, "Minor Stamina", 0), "They put Minor Stamina on your [Boots]", "enchanted by them") eq(Trade({}, {[7] = "[Boots]"}, "Minor Stamina", 100), "You put Minor Stamina on their [Boots]; received 1s", "enchanted by you, with a tip")
+ eq(Trade({"[Linen]", [7] = "[Boots]"}, {}, "Minor Stamina", 0), "They put Minor Stamina on your [Boots]; gave [Linen] x5", "paid in cloth") eq(Trade({}, {[7] = "[Lockbox]"}, nil, 0), "Had their [Lockbox] in the slot for enchanting and unlocking", "nothing reported") eq(Trade({[7] = "[Boots]"}, {}, Secret(), 0), "Had your [Boots] in the slot for enchanting and unlocking", "hidden") eq(Trade({}, {}, nil, 0), "Gave nothing; received nothing", "empty trade")
+end
 -- mail
 W.inbox = {{nil, nil, "Mail Er", "Hi", 0, 0, 29.9, 2, false, false, false, true, false, body = "Line one\nLine two"}, {nil, nil, "Auction House", "Sold", 5, 0, 29, nil, false, false, false, false, false}}
 Fire("MAIL_INBOX_UPDATE") Advance(1) Fire("MAIL_INBOX_UPDATE") Advance(1) eq(#rows{kinds = "m"}, 1, "one mail") eq(P("Auction House"), nil, "no auction mail")

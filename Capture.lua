@@ -423,7 +423,33 @@ local function TradeSide(link, info, money)
 	end
 	money = Plain(money) or 0
 	if money > 0 then out[#out + 1] = ns.Money(money) end
-	return #out > 0 and table.concat(out, ", ") or "nothing"
+	return #out > 0 and table.concat(out, ", ") or nil
+end
+
+-- The slot that is not traded, where an item goes to be enchanted or unlocked. The
+-- owner keeps the item, and what was done to it comes from the other side.
+local WORK_SLOT = 7
+
+local function Work(link, enchant, done, whose)
+	local item = Plain(link(WORK_SLOT))
+	if not item then return nil end
+	enchant = Plain(enchant)
+	if enchant and enchant ~= "" then return done .. enchant .. " on " .. whose .. " " .. item end
+	return "had " .. whose .. " " .. item .. " in the slot for enchanting and unlocking"
+end
+
+local function ReadTrade()
+	local gave = TradeSide(GetTradePlayerItemLink, GetTradePlayerItemInfo, GetPlayerTradeMoney())
+	local got = TradeSide(GetTradeTargetItemLink, GetTradeTargetItemInfo, GetTargetTradeMoney())
+	local parts = {
+		Work(GetTradePlayerItemLink, (select(5, GetTradePlayerItemInfo(WORK_SLOT))), "they put ", "your"),
+	}
+	parts[#parts + 1] = Work(GetTradeTargetItemLink, (select(6, GetTradeTargetItemInfo(WORK_SLOT))), "you put ", "their")
+	-- Work without a payment is common, and "nothing" would only be in the way.
+	local worked = #parts > 0
+	if gave or not worked then parts[#parts + 1] = "gave " .. (gave or "nothing") end
+	if got or not worked then parts[#parts + 1] = "received " .. (got or "nothing") end
+	trade.text = table.concat(parts, "; "):gsub("^%l", string.upper)
 end
 
 ns.On("TRADE_SHOW", function()
@@ -433,10 +459,9 @@ ns.On("TRADE_SHOW", function()
 	trade = id and { id = id } or nil
 end)
 
-ns.On("TRADE_ACCEPT_UPDATE", function()
-	if not trade then return end
-	trade.text = "Gave " .. TradeSide(GetTradePlayerItemLink, GetTradePlayerItemInfo, GetPlayerTradeMoney())
-		.. "; received " .. TradeSide(GetTradeTargetItemLink, GetTradeTargetItemInfo, GetTargetTradeMoney())
+-- A change takes back both sides' yes, so what was there at the last yes is the deal.
+ns.On("TRADE_ACCEPT_UPDATE", function(_, mine, theirs)
+	if trade and (mine == 1 or theirs == 1) then ReadTrade() end
 end)
 
 ns.On("UI_INFO_MESSAGE", function(_, _, msg)

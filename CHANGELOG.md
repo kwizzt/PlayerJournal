@@ -1,9 +1,10 @@
 # Player Journal
 
-## 0.8.3
+## 0.8.4
 
 - New look for the hover info: a centered title and thin gold lines instead of the box, with room above and below so it no longer touches what other addons add.
 - Pointing at a name in chat now also works with the Chattynator addon.
+- Trades now say what was enchanted, on whose item and by whom.
 
 ## 0.8.2
 

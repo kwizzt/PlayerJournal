@@ -181,8 +181,8 @@ GetBattlefieldArenaFaction = function() return 1 end
 RequestBattlefieldScoreData = function() Fire("UPDATE_BATTLEFIELD_SCORE") end
 W.gave, W.got = {}, {}
 GetTradePlayerItemLink = function(i) return W.gave[i] end GetTradeTargetItemLink = function(i) return W.got[i] end
-GetTradePlayerItemInfo = function() return "x", 1, 5 end GetTradeTargetItemInfo = function() return "x", 1, 1 end
-GetPlayerTradeMoney = function() return 0 end GetTargetTradeMoney = function() return 12345 end
+GetTradePlayerItemInfo = function(i) return W.gave[i] and "x", 1, 5, 2, i == 7 and W.work or nil, false, false, 1 end GetTradeTargetItemInfo = function(i) return W.got[i] and "x", 1, 1, 2, true, i == 7 and W.work or nil, 1 end
+GetPlayerTradeMoney = function() return 0 end GetTargetTradeMoney = function() return W.money or 12345 end
 W.inbox = {}
 InboxFrame = New("Frame") InboxFrame.openMailID = 0 OpenMailFrame = New("Frame") OpenMailFrame:Hide()
 GetInboxNumItems = function() return #W.inbox, #W.inbox end
