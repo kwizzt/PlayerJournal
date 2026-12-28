@@ -14,27 +14,41 @@ local function PlayerOf(link)
 	return name and ns.FindPlayer(ns.CanonName(name))
 end
 
-local over -- the chat window whose name the tooltip is about
+local over -- the frame the tooltip was opened for
 
-EventRegistry:RegisterCallback("ChatFrame.OnHyperlinkEnter", function(_, window, link)
+local function ShowTip(owner, link)
 	if not ns.ready or not ns.db.settings.hover then return end
 	local id = PlayerOf(link)
 	if not id then return end
 	ns.FillIn(id)
 	local p = ns.db.players[id]
-	over = window
-	GameTooltip:SetOwner(window, "ANCHOR_CURSOR_RIGHT")
+	over = owner
+	GameTooltip:SetOwner(owner, "ANCHOR_CURSOR_RIGHT")
 	GameTooltip:AddLine(ns.ColorName(id))
 	if p.guild then GameTooltip:AddLine("<" .. p.guild .. ">", 1, 1, 1) end
 	GameTooltip:AddLine(ns.WhoText(p), 1, 1, 1)
 	ns.AddJournal(GameTooltip, id)
 	GameTooltip:Show()
-end, "PlayerJournalChat")
+end
 
-EventRegistry:RegisterCallback("ChatFrame.OnHyperlinkLeave", function(_, window)
-	if over == window and GameTooltip:IsOwned(window) then GameTooltip:Hide() end
+local function HideTip()
+	if over and GameTooltip:IsOwned(over) then GameTooltip:Hide() end
 	over = nil
-end, "PlayerJournalChat")
+end
+
+EventRegistry:RegisterCallback("ChatFrame.OnHyperlinkEnter", function(_, window, link) ShowTip(window, link) end, "PlayerJournalChat")
+EventRegistry:RegisterCallback("ChatFrame.OnHyperlinkLeave", HideTip, "PlayerJournalChat")
+
+-- Chattynator draws its own chat windows and takes over what happens when you point
+-- at a link, so the game's events above never come. By now it has done so.
+ns.On("PLAYER_LOGIN", function()
+	local api = Chattynator and Chattynator.API
+	local handler = api and api.GetHyperlinkHandler and api.GetHyperlinkHandler()
+	if not handler then return end
+	-- The handler has no size of its own, so the tooltip belongs to its parent.
+	handler:HookScript("OnHyperlinkEnter", function(self, link) ShowTip(self:GetParent(), link) end)
+	handler:HookScript("OnHyperlinkLeave", HideTip)
+end)
 
 -- The menu of a name in chat, which the friends list uses too.
 Menu.ModifyMenu("MENU_UNIT_FRIEND", function(_, root, context)
