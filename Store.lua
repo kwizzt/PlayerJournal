@@ -20,8 +20,12 @@ local DEFAULTS = {
 	chunks = {}, chunkFrom = {}, chunkTo = {}, tail = {},
 	mail = {}, pending = {}, bnet = {},
 	stats = { recovered = 0, lost = 0, groupRead = 0, groupMissed = 0 },
-	settings = { targets = true, nearby = false, general = true, guild = true, sort = "recent", guildSort = "members", lootAll = false,
-		autoTag = true, hover = true, warn = true, warnSound = true, notices = true, chatIcon = true, recap = true, oldest = { person = false, search = false, run = false, guild = false } },
+	settings = {
+		targets = true, nearby = false, general = true, guild = true, lootAll = false, -- what is saved
+		autoTag = true, hover = true, warn = true, warnSound = true, notices = true, chatIcon = true, recap = true,
+		sort = "recent", guildSort = "members",
+		oldest = { person = false, search = false, run = false, guild = false },
+	},
 }
 
 local function Fill(target, defaults)
@@ -325,6 +329,17 @@ function ns.ParseRow(row)
 	return tonumber(t), tonumber(p), k, tonumber(l), tonumber(z), tonumber(r), tonumber(c), xy, text
 end
 
+-- Where an entry is in a chunk. It can also be the start of a longer one, so only a
+-- place between two line breaks counts.
+local function FindRow(chunk, row)
+	local s, e = chunk:find(row, 1, true)
+	while s do
+		local before, after = chunk:sub(s - 1, s - 1), chunk:sub(e + 1, e + 1)
+		if (s == 1 or before == "\n") and (after == "" or after == "\n") then return s, e end
+		s, e = chunk:find(row, e + 1, true)
+	end
+end
+
 -- Swaps one stored entry for another (used when a mail's body is read later).
 function ns.ReplaceRow(old, new)
 	local tail = db.tail
@@ -332,11 +347,10 @@ function ns.ReplaceRow(old, new)
 		if tail[i] == old then tail[i] = new return true end
 	end
 	for i = #db.chunks, 1, -1 do
-		-- With the line breaks around it: an entry can be the start of a longer one.
-		local chunk = "\n" .. db.chunks[i] .. "\n"
-		local s, e = chunk:find("\n" .. old .. "\n", 1, true)
+		local chunk = db.chunks[i]
+		local s, e = FindRow(chunk, old)
 		if s then
-			db.chunks[i] = (chunk:sub(1, s) .. new .. chunk:sub(e)):sub(2, -2)
+			db.chunks[i] = chunk:sub(1, s - 1) .. new .. chunk:sub(e + 1)
 			return true
 		end
 	end

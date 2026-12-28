@@ -45,6 +45,14 @@ local function SetView(view)
 	if view == "who" then r.who:SetRun(ns.db.runs[r.id]) else RefreshLog() end
 end
 
+local function ShowPeople(run, view)
+	local people = {}
+	for _, id in ipairs(run.players) do people[#people + 1] = { id = id } end
+	for _, id in ipairs(run.foes) do people[#people + 1] = { id = id, foe = true } end
+	ui.runs.people:Fill(people)
+	SetView(view)
+end
+
 local function PaintRow(row) Look.PaintRow(row, nil, nil, ui.runs.id == row.data.id) end
 
 -- `view` is "who" or "log", or nil for the one that was open last.
@@ -60,12 +68,14 @@ function ns.OpenRun(id, view)
 		.. ns.Duration(run) .. (mine and ", on " .. mine.name or ""))
 	r.bosses:SetText(#run.bosses > 0 and "Defeated: " .. table.concat(run.bosses, ", ") or "")
 	r.bar:SetPoint("TOPLEFT", 0, #run.bosses > 0 and -88 or -66)
-	local people = {}
-	for _, pid in ipairs(run.players) do people[#people + 1] = { id = pid } end
-	for _, pid in ipairs(run.foes) do people[#people + 1] = { id = pid, foe = true } end
-	r.people:Fill(people)
 	r.list:ForEachFrame(PaintRow)
-	SetView(view or r.view)
+	ShowPeople(run, view or r.view)
+end
+
+-- Called after a profile was deleted, which takes the player out of the open run too.
+function ns.RefillRun()
+	local r = ui.runs
+	if r.id then ShowPeople(ns.db.runs[r.id], r.view) end
 end
 
 local function BuildList(page)

@@ -16,7 +16,7 @@ function ns.SetUpNote(edit, width, who)
 	edit:SetMaxLetters(4000)
 	edit:HookScript("OnEditFocusGained", function() writing = edit end)
 	edit:HookScript("OnEditFocusLost", function()
-		writing = nil
+		if writing == edit then writing = nil end
 		local id = who()
 		local p = id and ns.db.players[id]
 		if p then

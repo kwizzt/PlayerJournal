@@ -232,6 +232,7 @@ ns.AddPopup("PLAYERJOURNAL_DELETE", {
 			ui.person:Hide()
 		end
 		RefreshList(true)
+		ns.RefillRun()
 	end,
 })
 

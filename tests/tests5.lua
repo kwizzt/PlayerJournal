@@ -85,4 +85,24 @@ NS.CountStats(nil, function(s)
 	for i, o in ipairs(s.opponents) do names[i] = NS.db.players[o.key].name:sub(1, 4) end
 	eq(table.concat(names, " "), "Top4 Top1 Top2 Top3 Top5", "order")
 end)
+-- A deleted profile leaves the run that is open.
+local first, second = NS.GetPlayer("First Mate", nil, "chat"), NS.GetPlayer("Second Mate", nil, "chat")
+local shared = NS.NewRun("dungeon", "The Deadmines", 36)
+NS.AddToRun(shared, first)
+NS.AddToRun(shared, second)
+NS.OpenRun(shared, "who")
+eq(#NS.ui.runs.who.all.__data, 2, "both there")
+NS.OpenPerson(first)
+StaticPopupDialogs.PLAYERJOURNAL_DELETE.OnAccept(nil, first)
+eq(NS.ui.runs.who.all.__data[1].id, second, "one left")
+eq(#NS.ui.runs.who.all.__data, 1, "only one")
+
+-- An entry right after the start of a longer one is still found.
+db = NS.db
+while #db.tail > 0 do NS.Log("s", second, "filler") end
+local longer, shorter = NS.Log("m", second, "Re: x"), NS.Log("m", second, "Re:")
+NS.Log("m", second, "Re: x")
+while #db.tail > 0 do NS.Log("s", second, "filler") end
+NS.ReplaceRow(shorter, "new")
+eq(db.chunks[#db.chunks]:sub(1, #longer + 5), longer .. "\nnew\n", "between two longer ones")
 print(n .. " checks passed (saved data)")
