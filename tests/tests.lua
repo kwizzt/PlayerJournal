@@ -248,4 +248,5 @@ eq(#NS.db.chunks >= 3, true, "sealed") eq(#rows{text = "filler 7", limit = 5000}
 local ord = rows{text = "filler", limit = 100} eq(#ord, 100, "limit") eq(ord[1].text, "filler 1700", "newest first")
 local old, more NS.Search({text = "filler", limit = 100, oldest = true}, "t", function(x, m) old, more = x, m end) Advance(1) eq(#old, 100, "oldest limit") eq(old[1].text, "filler 1", "oldest first") eq(old[100].text, "filler 100", "oldest hundred") eq(more, true, "more to see") NS.Search({text = "filler", limit = 5000, oldest = true}, "t", function(x, m) old, more = x, m end) Advance(1) eq(#old, 1700, "all, oldest first") eq(more, false, "nothing more")
 eq(NS.CountEntries(), #rows{limit = 1e6}, "count entries")
+do local v = NS.ui.frame.TitleContainer.__kids[1] eq(v.__text, "v" .. NS.VERSION, "version in the title bar") eq(v:IsShown(), true, "visible") end
 print(n .. " checks passed")

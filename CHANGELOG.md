@@ -1,5 +1,9 @@
 # Player Journal
 
+## 0.8.7
+
+- The journal window now shows its version number, small and gray, at the right end of the title bar.
+
 ## 0.8.6
 
 - New look for the hover info: a centered title and thin gold lines instead of the box, with room above and below so it no longer touches what other addons add.

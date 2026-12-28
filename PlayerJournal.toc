@@ -1,14 +1,14 @@
 ## Interface: 16001
 ## Title: Player Journal
 ## Notes: Remembers the players you meet: what they said, where, and the dungeons, battlegrounds and groups you shared.
-## Version: 0.8.6
+## Version: 0.8.7
 ## Category: Social
 ## SavedVariables: PlayerJournalDB
 ## IconTexture: Interface\AddOns\PlayerJournal\logo.tga
 ## AddonCompartmentFunc: PlayerJournal_Toggle
 ## X-Curse-Project-ID: 1907809
 ## X-License: MIT
-## X-Release-Type: release
+## X-Release-Type: beta
 
 Core.lua
 Store.lua

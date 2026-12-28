@@ -37,7 +37,9 @@ local function New(kind, name, parent, tpl)
  if tpl == "PanelTabButtonTemplate" then parent.Tabs = rawget(parent, "Tabs") or {} table.insert(parent.Tabs, f) end
  if tpl == "InputScrollFrameTemplate" then f.EditBox, f.CharCount = New("EditBox", nil, f), New("FontString", nil, f) f.EditBox.__edit = true f.EditBox.Instructions = New("FontString", nil, f.EditBox) end
  if parent and rawget(parent, "__kids") == nil then parent.__kids = {} end if parent then table.insert(parent.__kids, f) end
- table.insert(W.frames, f) return f
+ table.insert(W.frames, f)
+ if tpl == "PortraitFrameTemplate" then f.TitleContainer = New("Frame", nil, f) f.TitleContainer.__h = 20 f.TitleContainer:SetPoint("TOPLEFT", 30, -1) f.TitleContainer:SetPoint("TOPRIGHT", -24, -1) end
+ return f
 end
 local M = {}
 fmt = {__index = function(t, k) if M[k] then return M[k] end if type(k) == "string" and k:match("^[A-Z]") and KNOWN[k] then return function() return t end end end}
