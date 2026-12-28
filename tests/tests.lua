@@ -206,13 +206,17 @@ W.atlas = false NS.Look.ART.fav.atlas, NS.Look.ART.Alliance.atlas = nil, nil Sla
 ui.peopleSearch:SetText("") Advance(1)
 -- hover info
 NS.db.bnet = {}
-local function Hover(guid) GameTooltip.lines = {} W.tooltip(GameTooltip, {guid = guid}) return table.concat(GameTooltip.lines, "\n") end
+local function Hover(guid) GameTooltip:SetOwner() GameTooltip.lines = {"Name", "Alliance"} W.tooltip(GameTooltip, {guid = guid}) local out = {} for i = 3, #GameTooltip.lines do out[#out + 1] = GameTooltip.lines[i] end return table.concat(out, "\n") end
 W.units.mouseover = {"Roland", "Ironvale", "Player-1-A", "WARRIOR", "Human", "Alliance", 24} NS.db.players[id].note = "Great tank.\n\nBrings" .. (" ünïcode"):rep(30) NS.db.players[id].fav = true NS.db.players[id].tag = "friend" Advance(2)
 local tip = Hover("Player-1-A") assert(tip:find("Friend", 1, true) and tip:find("Favorite", 1, true) and tip:find("Together: 2 dungeons, 1 group", 1, true), tip) assert(tip:find('"Great tank. Brings', 1, true) and tip:find('..."', 1, true), "note on one line, cut") assert(not tip:find("[\195]%.") , "no half characters")
 eq(Hover("Player-1-STRANGER"), "", "strangers unchanged") eq(Hover("Creature-0-1"), "", "no NPCs") eq(Hover(Secret()), "", "hidden id") eq(Hover(nil), "", "no id") NS.db.settings.hover = false eq(Hover("Player-1-A"), "", "hover off") NS.db.settings.hover = true
 GameTooltip.lines = {} W.tooltip({AddLine = error}, {guid = "Player-1-A"}) eq(#GameTooltip.lines, 0, "other tooltips unchanged")
-NS.db.players[id].tag, NS.db.players[id].fav, NS.db.players[id].note = nil, nil, nil Advance(2) do local t = Hover("Player-1-A") eq(GameTooltip.lines[1]:find("Player Journal", 1, true) ~= nil, true, "heading first") assert(not t:find("In your journal", 1, true) and select(2, t:gsub("First met", "")) == 1, t)
- local s = GameTooltip.side eq(s:IsShown(), true, "box") eq(s.__points.TOP[2], GameTooltip:GetLeftLine(1), "from the heading") eq(s.__points.BOTTOM[2], GameTooltip:GetLeftLine(#GameTooltip.lines), "to our last line") GameTooltip.cleared() eq(s:IsShown(), false, "gone with the tooltip") end
+NS.db.players[id].tag, NS.db.players[id].fav, NS.db.players[id].note = nil, nil, nil Advance(2) do local t = Hover("Player-1-A") assert(not t:find("In your journal", 1, true) and select(2, t:gsub("First met", "")) == 1, t)
+ local g, L, F = GameTooltip, GameTooltip.lines, GameTooltip.fonts local title for _, k in ipairs(g.__kids) do if k.__kind == "FontString" and k.__text:find("Player Journal", 1, true) then title = k end end
+ local function Rows() local out = {} for i = 1, #L do out[i] = g:GetLeftLine(i):GetFontObject().size end return table.concat(out, ",") end
+ eq(title:IsShown(), true, "title") eq(#L, 7, "space, title, two lines, space") eq(Rows(), "12,12,5,12,12,12,10", "low rows above and below") eq(title.__points.CENTER[2].__points.TOP[2], F[4], "title on its row")
+ g.__scripts.OnTooltipCleared() eq(title:IsShown(), false, "gone with the tooltip") eq(Rows(), "12,12,12,12,12,12,12", "rows as they were")
+ W.addons = {TipTac = true} Hover("Player-1-A") L = g.lines eq(Rows(), "12,12,12,12,12,10", "TipTac leaves room above") W.addons = nil Hover("Player-1-A") g:SetOwner() g.lines = {"Name", " "} W.tooltip(g, {guid = "Player-1-A"}) L = g.lines eq(Rows(), "12,12,12,12,12,10", "an empty row is room enough") end
 -- last seen is about the visit before this one
 local lp = NS.db.players[id] NS.Touch(id) Advance(8000) NS.Touch(id) Advance(60) NS.Touch(id) assert(Hover("Player-1-A"):find("last seen 2 h ago", 1, true), Hover("Player-1-A")) lp.prev = nil Advance(2) assert(Hover("Player-1-A"):find("First met", 1, true), "first visit") W.units.mouseover = nil
 -- group warning

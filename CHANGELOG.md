@@ -1,5 +1,9 @@
 # Player Journal
 
+## 0.8.3
+
+- New look for the hover info: a centered title and thin gold lines instead of the box, with room above and below so it no longer touches what other addons add.
+
 ## 0.8.2
 
 - Point at a player's name in chat to see your history with them, in the same box as when you hover over the player.

@@ -60,7 +60,7 @@ NS.OpenPerson(vid) Advance(1) eq(ui.banner.ganker:IsShown(), true, "pill") has(u
 Click(ui.onlyButtons.ganker) for _, d in ipairs(ui.peopleList.__data) do eq(NS.HasMark(d.id, "ganker"), true, "ganker filter") end Click(ui.banner.ganker.x) eq(vexa.ganker, nil, "x takes it off") Click(ui.onlyButtons.ganker) eq(ui.banner.ganker:IsShown(), false, "pill gone")
 local seen for _, row in ipairs(ui.timeline.__rows) do seen = seen or row.text.__text:find("|cffd9a0fflevel 37 against 26|r", 1, true) end eq(seen ~= nil, true, "levels in color")
 for _, s in ipairs(NS.SORTS) do NS.db.settings.sort = s.id NS.ListPlayers("") end NS.db.settings.sort = "recent"
-local function Hover(guid) GameTooltip.lines = {} Advance(2) W.tooltip(GameTooltip, {guid = guid}) return table.concat(GameTooltip.lines, "\n") end has(Hover("Player-1-Morg"), "Ganker", "hover")
+local function Hover(guid) GameTooltip:SetOwner() GameTooltip.lines = {"Name"} Advance(2) W.tooltip(GameTooltip, {guid = guid}) return table.concat(GameTooltip.lines, "\n") end has(Hover("Player-1-Morg"), "Ganker", "hover")
 
 -- labels
 eq(table.concat(NS.db.labels, ","), "crafter,good healer,good tank,ninja looter", "starters") local aid, an = P("Anna Lake") NS.OpenPerson(aid) Advance(1)

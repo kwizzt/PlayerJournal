@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.8.2, for World of Warcraft: Forever
+PLAYER JOURNAL 0.8.3, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -62,7 +62,7 @@ LABELS
 HOVERING AND GROUPS
   Hover over a player who is in your journal, and the game's tooltip also shows
   their tag, the start of your note, your history together, when you met and where
-  you last saw them. The gold box marks the lines from Player Journal.
+  you last saw them. What is from Player Journal stands between the gold lines.
   When someone tagged Avoid or Kill on Sight is in your group, a box, a chat line
   and a sound tell you, once per group. Click the name in chat to open the profile.
   "Options" turns the hover info, the warning and the sound off separately.
@@ -72,7 +72,7 @@ HOVERING AND GROUPS
   raid or battleground it is one line for everybody. "Options" turns this off.
 
 NAMES IN CHAT
-  Point at a player's name in chat to see the same box as when you hover over them.
+  Point at a player's name in chat to see the same as when you hover over them.
   Right-click the name and choose "Open in Player Journal" for the profile.
   A small journal icon stands before the names of people you ran with, whispered or
   traded with, fought, tagged, labelled or wrote a note about, from half an hour

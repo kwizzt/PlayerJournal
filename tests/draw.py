@@ -10,8 +10,11 @@ FONT='/usr/share/fonts/opentype/inter/Inter-Medium.otf'
 SIZE={'GameFontNormalHuge':20,'GameFontHighlightLarge':16,'GameFontNormalLarge':16,'GameFontHighlight':12,'GameFontNormal':12,'GameFontDisable':12}
 SMALL={'small':10}
 font=functools.lru_cache(None)(lambda s:ImageFont.truetype(FONT,s))
-def size(f): return SIZE.get(rg(f,'__font'),10 if 'Small' in (rg(f,'__font') or '') else 12)
-TOK=re.compile(r'\|c([0-9a-f]{8})|\|cn(\w+):|\|r|\|A:([^:]+):(\d+):\d+\|a|\|T([^:]+):(\d+)\|t|\|H.*?\|h|\|h',re.I)
+def size(f):
+    o=rg(f,'__fontobj')
+    if o is not None and not isinstance(o,str): return o.size
+    return SIZE.get(rg(f,'__font'),10 if 'Small' in (rg(f,'__font') or '') else 12)
+TOK=re.compile(r'\|c([0-9a-f]{8})|\|cn(\w+):|\|r|\|A:([^:]+):(\d+):\d+\|a|\|T([^:]+):(\d+)(?::(\d+))?\|t|\|H.*?\|h|\|h',re.I)
 def parts(s):
     col=None; i=0
     for m in TOK.finditer(s):
@@ -21,7 +24,7 @@ def parts(s):
         elif m[2]: col='#0070dd'
         elif m[0]=='|r': col=None
         elif m[3]: yield 'i',m[3],int(m[4])
-        elif m[5]: yield 'i',m[5],int(m[6])
+        elif m[5]: yield 'i',m[5],int(m[7] or m[6])
     if i<len(s): yield 't',s[i:],col
 def width(s,z): return max(sum(font(z).getlength(p[1]) if p[0]=='t' else p[2] for p in parts(l)) for l in s.split('\n'))
 def height(f,w):
@@ -33,7 +36,8 @@ def height(f,w):
                 a=font(z).getlength(word)
                 if x and x+font(z).getlength(word.rstrip())>w: n+=1; x=0
                 x+=a
-    return n*z+(n-1)*sp
+    tall=max([int(m[4] or m[6]) for m in TOK.finditer(s) if m[4] or m[6]]+[z]) if rg(f,'__fontobj') is not None else z # icons make a tooltip row higher (seen in the game)
+    return n*z+(n-1)*sp+tall-z
 G.MEASURE_W=lambda f:width(str(rg(f,'__text')),size(f)); G.MEASURE_H=lambda f:height(f,rg(f,'__w'))
 L.execute('''local mt = getmetatable(UIParent) local M = mt.__index GetM = M''')
 L.execute('''local old = CreateFrame local probe = CreateFrame("Frame") local idx = getmetatable(probe).__index
@@ -69,7 +73,7 @@ def solve(f,memo):
     r=xs['r'] if 'r' in xs else l+w
     t=ys['t'] if 't' in ys else ys['b']-h if 'b' in ys else ys['m']-h/2
     b=ys['b'] if 'b' in ys else t+h
-    if 'm' in ys and ('t' in ys or 'b' in ys): # a corner and a middle stretch it, and texts sit in the middle
+    if 'm' in ys and ('t' in ys) != ('b' in ys): # a corner and a middle stretch it, and texts sit in the middle; top and bottom together win (seen in the game)
         print('STRETCHED',s[:40] if kind=='FontString' else kind); half=abs(ys['m']-(t if 't' in ys else b)); t,b=ys['m']-half,ys['m']+half
     memo[k]=(l,t,r,b); return memo[k]
 ICON={'ganker':('†','#d9a0ff'),'label':('◆','#f0dcae'),'UI-CheckBox-Check':('✓','#ffd100'),'AlertNew':('▲','#ffb84d'),'fav':('★','#ffd100'),'friend':('☻','#4fe08a'),'RaidTargetingIcon_8':('☠','#fff'),'pin':('⚑','#ffd100'),'Alliance':('♞','#8ab8ff'),'Horde':('♜','#ff6a5a'),'sortarrow':('▼','#ffd100'),'Question':('?','#ccc')}
@@ -82,6 +86,7 @@ def icon(a,s,flip=False,gray=False,inline=False):
         if 'favorite' in a: ch,c='★','#ffd100'
         if 'mappin' in a: ch,c='⚑','#86eadb'
         if 'icon-friend' in a: ch,c='☻','#4fe08a'
+    if 'spacer' in a: return f"<span style='display:inline-block;width:{s}px'></span>"
     if gray: c='#777'
     st=f"font:bold {s*0.8:.0f}px/{s:.0f}px sans-serif;width:{s:.0f}px;height:{s:.0f}px;text-align:center;color:{c};background:{bg};"
     if flip: st+='transform:scaleY(-1);'
@@ -104,6 +109,7 @@ def draw(n):
             if rg(f,'__layer')=='HIGHLIGHT': return
             a=rg(f,'__atlas'); c=rg(f,'__color')
             if a: put(r,'',icon(a,r[3]-r[1],rg(f,'__flip'),rg(f,'__gray')),clip)
+            elif rg(f,'__grad'): a,b=rg(f,'__grad').values(); q=lambda c:','.join(f'{v*255:.0f}' for v in list(c.values())[:3])+f',{c[4]}'; put(r,f'background:linear-gradient(90deg,rgba({q(a)}),rgba({q(b)}));','',clip)
             elif c: put(r,f"background:rgba({c[1]*255:.0f},{c[2]*255:.0f},{c[3]*255:.0f},{c[4]});",'',clip)
             return
         if kind=='FontString':
@@ -117,6 +123,7 @@ def draw(n):
             just='center' if fixed-nat<1 else 'left'
             lh=z+(4 if rg(f,'__spacing') else 0)
             put((r[0],r[1],r[2]+1,r[3]+4),f"font:500 {z}px/{lh}px Inter;color:{base};white-space:{ws};overflow:hidden;text-overflow:ellipsis;text-shadow:1px 1px 1px #000;",t,clip); return
+        if kind=='GameTooltip': put(r,'background:#111;border:2px solid #8d6e52;border-radius:4px;box-sizing:border-box;')
         if tpl=='PortraitFrameTemplate': put(r,'background:#1b1712;border:2px solid #6b6253;box-sizing:border-box;'); put((r[0],r[1],r[2],r[1]+22),'background:#332b20;color:#ffd100;font:500 12px/22px Inter;text-align:center;','Player Journal')
         if tpl=='SearchBoxTemplate' : put(r,'background:#0b0a08;border:1px solid #6b6253;box-sizing:border-box;color:#888;font:500 10px/20px Inter;padding-left:20px;overflow:hidden;white-space:nowrap;',html.escape(str(rg(f,'__text') or rg(rg(f,'Instructions'),'__text'))))
         if tpl=='WowStyle1DropdownTemplate':
@@ -139,7 +146,7 @@ def draw(n):
         for t in sorted([k for k in kids if rg(k,'__kind') in('Texture','FontString')],key=lambda k:LAY.get(rg(k,'__layer'),2)): walk(t,clip)
         for k in kids:
             if rg(k,'__kind') not in('Texture','FontString') and rg(k,'__tpl')!='PanelTabButtonTemplate': walk(k,clip)
-    walk(G.NS.warning if n==8 else G.NS.recap if n==14 else ui().frame,None)
+    walk(G.NS.warning if n==8 else G.NS.recap if n==14 else G.GameTooltip if n>17 else ui().frame,None)
     p=f'{OUT}/{n}.html'; open(p,'w').write("<meta charset=utf8><style>@font-face{font-family:Inter;src:url(file://"+FONT+")}body{margin:0;background:#35502f}</style>"+''.join(out))
     subprocess.run(['google-chrome','--headless','--no-sandbox','--disable-gpu','--hide-scrollbars','--allow-file-access-from-files',f'--screenshot={OUT}/{n}.png','--window-size=980,660','--force-device-scale-factor=1.5','file://'+os.path.abspath(p)],capture_output=True,timeout=60)
-for n in map(int,sys.argv[2:] or range(1,18)): draw(n)
+for n in map(int,sys.argv[2:] or range(1,22)): draw(n)

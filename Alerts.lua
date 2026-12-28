@@ -59,42 +59,95 @@ end
 
 local HEADING = Icon("journal", 16) .. " " .. Color(Look.GOLD, "Player Journal")
 
--- A box around our lines, because other addons write in the same tooltip. It is
--- drawn on the tooltip itself, behind its text.
-local frame = { GameTooltip:CreateTexture(nil, "BORDER") }
-do
-	local fill = frame[1]
-	Look.Paint(fill, "c9a24a", 0.11)
-	fill:SetPoint("LEFT", 5, 0)
-	fill:SetPoint("RIGHT", -5, 0)
-	for i, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
-		local line = GameTooltip:CreateTexture(nil, "BORDER", nil, 1)
-		local flat = i <= 2
-		line:SetPoint(flat and side .. "LEFT" or "TOP" .. side, fill)
-		line:SetPoint(flat and side .. "RIGHT" or "BOTTOM" .. side, fill)
-		if flat then line:SetHeight(1) else line:SetWidth(1) end
-		Look.Paint(line, "a8853c")
-		frame[i + 1] = line
-	end
+-- Our part of the tooltip starts with a title between two gold lines and ends with
+-- a third, because other addons write in the same tooltip. The title and the lines
+-- are drawn on the tooltip itself, over rows without text.
+local art, rules = {}, {}
+
+local function Art(kind, ...)
+	local region = GameTooltip["Create" .. kind](GameTooltip, nil, "ARTWORK", ...)
+	art[#art + 1] = region
+	return region
 end
 
-local function ShowFrame(shown)
-	for _, part in ipairs(frame) do part:SetShown(shown) end
+-- An unseen region as wide as the text, placed over a row of the tooltip.
+local function Row()
+	local row = Art("Texture")
+	row:SetColorTexture(0, 0, 0, 0)
+	row:SetPoint("LEFT", 10, 0)
+	row:SetPoint("RIGHT", -10, 0)
+	return row
 end
-ShowFrame(false)
-GameTooltip:HookScript("OnTooltipCleared", function() ShowFrame(false) end)
 
--- Adds the box about a player to a tooltip.
-function ns.AddJournal(tooltip, id)
+local function Over(row, line)
+	row:SetPoint("TOP", line)
+	row:SetPoint("BOTTOM", line)
+end
+
+-- A line that fades out on one side.
+local function Rule(from, fromPoint, to, toPoint, gap, fadeLeft)
+	local rule = Art("Texture")
+	rule:SetPoint("LEFT", from, fromPoint, fadeLeft and 0 or gap, 0)
+	rule:SetPoint("RIGHT", to, toPoint, fadeLeft and -gap or 0, 0)
+	rule:SetColorTexture(1, 1, 1)
+	local r, g, b = Look.RGB("c9a24a")
+	local clear, full = CreateColor(r, g, b, 0), CreateColor(r, g, b, 1)
+	rule:SetGradient("HORIZONTAL", fadeLeft and clear or full, fadeLeft and full or clear)
+	rules[#rules + 1] = rule
+end
+
+local head, foot = Row(), Row()
+local title = Art("FontString", "GameTooltipText")
+title:SetPoint("CENTER", head)
+title:SetText(HEADING)
+Rule(head, "LEFT", title, "LEFT", 9, true)
+Rule(title, "RIGHT", head, "RIGHT", 9, false)
+Rule(foot, "LEFT", foot, "CENTER", 0, true)
+Rule(foot, "CENTER", foot, "RIGHT", 0, false)
+
+local function ShowArt(shown)
+	for _, region in ipairs(art) do region:SetShown(shown) end
+end
+ShowArt(false)
+
+-- Rows lower than a line of text, for the space above and below. The font makes the
+-- height, so the row gets its own font back when the tooltip is emptied.
+local small = { above = CreateFont("PlayerJournalSpaceAbove"), below = CreateFont("PlayerJournalSpaceBelow") }
+local HEIGHT = { above = 0.4, below = 0.8 } -- of the text
+local changed = {}
+
+local function AddSpace(tooltip, where)
+	local _, size = GameTooltipText:GetFont()
+	small[where]:SetFont(STANDARD_TEXT_FONT, math.max(4, math.floor((size or 12) * HEIGHT[where] + 0.5)), "")
+	tooltip:AddLine(" ")
+	local line = tooltip:GetLeftLine(tooltip:NumLines())
+	changed[line] = line:GetFontObject() or GameTooltipText
+	line:SetFontObject(small[where])
+	return line
+end
+
+GameTooltip:HookScript("OnTooltipCleared", function()
+	ShowArt(false)
+	for line, font in pairs(changed) do line:SetFontObject(font) end
+	wipe(changed)
+end)
+
+-- Adds our part about a player to a tooltip. `roomy`: there is an empty row above.
+function ns.AddJournal(tooltip, id, roomy)
 	if shown.id ~= id or GetTime() - shown.at > 1 then
 		shown = { id = id, at = GetTime(), lines = Lines(id) }
 	end
-	tooltip:AddLine(HEADING)
-	local first = tooltip:NumLines()
-	for _, line in ipairs(shown.lines) do tooltip:AddLine(line, 0.79, 0.77, 0.72, true) end
-	frame[1]:SetPoint("TOP", tooltip:GetLeftLine(first), "TOP", 0, 2)
-	frame[1]:SetPoint("BOTTOM", tooltip:GetLeftLine(tooltip:NumLines()), "BOTTOM", 0, -2)
-	ShowFrame(true)
+	local above = Plain(tooltip:GetLeftLine(tooltip:NumLines()):GetText())
+	if not roomy and not (above and above:find("^%s*$")) then AddSpace(tooltip, "above") end
+	-- An empty picture as high as the title's icon, and wide enough for some of the lines.
+	tooltip:AddLine("|TInterface\\Common\\spacer:16:" .. math.ceil(title:GetStringWidth()) + 60 .. "|t")
+	local line = tooltip:GetLeftLine(tooltip:NumLines())
+	title:SetFontObject(line:GetFontObject() or GameTooltipText)
+	Over(head, line)
+	for _, text in ipairs(shown.lines) do tooltip:AddLine(text, 0.79, 0.77, 0.72, true) end
+	Over(foot, AddSpace(tooltip, "below"))
+	for _, rule in ipairs(rules) do PixelUtil.SetHeight(rule, 1, 1) end
+	ShowArt(true)
 end
 
 TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip, data)
@@ -103,7 +156,8 @@ TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tool
 	if not guid or not guid:find("^Player%-") then return end
 	local unit = Plain(UnitTokenFromGUID(guid))
 	local id = ns.FindPlayer(unit and ns.CanonName(UnitName(unit)), guid)
-	if id then ns.AddJournal(tooltip, id) end
+	-- TipTac empties the last row of the game's own text after this.
+	if id then ns.AddJournal(tooltip, id, C_AddOns.IsAddOnLoaded("TipTac")) end
 end)
 
 -- Group warning ------------------------------------------------------------------

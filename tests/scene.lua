@@ -35,7 +35,16 @@ W.inst = {"Warsong Gulch", "pvp", 0, "", 10, 0, false, 489} Fire("PLAYER_ENTERIN
 for i, x in ipairs({"Hollis Marrow", "Isolde Fairweather", "Dunmor Coalhand", "Urzog Bonebreak", "Sivara Ashveil", "Tharok Mistcaller"}) do W.scores[#W.scores + 1] = {name = x, guid = "Player-1-X" .. i, faction = i > 3 and 0 or 1, classToken = ({"MAGE", "PRIEST", "HUNTER"})[i % 3 + 1], raceName = i > 3 and "Orc" or "Human"} end
 Advance(1300) Fire("PVP_MATCH_COMPLETE", 0, 60) Advance(5) W.inst = {"Elwynn Forest", "none", 0, "", 0, 0, false, 0} Fire("PLAYER_ENTERING_WORLD", false, false) Advance(3000)
 local function Run(kind) for i, r in pairs(NS.db.runs) do if r.kind == kind then return i end end end
+-- The tooltip as the game lays it out: rows below each other, 2 apart. TipTac empties
+-- the faction row after us, which leaves about 6 of its height, and adds rows below.
+local function Tooltip(who, tiptac)
+ local g, p = GameTooltip, P[who] g:SetOwner() W.addons = {TipTac = tiptac} W.units.mouseover = p
+ for _, f in ipairs(g.fonts) do f:Hide() end g.lines = {p[1] .. " " .. p[2], "Level " .. p[7] .. " " .. p[5], p[6]} for i = 1, 3 do g:GetLeftLine(i) end W.tooltip(g, {guid = p[3]}) W.units.mouseover = nil
+ if tiptac then g.lines[2] = g.lines[2] .. "\n" .. p[6] g.lines[3] = "" g:GetLeftLine(3):SetFontObject({size = 6}) for _, t in ipairs{"|cffffd100Specialization:|r Arms (12/0/0)", "|cffffd100Item Level:|r 14  GS: 103", "|cffffd100Targeting:|r <<YOU>>"} do g:AddLine(t) end end
+ local w, h = 0, 18 for i = 1, #g.lines do local f = g:GetLeftLine(i) w = math.max(w, math.min(300, MEASURE_W(f))) end
+ for i = 1, #g.lines do local f = g:GetLeftLine(i) f:Show() f:SetWidth(w) h = h + MEASURE_H(f) + 2 end g.__points = nil g:SetPoint("TOPLEFT", 20, -20) g:SetSize(w + 20, h) end
 function Scene(n)
+ if n > 17 then P[5] = P[5] or {"Tobin", "Harrow", "Player-1-T", "WARRIOR", "Night Elf", "Alliance", 21} if n < 20 then See(5) end if n == 20 then NS.db.players[id("Roland Ironvale")].note = nil end return Tooltip(({[18] = 5, [19] = 5, [20] = 1, [21] = 2})[n] or 1, n ~= 18) end
  if n == 9 then NS.OpenPerson(id("Vexa Gravewhisper")) NS.ToggleTag(id("Vexa Gravewhisper"), "kos") NS.PersonChanged() elseif n == 10 then NS.OpenPerson(id("Roland Ironvale")) Advance(1) NS.ui.labelRow.add.__scripts.OnClick()
  elseif n == 11 then NS.OpenRun(Run("dungeon")) elseif n == 12 then NS.OpenRun(Run("bg")) elseif n == 13 then local w = NS.ui.runs.who.foes.list.__rows[1] w.more.__scripts.OnClick()
  elseif n == 15 then NS.OpenGuild("Night Harvest") elseif n == 16 then NS.OpenGuild("Knights of the Vale") elseif n == 17 then NS.db.chars[2] = {name = "Alt Bright", guid = "x"} NS.ui.frame.Tabs[4].__scripts.OnClick()

@@ -43,7 +43,7 @@ local M = {}
 fmt = {__index = function(t, k) if M[k] then return M[k] end if type(k) == "string" and k:match("^[A-Z]") and KNOWN[k] then return function() return t end end end}
 function New2() return New("FontString") end
 KNOWN = {}
-for w in ([[EnableMouse SetSpacing SetMaxLetters SetAutoFocus SetCursorPosition SetFrameStrata SetTitle SetTexCoord SetMaxLines SetFontObject SetVerticalScroll SetDesaturated SetAlpha SetPortraitToAsset RegisterForClicks HighlightText GenerateMenu SetFrameLevel SetMovable SetClampedToScreen EnableMouse RegisterForDrag SetID StartMoving StopMovingOrSizing OverrideText]]):gmatch("%S+") do KNOWN[w] = true end
+for w in ([[SetHyperlink EnableMouse SetSpacing SetMaxLetters SetAutoFocus SetCursorPosition SetFrameStrata SetTitle SetTexCoord SetMaxLines SetVerticalScroll SetDesaturated SetAlpha SetPortraitToAsset RegisterForClicks HighlightText GenerateMenu SetFrameLevel SetMovable SetClampedToScreen EnableMouse RegisterForDrag SetID StartMoving StopMovingOrSizing OverrideText]]):gmatch("%S+") do KNOWN[w] = true end
 function M:RegisterEvent(e) W.events = W.events or {} W.events[e] = W.events[e] or {} table.insert(W.events[e], self) end
 function M:SetScript(n, f) self.__scripts[n] = f end
 function M:HookScript(n, f) local o = self.__scripts[n] self.__scripts[n] = function(...) if o then o(...) end f(...) end end
@@ -53,6 +53,8 @@ function M:SetPoint(p, a, b, c, d) local pt
  if type(a) == "table" then if type(b) == "string" then pt = {p, a, b, c or 0, d or 0} else pt = {p, a, p, b or 0, c or 0} end
  elseif type(a) == "string" then error("relative point without frame") else pt = {p, self.__parent, p, a or 0, b or 0} end
  self.__points = self.__points or {} self.__points[p] = pt end
+function M:SetFontObject(o) self.__fontobj = o end function M:GetFontObject() return self.__fontobj end
+function M:SetGradient(o, a, b) assert(o == "HORIZONTAL" and a[1] and b[1]) self.__grad = {a, b} end
 function M:ClearAllPoints() self.__points = nil end
 function M:HasFocus() return self.__focus or false end
 function M:GetParent() return self.__parent end
@@ -93,11 +95,16 @@ function M:ForEachFrame(f) for _, r in ipairs(rawget(self, "__rows") or {}) do f
 CreateFrame = New
 UIParent = New("Frame")
 DEFAULT_CHAT_FRAME = {AddMessage = function(_, m) table.insert(W.prints, m) end}
-GameTooltip = setmetatable({lines = {}}, {__index = function() return function() end end})
-GameTooltip.SetOwner = function(s, o) s.owner, s.lines, s.up = o, {}, true end GameTooltip.IsOwned = function(s, o) return rawget(s, "owner") == o end GameTooltip.Hide = function(s) s.up = false end
-GameTooltip.NumLines = function(s) return #s.lines end GameTooltip.GetLeftLine = function(s, n) assert(s.lines[n], "no such line") local f = rawget(s, n) or New("FontString") rawset(s, n, f) return f end
-GameTooltip.CreateTexture = function(s, _, _, _, sub) local t = New("Texture", nil, s) if not sub then s.side = t end return t end GameTooltip.HookScript = function(s, k, f) assert(k == "OnTooltipCleared") s.cleared = f end
-GameTooltip.AddLine = function(s, t) assert(type(t) == "string") table.insert(s.lines, t) end
+GameTooltip = New("GameTooltip") GameTooltip.lines, GameTooltip.fonts = {}, {}
+-- Rows are made once and used again, as in the game: a font set on one stays until it is set back.
+GameTooltip.GetLeftLine = function(s, n) assert(s.lines[n], "no such line") local f = s.fonts[n]
+ if not f then f = New("FontString", nil, s) f.__fontobj = GameTooltipText s.fonts[n] = f if n == 1 then f:SetPoint("TOPLEFT", s, "TOPLEFT", 10, -10) else f:SetPoint("TOPLEFT", s.fonts[n - 1] or s:GetLeftLine(n - 1), "BOTTOMLEFT", 0, -2) end end f.__text = s.lines[n] return f end
+GameTooltip.SetOwner = function(s, o) s.__scripts.OnTooltipCleared() s.owner, s.lines, s.up = o, {}, true end GameTooltip.IsOwned = function(s, o) return rawget(s, "owner") == o end GameTooltip.Hide = function(s) s.up = false end GameTooltip.Show = function() end
+GameTooltip.NumLines = function(s) return #s.lines end GameTooltip.AddLine = function(s, t) assert(type(t) == "string") table.insert(s.lines, t) end
+CreateFont = function(n) assert(not n:find(" ")) return {SetFont = function(s, f, z) assert(f and z > 0) s.size = z end, GetFont = function(s) return "f", s.size, "" end} end
+GameTooltipText = CreateFont("GameTooltipText") GameTooltipText:SetFont("f", 12, "") STANDARD_TEXT_FONT = "f"
+CreateColor = function(r, g, b, a) assert(r and g and b and a) return {r, g, b, a} end PixelUtil = {SetHeight = function(r, h) r:SetHeight(h) end}
+C_AddOns = {IsAddOnLoaded = function(n) return W.addons and W.addons[n] or false end} wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
 CreateDataProvider = function(t) return t end
 CreateScrollBoxListLinearView = function() local v = {} v.SetElementExtent = function(_, h) v.height = function() return h end end v.SetElementExtentCalculator = function(_, f) v.height = f end v.SetElementInitializer = function(_, _, f) v.init = f end return v end
 ScrollUtil = {InitScrollBoxListWithScrollBar = function(b, _, v) b.__view = v end}

@@ -13,7 +13,7 @@ W.units.target = mira Fire("PLAYER_TARGET_CHANGED") Advance(5) W.units.target = 
 local win, tip = {}, GameTooltip
 local function Enter(link) tip.lines, tip.up = {}, false W["ChatFrame.OnHyperlinkEnter"](win, link, "[x]") return table.concat(tip.lines, "\n") end
 -- pointing at a name
-local s = Enter("player:Mira Dawn:12:WHISPER:MIRA DAWN") eq(tip.up, true, "tooltip") has(tip.lines[1], "Mira Dawn", "name first") has(s, "<Silver Vigil>", "guild") has(s, "Level 22", "level") has(s, "Player Journal", "the box") has(s, "First met", "history") eq(tip.side:IsShown(), true, "box drawn")
+local s = Enter("player:Mira Dawn:12:WHISPER:MIRA DAWN") eq(tip.up, true, "tooltip") has(tip.lines[1], "Mira Dawn", "name first") has(s, "<Silver Vigil>", "guild") has(s, "Level 22", "level") has(s, "First met", "history") eq(tip.lines[4], " ", "room above") eq(tip.fonts[4]:GetFontObject().size, 5, "a low row")
 W["ChatFrame.OnHyperlinkLeave"]({}) eq(tip.up, true, "another window") Enter("player:Mira Dawn") W["ChatFrame.OnHyperlinkLeave"](win) eq(tip.up, false, "gone") Enter("player:Mira Dawn") tip.owner = "something else" W["ChatFrame.OnHyperlinkLeave"](win) eq(tip.up, true, "someone else's tooltip stays")
 has(Enter("playerCommunity:Mira Dawn:1:2:3:4"), "Mira Dawn", "community chat") has(Enter("addon:PlayerJournal:" .. id), "Mira Dawn", "names the journal prints")
 for _, link in ipairs{"player:Some Stranger:1:SAY:", "item:123", "addon:PlayerJournal:met", "addon:PlayerJournal:999", "addon:Other:1", "player:", Secret()} do eq(Enter(link), "", "nothing for others") eq(tip.up, false, "no tooltip") end eq(Enter(nil), "", "no link")
