@@ -477,15 +477,17 @@ local function RefreshTimeline()
 	end)
 end
 
--- "3 dungeons, 1 group", or nil. `before` leaves out what you are doing together now.
+-- "3 dungeons, 1 group" or nil for the runs on the same side, and the same for those
+-- against each other. `before` leaves out what you are doing now.
 function ns.Together(id, before)
-	local n = {}
+	local with, against = {}, {}
 	for _, r in ipairs(ns.RunsWith(id)) do
 		if not before or r.id ~= ns.groupRun and r.id ~= ns.instanceRun then
+			local n = r.foe and against or with
 			n[r.run.kind] = (n[r.run.kind] or 0) + 1
 		end
 	end
-	return ns.RunsText(n)
+	return ns.RunsText(with), ns.RunsText(against)
 end
 
 -- "2 dungeons, 1 group" from times per kind of run, or nil.
@@ -530,9 +532,13 @@ local function PersonFacts(id, p)
 	if p.formerly then first = first .. "  (formerly " .. p.formerly .. ")" end
 	local last = "Last seen " .. Ago(p.last)
 	if PlaceText(p.lastPlace) then last = last .. " in " .. PlaceText(p.lastPlace) end
-	local together, pvp = ns.Together(id), ns.PvPText(p)
+	local pvp, together, against = ns.PvPText(p), ns.Together(id)
 	local lines = { first, last }
-	if together or not pvp then lines[3] = together and "Shared: " .. together or "No shared runs yet" end
+	-- On one line, because there is room for five.
+	local runs = {}
+	if together then runs[1] = "Shared: " .. together end
+	if against then runs[#runs + 1] = "Against you: " .. against end
+	if #runs > 0 or not pvp then lines[3] = #runs > 0 and table.concat(runs, "   ") or "No shared runs yet" end
 	if pvp then lines[#lines + 1] = "PvP: " .. pvp end
 	local gank = ns.GankText(p)
 	if gank then lines[#lines + 1] = Color(Look.MARK.ganker.hex, "Ganker: " .. gank) end

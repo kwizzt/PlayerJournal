@@ -1,9 +1,10 @@
 # Player Journal
 
-## 0.9.0
+## 0.9.1
 
 - New Guilds tab: every guild you met someone from, with search, sorting and a filter for one side. A guild's page now has the members you know, next to its PvP record and history.
 - Clicking a guild's name anywhere opens it there, so the People list stays as you left it.
+- A battleground or arena match against someone no longer counts as "Together" in the hover info. It now says "Against you".
 - The journal window now shows its version number, small and gray, at the right end of the title bar.
 
 ## 0.8.6

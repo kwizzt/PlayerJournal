@@ -42,6 +42,13 @@ for _, r in ipairs(g.list.__rows) do if r.data and r.data.k == "R" then Click(r)
 NS.OpenGuild("Knights") Click(g.views.log) eq(g.pvp:IsShown(), false, "no fights, no table") eq(g.set[gid], nil, "own members only") ui.frame:Hide() PlayerJournal_Toggle() Advance(1) eq(ui.tab, 4, "after reopening") eq(g.view, "log", "same view") NS.OpenGuild("Nobody's") Advance(1) eq(#g.members.__data, 0, "unknown guild")
 NS.OpenRun(1) for i, r in pairs(NS.db.runs) do if r.kind == "dungeon" then NS.OpenRun(i) end end Advance(1) Click(ui.runs.who.all.__rows[1].guild) eq(g.guild, "Knights", "from the recap") eq(ui.tab, 4, "on the Guilds tab")
 
+-- on the other side in a battleground
+do local with, against = NS.Together(gid) eq(with, nil, "never together") eq(against, "1 battleground", "but against") with, against = NS.Together(P("Ally Test")) eq(with, "1 dungeon, 1 battleground, 2 groups", "together") eq(against, nil, "never against") end
+local function Hover(name) GameTooltip:SetOwner() GameTooltip.lines = {"Name"} W.tooltip(GameTooltip, {guid = "Player-1-" .. name}) return table.concat(GameTooltip.lines, "\n") end
+local s1 = Hover("Grom") has(s1, "Against you: 1 battleground", "hover") eq(s1:find("Together", 1, true), nil, "not together") s1 = Hover("Ally") has(s1, "Together: 1 dungeon", "friends") eq(s1:find("Against", 1, true), nil, "not against")
+NS.OpenPerson(gid) Advance(1) has(ui.personFacts.__text, "\nAgainst you: 1 battleground\nPvP: ", "profile") eq(ui.personFacts.__text:find("Shared", 1, true), nil, "no shared runs") NS.OpenPerson(P("Ally Test")) has(ui.personFacts.__text, "Shared: 1 dungeon", "shared") NS.OpenPerson(P("Never Test")) has(ui.personFacts.__text, "No shared runs yet", "none")
+do local z = NS.db.players[P("Zul Test")] local d = z.deaths z.deaths = nil NS.OpenGuild("Bloodied Axe") for _, r in ipairs(g.members.__rows) do if r.data.id == P("Zul Test") then has(r.between.__text, "Against you: 1 battleground", "member") end end z.deaths = d end
+
 -- stats
 Click(ui.frame.Tabs[5]) local s = ui.stats.stats eq(s.people, 5, "people") eq(s.messages, 5, "messages") eq(s.runs, 4, "runs") eq(s.kills, 2, "kills") eq(s.deaths, 1, "deaths")
 eq(NS.db.players[s.ran[1].key].name, "Ally Test", "ran with most") eq(s.ran[1].n, 3, "group and dungeon once") eq(s.ran[1].n, NS.TimesTogether(P("Ally Test")), "same as the recap says") eq(#s.ran, 2, "no opponents") eq(s.talked[1].n, 3, "talked most") eq(s.places[1].key, "Westfall", "place") eq(s.places[1].n, 3, "met there") eq(s.guilds[1].key, "Bloodied Axe", "guild") eq(s.opponents[1].you .. "/" .. s.opponents[1].they, "2/0", "opponent")

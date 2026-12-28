@@ -91,11 +91,12 @@ function ns.ListGuilds(text, faction)
 	return out
 end
 
--- How often you ran with each player in `set`: id -> kind of run -> times.
-local function TimesWith(set)
+-- How often each player in `set` was in a run: id -> kind of run -> times. `side` is
+-- "players" for those on your side, "foes" for those against you.
+local function TimesIn(set, side)
 	local out = {}
 	for _, run in pairs(ns.db.runs) do
-		for _, id in ipairs(run.players) do
+		for _, id in ipairs(run[side]) do
 			if set[id] then
 				out[id] = out[id] or {}
 				out[id][run.kind] = (out[id][run.kind] or 0) + 1
@@ -141,11 +142,11 @@ local function Fill(cells, from)
 end
 
 -- What there was between you and a member, in a few words.
-local function Between(p, times)
+local function Between(p, with, against)
 	local pvp = ns.PvPText(p)
 	if pvp then return Color("ff8a80", (pvp:gsub("^%l", string.upper))) end
-	local together = times and ns.RunsText(times)
-	if together then return Color("9fdcb4", "Together: " .. together) end
+	if with then return Color("9fdcb4", "Together: " .. ns.RunsText(with)) end
+	if against then return Color("ff8a80", "Against you: " .. ns.RunsText(against)) end
 	local n = p.messages
 	return Color(Look.GRAY, n and n .. (n == 1 and " message" or " messages") or "Crossed paths")
 end
@@ -177,7 +178,7 @@ local function CreateMembers(parent)
 		Look.SetIcon(row.icon, p.class or "unknown")
 		row.name:SetText(ns.ColorName(d.id) .. Look.Marks(d.id, 13))
 		row.who:SetText((ns.LevelText(p) or "") .. " " .. (ns.ClassName(p) or ""))
-		row.between:SetText(Between(p, list.times[d.id]))
+		row.between:SetText(Between(p, list.with[d.id], list.against[d.id]))
 		row.seen:SetText(Color(Look.GRAY, ns.Ago(p.last)))
 	end, function(d) ns.OpenPerson(d.id) end)
 	return list
@@ -309,7 +310,7 @@ local function CreateGuildPage(parent)
 			if la ~= lb then return la > lb end
 			return a.id < b.id
 		end)
-		page.members.times = TimesWith(g.set)
+		page.members.with, page.members.against = TimesIn(g.set, "players"), TimesIn(g.set, "foes")
 		page.members:Fill(items, keep)
 	end
 

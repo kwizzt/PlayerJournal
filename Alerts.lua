@@ -49,8 +49,9 @@ local function Lines(id)
 	if p.labels then out[#out + 1] = LabelText(id) end
 	local note = ShortNote(p, NOTE_CHARS)
 	if note then out[#out + 1] = Color("ffe9a8", note) end
-	local together = ns.Together(id, true)
+	local together, against = ns.Together(id, true)
 	if together then out[#out + 1] = "Together: " .. together end
+	if against then out[#out + 1] = "Against you: " .. against end
 	local pvp = ns.PvPText(p)
 	if pvp then out[#out + 1] = (pvp:gsub("^%l", string.upper)) end
 	out[#out + 1] = LastSeen(p)
@@ -250,8 +251,9 @@ function ShowNext()
 	local lines = {}
 	local note = ShortNote(p, NOTE_CHARS)
 	if note then lines[1] = Color("ffe9a8", note) end
-	local together, pvp = ns.Together(id, true), ns.PvPText(p)
+	local pvp, together, against = ns.PvPText(p), ns.Together(id, true)
 	if together then lines[#lines + 1] = Color("c9c4b8", "Together: " .. together) end
+	if against then lines[#lines + 1] = Color("c9c4b8", "Against you: " .. against) end
 	if pvp then lines[#lines + 1] = Color("c9c4b8", (pvp:gsub("^%l", string.upper))) end
 	lines[#lines + 1] = Color("c9c4b8", LastSeen(p))
 	box.text:SetText(table.concat(lines, "\n"))
