@@ -22,7 +22,7 @@ local DEFAULTS = {
 	mail = {}, pending = {}, bnet = {},
 	stats = { recovered = 0, lost = 0, groupRead = 0, groupMissed = 0 },
 	settings = { targets = true, nearby = false, general = true, guild = true, sort = "recent", lootAll = false,
-		autoTag = true, hover = true, warn = true, warnSound = true, notices = true, recap = true, oldest = { person = false, search = false, run = false, guild = false } },
+		autoTag = true, hover = true, warn = true, warnSound = true, notices = true, chatIcon = true, recap = true, oldest = { person = false, search = false, run = false, guild = false } },
 }
 
 local function Fill(target, defaults)

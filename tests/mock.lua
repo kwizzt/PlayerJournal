@@ -94,6 +94,7 @@ CreateFrame = New
 UIParent = New("Frame")
 DEFAULT_CHAT_FRAME = {AddMessage = function(_, m) table.insert(W.prints, m) end}
 GameTooltip = setmetatable({lines = {}}, {__index = function() return function() end end})
+GameTooltip.SetOwner = function(s, o) s.owner, s.lines, s.up = o, {}, true end GameTooltip.IsOwned = function(s, o) return rawget(s, "owner") == o end GameTooltip.Hide = function(s) s.up = false end
 GameTooltip.NumLines = function(s) return #s.lines end GameTooltip.GetLeftLine = function(s, n) assert(s.lines[n], "no such line") local f = rawget(s, n) or New("FontString") rawset(s, n, f) return f end
 GameTooltip.CreateTexture = function(s, _, _, _, sub) local t = New("Texture", nil, s) if not sub then s.side = t end return t end GameTooltip.HookScript = function(s, k, f) assert(k == "OnTooltipCleared") s.cleared = f end
 GameTooltip.AddLine = function(s, t) assert(type(t) == "string") table.insert(s.lines, t) end
@@ -107,7 +108,7 @@ PlaySound = function(s) if s == "alarm" then W.alarms = (W.alarms or 0) + 1 end 
 StaticPopup_Show = function(w, a, _, d) local s = StaticPopupDialogs[w] assert(select(2, s.text:gsub("%%s", "")) == (a and 1 or 0)) local dialog = New("Frame") local e = New("EditBox", nil, dialog) dialog.GetEditBox = function() return e end
  if s.OnShow then s.OnShow(dialog, d) end if s.hasEditBox then e:SetText(W.typed) s.EditBoxOnEnterPressed(e, d) else s.OnAccept(dialog, d) end end
 StaticPopup_Visible = function() return W.popup or false end
-Menu = {GetManager = function() return {GetOpenMenu = function() return W.menu end} end}
+Menu = {ModifyMenu = function(tag, f) assert(tag == "MENU_UNIT_FRIEND") W.chatMenu = function(c) local items = {} f(nil, {CreateDivider = function() end, CreateButton = function(_, t, g) items[#items + 1] = {t, g} end}, c) return items end end, GetManager = function() return {GetOpenMenu = function() return W.menu end} end}
 MenuUtil = {CreateContextMenu = function(o, g) local items = {} W.context = items g(o, {CreateTitle = function(_, t) end, CreateButton = function(_, t, f) items[t] = f end}) end}
 ACCEPT, DELETE, CANCEL = "Accept", "Delete", "Cancel"
 RAID_CLASS_COLORS = {MAGE = {colorStr = "ff3fc7eb"}, WARRIOR = {colorStr = "ffc69b6d"}}
@@ -160,7 +161,9 @@ C_Texture = {GetAtlasInfo = function(a) return W.atlas and {} or nil end}
 GetClassAtlas = function(c) return "classicon-" .. c end
 UnitIsUnit = function(a, b) return W.units[a] ~= nil and W.units[a] == W.units[b] end
 TooltipDataProcessor = {AddTooltipPostCall = function(t, f) assert(t == 2) W.tooltip = f end}
-EventRegistry = {RegisterCallback = function(_, e, f, o) assert(e == "SetItemRef") W.link = function(l) f(o, l) end end}
+EventRegistry = {RegisterCallback = function(_, e, f, o) if e == "SetItemRef" then W.link = function(l) f(o, l) end return end
+ assert(o and (e == "ChatFrame.OnHyperlinkEnter" or e == "ChatFrame.OnHyperlinkLeave")) W[e] = function(...) f(o, ...) end end}
+ChatFrameUtil = {AddSenderNameFilter = function(f) W.senderName = function(name) local shown = type(name) == "string" and "<" .. name .. ">" or "?" return f("CHAT_MSG_SAY", shown, "text", name) or shown end end}
 FACTION_ALLIANCE, FACTION_HORDE = "Alliance", "Horde"
 C_BattleNet = {GetFriendAccountInfo = function(i) return W.bnet[i] end, GetFriendNumGameAccounts = function(i) return #W.bnet[i].games end, GetFriendGameAccountInfo = function(i, j) return W.bnet[i].games[j] end,
  GetAccountInfoByID = function() return {gameAccountInfo = {characterName = "Bnet Friend", playerGuid = "Player-1-BN"}} end}

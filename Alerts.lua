@@ -57,7 +57,7 @@ local function Lines(id)
 	return out
 end
 
-local HEADING = "|TInterface\\AddOns\\PlayerJournal\\logo.tga:16|t " .. Color(Look.GOLD, "Player Journal")
+local HEADING = Icon("journal", 16) .. " " .. Color(Look.GOLD, "Player Journal")
 
 -- A box around our lines, because other addons write in the same tooltip. It is
 -- drawn on the tooltip itself, behind its text.
@@ -84,13 +84,8 @@ end
 ShowFrame(false)
 GameTooltip:HookScript("OnTooltipCleared", function() ShowFrame(false) end)
 
-TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip, data)
-	if tooltip ~= GameTooltip or not ns.ready or not ns.db.settings.hover then return end
-	local guid = data and Plain(data.guid)
-	if not guid or not guid:find("^Player%-") then return end
-	local unit = Plain(UnitTokenFromGUID(guid))
-	local id = ns.FindPlayer(unit and ns.CanonName(UnitName(unit)), guid)
-	if not id then return end
+-- Adds the box about a player to a tooltip.
+function ns.AddJournal(tooltip, id)
 	if shown.id ~= id or GetTime() - shown.at > 1 then
 		shown = { id = id, at = GetTime(), lines = Lines(id) }
 	end
@@ -100,6 +95,15 @@ TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tool
 	frame[1]:SetPoint("TOP", tooltip:GetLeftLine(first), "TOP", 0, 2)
 	frame[1]:SetPoint("BOTTOM", tooltip:GetLeftLine(tooltip:NumLines()), "BOTTOM", 0, -2)
 	ShowFrame(true)
+end
+
+TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip, data)
+	if tooltip ~= GameTooltip or not ns.ready or not ns.db.settings.hover then return end
+	local guid = data and Plain(data.guid)
+	if not guid or not guid:find("^Player%-") then return end
+	local unit = Plain(UnitTokenFromGUID(guid))
+	local id = ns.FindPlayer(unit and ns.CanonName(UnitName(unit)), guid)
+	if id then ns.AddJournal(tooltip, id) end
 end)
 
 -- Group warning ------------------------------------------------------------------
@@ -229,6 +233,8 @@ local function Memory(id, last)
 		end
 	elseif not last and p.talk and time() - p.talk > NEW_VISIT then
 		text = "You were last in touch with " .. Link(id) .. " " .. LongAgo(p.talk) .. "."
+	elseif not last and not p.talk and ns.Fights(p) > 0 and time() - p.first > NEW_VISIT then
+		text = "You have fought " .. Link(id) .. " before: " .. ns.PvPText(p) .. "."
 	elseif not last and (p.note or p.labels or p.fav or p.tag and p.tag ~= "none") then
 		text = Link(id) .. " is in your journal."
 	end
