@@ -223,6 +223,9 @@ NS.db.players[id].tag, NS.db.players[id].fav, NS.db.players[id].note = nil, nil,
  g.__scripts.OnTooltipCleared() eq(title:IsShown(), false, "gone with the tooltip") eq(Rows(), "12,12,12,12,12,12,12", "rows as they were")
  W.addons = {TipTac = true} Hover("Player-1-A") L = g.lines eq(Rows(), "12,12,12,12,12,10", "TipTac leaves room above") W.addons = nil Hover("Player-1-A") g:SetOwner() g.lines = {"Name", " "} W.tooltip(g, {guid = "Player-1-A"}) L = g.lines eq(Rows(), "12,12,12,12,12,10", "an empty row is room enough") end
 -- last seen is about the visit before this one
+-- A fight: the game hides text in the rows our title hangs on. It must not end our part for good.
+do local g = GameTooltip Hover("Player-1-A") for n = 1, #g.lines do g.lines[n] = Secret() g:GetLeftLine(n) end
+ for _, rows in ipairs{{"Name", "Alliance"}, {Secret(), Secret()}, {"Name"}} do g:SetOwner() g.lines = rows local before = #rows W.tooltip(g, {guid = "Player-1-A"}) assert(#g.lines > before + 2, "our part after a fight") end end
 local lp = NS.db.players[id] NS.Touch(id) Advance(8000) NS.Touch(id) Advance(60) NS.Touch(id) assert(Hover("Player-1-A"):find("last seen 2 h ago", 1, true), Hover("Player-1-A")) lp.prev = nil Advance(2) assert(Hover("Player-1-A"):find("First met", 1, true), "first visit") W.units.mouseover = nil
 -- group warning
 local function Group(...) local n = 0 for i = 1, 4 do W.units["party" .. i] = nil end for i, u in ipairs({...}) do W.units["party" .. i] = u n = i end W.group, W.members = n > 0, n > 0 and n + 1 or 0 Fire("GROUP_ROSTER_UPDATE") Advance(2) end

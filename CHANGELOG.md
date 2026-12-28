@@ -1,6 +1,6 @@
 # Player Journal
 
-## 0.8.4
+## 0.8.5
 
 - New look for the hover info: a centered title and thin gold lines instead of the box, with room above and below so it no longer touches what other addons add.
 - Pointing at a name in chat now also works with the Chattynator addon.

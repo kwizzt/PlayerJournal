@@ -69,7 +69,10 @@ function M:SetTexture(a) assert(type(a) == "string") self.__atlas = a end
 function M:SetJustifyH(j) self.__justify = j end
 function M:SetWordWrap(b) self.__wrap = b end
 local function Seen(t) return tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|A.-|a", "xx"):gsub("|T.-|t", "xx") end
-function M:GetStringWidth() return #Seen(self.__text) * 6 end
+-- Sizes are hidden when the region hangs, however indirectly, on text the game hides.
+local function OnSecret(f) if issecretvalue(rawget(f, "__text")) then return true end
+ for _, pt in pairs(rawget(f, "__points") or {}) do if OnSecret(pt[2]) then return true end end return false end
+function M:GetStringWidth() if OnSecret(self) then return Secret() end return #Seen(self.__text) * 6 end
 function M:GetStringHeight() return math.ceil(#Seen(self.__text) * 6 / self.__w) * 12 end
 function M:SetText(t) assert(type(t) == "string" or type(t) == "number", "SetText " .. type(t)) self.__text = t if self.__scripts.OnTextChanged then self.__scripts.OnTextChanged(self) end end
 function M:GetText() return self.__text end

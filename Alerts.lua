@@ -100,6 +100,11 @@ local head, foot = Row(), Row()
 local title = Art("FontString", "GameTooltipText")
 title:SetPoint("CENTER", head)
 title:SetText(HEADING)
+-- Measures the title. In a fight the game can hide text in the tooltip, and then also
+-- the size of all that hangs on it, so this one hangs on nothing.
+local ruler = UIParent:CreateFontString(nil, "ARTWORK", "GameTooltipText")
+ruler:SetText(HEADING)
+ruler:Hide()
 Rule(head, "LEFT", title, "LEFT", 9, true)
 Rule(title, "RIGHT", head, "RIGHT", 9, false)
 Rule(foot, "LEFT", foot, "CENTER", 0, true)
@@ -140,9 +145,11 @@ function ns.AddJournal(tooltip, id, roomy)
 	local above = Plain(tooltip:GetLeftLine(tooltip:NumLines()):GetText())
 	if not roomy and not (above and above:find("^%s*$")) then AddSpace(tooltip, "above") end
 	-- An empty picture as high as the title's icon, and wide enough for some of the lines.
-	tooltip:AddLine("|TInterface\\Common\\spacer:16:" .. math.ceil(title:GetStringWidth()) + 60 .. "|t")
+	tooltip:AddLine("|TInterface\\Common\\spacer:16:" .. math.ceil(ruler:GetStringWidth()) + 60 .. "|t")
 	local line = tooltip:GetLeftLine(tooltip:NumLines())
-	title:SetFontObject(line:GetFontObject() or GameTooltipText)
+	local font = line:GetFontObject() or GameTooltipText
+	title:SetFontObject(font)
+	ruler:SetFontObject(font) -- for the next time; the tooltip is redrawn all the while
 	Over(head, line)
 	for _, text in ipairs(shown.lines) do tooltip:AddLine(text, 0.79, 0.77, 0.72, true) end
 	Over(foot, AddSpace(tooltip, "below"))
