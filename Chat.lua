@@ -1,5 +1,6 @@
--- Player names in chat: your history with them when you point at a name, a menu
--- entry that opens their profile, and an icon before the names of people you know.
+-- Player names in chat: your history with them when you point at a name, and an icon
+-- before the names of people you know. Also the entry that opens someone's profile in
+-- the menu of a name in chat and of a player's frame.
 local _, ns = ...
 local Plain, Look = ns.Plain, ns.Look
 
@@ -50,14 +51,33 @@ ns.On("PLAYER_LOGIN", function()
 	handler:HookScript("OnHyperlinkLeave", HideTip)
 end)
 
+local function AddEntry(root, open)
+	root:CreateDivider()
+	root:CreateButton(Look.Icon("journal", 16) .. " Open in Player Journal", open)
+end
+
 -- The menu of a name in chat, which the friends list uses too.
 Menu.ModifyMenu("MENU_UNIT_FRIEND", function(_, root, context)
 	if not ns.ready or not context then return end
 	local id = ns.FindPlayer(ns.CanonName(context.name))
-	if not id then return end
-	root:CreateDivider()
-	root:CreateButton(Look.Icon("journal", 16) .. " Open in Player Journal", function() ns.OpenPerson(id) end)
+	if id then AddEntry(root, function() ns.OpenPerson(id) end) end
 end)
+
+-- The menus of the target, focus, party, raid and arena frames. Someone new gets a
+-- profile when you choose the entry, not because you opened the menu.
+for _, which in ipairs({ "PLAYER", "ENEMY_PLAYER", "PARTY", "RAID_PLAYER", "RAID", "FOCUS", "ARENAENEMY" }) do
+	Menu.ModifyMenu("MENU_UNIT_" .. which, function(_, root, context)
+		local unit = context and Plain(context.unit)
+		if not ns.ready or not unit then return end
+		-- Read now: by the time of the click the unit can be someone else.
+		local name, guid = ns.WhoIs(unit)
+		if ns.IsMine(name, guid) or not (name or ns.FindPlayer(nil, guid)) then return end
+		AddEntry(root, function()
+			local id = ns.GetPlayer(name, guid, "target")
+			if id then ns.OpenPerson(id) end
+		end)
+	end)
+end
 
 -- Whether there is more than passing by, from before this visit.
 local function HasHistory(id)

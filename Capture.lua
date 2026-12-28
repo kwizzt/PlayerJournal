@@ -36,6 +36,11 @@ local function UnitIdentity(unit)
 	return name, Plain(UnitGUID(unit))
 end
 
+-- The name and character id of a player, or nothing for anyone else.
+function ns.WhoIs(unit)
+	if IsPlayerUnit(unit) then return UnitIdentity(unit) end
+end
+
 -- `why` nil means: only if this player already has a profile.
 function ns.Snapshot(unit, why)
 	if not IsPlayerUnit(unit) then return nil end

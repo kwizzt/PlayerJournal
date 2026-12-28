@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.8.5, for World of Warcraft: Forever
+PLAYER JOURNAL 0.8.6, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -73,7 +73,8 @@ HOVERING AND GROUPS
 
 NAMES IN CHAT
   Point at a player's name in chat to see the same as when you hover over them.
-  Right-click the name and choose "Open in Player Journal" for the profile.
+  Right-click the name and choose "Open in Player Journal" for the profile. The same
+  entry is in the menu of a player's frame: target, focus, party, raid and enemy.
   A small journal icon stands before the names of people you ran with, whispered or
   traded with, fought, tagged, labelled or wrote a note about, from half an hour
   after you first met them. "Options" turns the icon off.

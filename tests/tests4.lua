@@ -20,6 +20,12 @@ for _, link in ipairs{"player:Some Stranger:1:SAY:", "item:123", "addon:PlayerJo
 NS.db.settings.hover = false eq(Enter("player:Mira Dawn"), "", "switched off") NS.db.settings.hover = true
 -- right-click
 local m = W.chatMenu({name = "Mira Dawn"}) eq(#m, 1, "menu entry") has(m[1][1], "Open in Player Journal", "text") m[1][2]() Advance(1) eq(NS.ui.personId, id, "opens the profile") eq(#W.chatMenu({name = "Some Stranger"}), 0, "not for strangers") eq(#W.chatMenu({name = Secret()}), 0, "hidden name") eq(#W.chatMenu({}), 0, "no name")
+-- right-click on a frame
+local function Frame(which, unit) return W.menus["MENU_UNIT_" .. which]({unit = unit, name = "Mira"}) end
+W.units.target = mira for _, which in ipairs{"PLAYER", "ENEMY_PLAYER", "PARTY", "RAID_PLAYER", "RAID", "FOCUS", "ARENAENEMY"} do NS.OpenPerson(id) NS.ui.personId = nil m = Frame(which, "target") eq(#m, 1, which) W.units.target = nil m[1][2]() Advance(1) eq(NS.ui.personId, id, which .. " opens the profile, also after the target is gone") W.units.target = mira end
+local count = NS.db.nextPlayer W.units.focus = {"Brand", "New", "Player-1-New", "MAGE", "Orc", "Horde", 30} m = Frame("FOCUS", "focus") eq(#m, 1, "someone new") eq(NS.db.nextPlayer, count, "looking at the menu saves nobody") m[1][2]() Advance(1) eq(NS.ui.personId, (P("Brand New")), "choosing it does")
+W.units.focus = {"Big", nil, "Creature-0-9", npc = true} eq(#Frame("FOCUS", "focus"), 0, "not a player") eq(#Frame("FOCUS", "nobody"), 0, "nobody") eq(#Frame("PARTY", "player"), 0, "not yourself") eq(#Frame("RAID", nil), 0, "no unit") eq(#Frame("RAID", Secret()), 0, "hidden unit")
+W.units.focus = {Secret(), Secret(), Secret()} eq(#Frame("ENEMY_PLAYER", "focus"), 0, "all hidden") W.units.focus = {Secret(), Secret(), "Player-1-Mira"} m = Frame("ENEMY_PLAYER", "focus") eq(#m, 1, "hidden name, known character") m[1][2]() Advance(1) eq(NS.ui.personId, id, "by character") W.units.focus = {Secret(), Secret(), "Player-1-Nope"} eq(#Frame("ENEMY_PLAYER", "focus"), 0, "hidden name, nobody known") W.units.focus, W.units.target = nil, nil
 -- icon
 local function Icon(name) return W.senderName(name) ~= "<" .. tostring(name) .. ">" end
 eq(Icon("Mira Dawn"), false, "only passed by") p.note = "hi" eq(Icon("Mira Dawn"), false, "met just now") Advance(4000) eq(Icon("Mira Dawn"), true, "with a note") has(W.senderName("Mira Dawn"), "logo.tga:0|t <Mira Dawn>", "before the name") p.note = nil eq(Icon("Mira Dawn"), false, "without")

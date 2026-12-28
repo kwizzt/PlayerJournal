@@ -118,7 +118,7 @@ PlaySound = function(s) if s == "alarm" then W.alarms = (W.alarms or 0) + 1 end 
 StaticPopup_Show = function(w, a, _, d) local s = StaticPopupDialogs[w] assert(select(2, s.text:gsub("%%s", "")) == (a and 1 or 0)) local dialog = New("Frame") local e = New("EditBox", nil, dialog) dialog.GetEditBox = function() return e end
  if s.OnShow then s.OnShow(dialog, d) end if s.hasEditBox then e:SetText(W.typed) s.EditBoxOnEnterPressed(e, d) else s.OnAccept(dialog, d) end end
 StaticPopup_Visible = function() return W.popup or false end
-Menu = {ModifyMenu = function(tag, f) assert(tag == "MENU_UNIT_FRIEND") W.chatMenu = function(c) local items = {} f(nil, {CreateDivider = function() end, CreateButton = function(_, t, g) items[#items + 1] = {t, g} end}, c) return items end end, GetManager = function() return {GetOpenMenu = function() return W.menu end} end}
+Menu = {ModifyMenu = function(tag, f) W.menus = W.menus or {} W.menus[tag] = function(c) local items = {} f(nil, {CreateDivider = function() end, CreateButton = function(_, t, g) items[#items + 1] = {t, g} end}, c) return items end W.chatMenu = W.menus.MENU_UNIT_FRIEND end, GetManager = function() return {GetOpenMenu = function() return W.menu end} end}
 MenuUtil = {CreateContextMenu = function(o, g) local items = {} W.context = items g(o, {CreateTitle = function(_, t) end, CreateButton = function(_, t, f) items[t] = f end}) end}
 ACCEPT, DELETE, CANCEL = "Accept", "Delete", "Cancel"
 RAID_CLASS_COLORS = {MAGE = {colorStr = "ff3fc7eb"}, WARRIOR = {colorStr = "ffc69b6d"}}
