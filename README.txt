@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.8.1, for World of Warcraft: Forever
+PLAYER JOURNAL 0.8.2, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -70,6 +70,15 @@ HOVERING AND GROUPS
   Someone you ran with, whispered with, tagged, labelled or wrote a note about gets
   a line in chat when they join your group or whisper you, once per visit. In a
   raid or battleground it is one line for everybody. "Options" turns this off.
+
+NAMES IN CHAT
+  Point at a player's name in chat to see the same box as when you hover over them.
+  Right-click the name and choose "Open in Player Journal" for the profile.
+  A small journal icon stands before the names of people you ran with, whispered or
+  traded with, fought, tagged, labelled or wrote a note about, from half an hour
+  after you first met them. "Options" turns the icon off.
+  None of this works on messages the game hides from addons, such as those sent
+  during boss fights and PvP matches.
 
 AFTER A RUN
   When a battleground ends or you leave a dungeon or raid, a small box offers to

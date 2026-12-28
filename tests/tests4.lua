@@ -1,0 +1,31 @@
+-- Player names in chat.
+local n = 0
+local function eq(a, b, what) n = n + 1 if a ~= b then error(("FAIL %s: got %s, want %s"):format(what, tostring(a), tostring(b)), 2) end end
+local function has(s, t, what) n = n + 1 if not (s or ""):find(t, 1, true) then error(("FAIL %s: %q not in %q"):format(what, t, tostring(s)), 2) end end
+local function P(name) local id = NS.FindPlayer(name) return id, id and NS.db.players[id] end
+W.units.player = {"Hero", "Bright", "Player-1-ME", "MAGE", "Human", "Alliance", 26}
+W.now = os.time({year = 2026, month = 12, day = 2, hour = 12}) Load("", FILES, SRC)
+-- before the addon is ready nothing happens
+W["ChatFrame.OnHyperlinkEnter"]({}, "player:Mira Dawn:1:SAY:") eq(W.senderName("Mira Dawn"), "<Mira Dawn>", "not ready") eq(#W.chatMenu({name = "Mira Dawn"}), 0, "no menu yet")
+Fire("PLAYER_LOGIN") Fire("PLAYER_ENTERING_WORLD", true, false) Advance(5)
+local mira = {"Mira", "Dawn", "Player-1-Mira", "PALADIN", "Human", "Alliance", 22, "Silver Vigil"}
+W.units.target = mira Fire("PLAYER_TARGET_CHANGED") Advance(5) W.units.target = nil local id, p = P("Mira Dawn")
+local win, tip = {}, GameTooltip
+local function Enter(link) tip.lines, tip.up = {}, false W["ChatFrame.OnHyperlinkEnter"](win, link, "[x]") return table.concat(tip.lines, "\n") end
+-- pointing at a name
+local s = Enter("player:Mira Dawn:12:WHISPER:MIRA DAWN") eq(tip.up, true, "tooltip") has(tip.lines[1], "Mira Dawn", "name first") has(s, "<Silver Vigil>", "guild") has(s, "Level 22", "level") has(s, "Player Journal", "the box") has(s, "First met", "history") eq(tip.side:IsShown(), true, "box drawn")
+W["ChatFrame.OnHyperlinkLeave"]({}) eq(tip.up, true, "another window") Enter("player:Mira Dawn") W["ChatFrame.OnHyperlinkLeave"](win) eq(tip.up, false, "gone") Enter("player:Mira Dawn") tip.owner = "something else" W["ChatFrame.OnHyperlinkLeave"](win) eq(tip.up, true, "someone else's tooltip stays")
+has(Enter("playerCommunity:Mira Dawn:1:2:3:4"), "Mira Dawn", "community chat") has(Enter("addon:PlayerJournal:" .. id), "Mira Dawn", "names the journal prints")
+for _, link in ipairs{"player:Some Stranger:1:SAY:", "item:123", "addon:PlayerJournal:met", "addon:PlayerJournal:999", "addon:Other:1", "player:", Secret()} do eq(Enter(link), "", "nothing for others") eq(tip.up, false, "no tooltip") end eq(Enter(nil), "", "no link")
+NS.db.settings.hover = false eq(Enter("player:Mira Dawn"), "", "switched off") NS.db.settings.hover = true
+-- right-click
+local m = W.chatMenu({name = "Mira Dawn"}) eq(#m, 1, "menu entry") has(m[1][1], "Open in Player Journal", "text") m[1][2]() Advance(1) eq(NS.ui.personId, id, "opens the profile") eq(#W.chatMenu({name = "Some Stranger"}), 0, "not for strangers") eq(#W.chatMenu({name = Secret()}), 0, "hidden name") eq(#W.chatMenu({}), 0, "no name")
+-- icon
+local function Icon(name) return W.senderName(name) ~= "<" .. tostring(name) .. ">" end
+eq(Icon("Mira Dawn"), false, "only passed by") p.note = "hi" eq(Icon("Mira Dawn"), false, "met just now") Advance(4000) eq(Icon("Mira Dawn"), true, "with a note") has(W.senderName("Mira Dawn"), "logo.tga:0|t <Mira Dawn>", "before the name") p.note = nil eq(Icon("Mira Dawn"), false, "without")
+for _, k in ipairs{"shared", "groups", "kills", "attacks", "talk"} do p[k] = 1 eq(Icon("Mira Dawn"), true, k) p[k] = nil end NS.ToggleTag(id, "friend") eq(Icon("Mira Dawn"), true, "tag") NS.db.settings.chatIcon = false eq(Icon("Mira Dawn"), false, "icon off") NS.db.settings.chatIcon = true NS.ToggleTag(id, "friend") eq(Icon("Some Stranger"), false, "stranger") eq(W.senderName(Secret()), "?", "hidden sender")
+-- a whisper from someone you only fought
+local function Whisper(name, guid) W.prints = {} Chat("WHISPER", "need one more?", name, guid) Advance(1) return table.concat(W.prints, "\n") end
+p.deaths, p.kills = 2, 1 s = Whisper("Mira Dawn", "Player-1-Mira") has(s, "You have fought", "fought") has(s, "killed by you 1, killed you 2", "numbers") eq(Whisper("Mira Dawn", "Player-1-Mira"), "", "once per conversation") Advance(8000) has(Whisper("Mira Dawn", "Player-1-Mira"), "last in touch", "then the talk")
+local foe = {"New", "Foe", "Player-1-Foe", "ROGUE", "Orc", "Horde", 24} W.units.target = foe Fire("PLAYER_TARGET_CHANGED") Advance(5) W.units.target = nil select(2, P("New Foe")).deaths = 1 eq(Whisper("New Foe", "Player-1-Foe"), "", "a fight just now is no news")
+print(n .. " checks passed (names in chat)")

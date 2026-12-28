@@ -1,0 +1,60 @@
+-- Player names in chat: your history with them when you point at a name, a menu
+-- entry that opens their profile, and an icon before the names of people you know.
+local _, ns = ...
+local Plain, Look = ns.Plain, ns.Look
+
+-- The player a chat link is about: a name in chat, or one the journal printed.
+-- While the game hides chat, the link is hidden too.
+local function PlayerOf(link)
+	link = Plain(link)
+	if not link or not ns.ready then return nil end
+	local id = tonumber(link:match("^addon:PlayerJournal:(%d+)$"))
+	if id then return ns.db.players[id] and id end
+	local name = link:match("^player:([^:]+)") or link:match("^playerCommunity:([^:]+)")
+	return name and ns.FindPlayer(ns.CanonName(name))
+end
+
+local over -- the chat window whose name the tooltip is about
+
+EventRegistry:RegisterCallback("ChatFrame.OnHyperlinkEnter", function(_, window, link)
+	if not ns.ready or not ns.db.settings.hover then return end
+	local id = PlayerOf(link)
+	if not id then return end
+	ns.FillIn(id)
+	local p = ns.db.players[id]
+	over = window
+	GameTooltip:SetOwner(window, "ANCHOR_CURSOR_RIGHT")
+	GameTooltip:AddLine(ns.ColorName(id))
+	if p.guild then GameTooltip:AddLine("<" .. p.guild .. ">", 1, 1, 1) end
+	GameTooltip:AddLine(ns.WhoText(p), 1, 1, 1)
+	ns.AddJournal(GameTooltip, id)
+	GameTooltip:Show()
+end, "PlayerJournalChat")
+
+EventRegistry:RegisterCallback("ChatFrame.OnHyperlinkLeave", function(_, window)
+	if over == window and GameTooltip:IsOwned(window) then GameTooltip:Hide() end
+	over = nil
+end, "PlayerJournalChat")
+
+-- The menu of a name in chat, which the friends list uses too.
+Menu.ModifyMenu("MENU_UNIT_FRIEND", function(_, root, context)
+	if not ns.ready or not context then return end
+	local id = ns.FindPlayer(ns.CanonName(context.name))
+	if not id then return end
+	root:CreateDivider()
+	root:CreateButton(Look.Icon("journal", 16) .. " Open in Player Journal", function() ns.OpenPerson(id) end)
+end)
+
+-- Whether there is more than passing by, from before this visit.
+local function HasHistory(id)
+	local p = ns.db.players[id]
+	if time() - p.first <= ns.SAME_VISIT then return false end
+	return (p.shared or p.groups or p.talk or p.note or p.labels or p.fav or ns.TagOf(id) or ns.Fights(p) > 0) and true or false
+end
+
+-- Size 0 is the height of the chat text. The game skips this for names it hides from addons.
+ChatFrameUtil.AddSenderNameFilter(function(_, shown, _, sender)
+	if not ns.ready or not ns.db.settings.chatIcon then return nil end
+	local id = ns.FindPlayer(ns.CanonName(sender))
+	if id and HasHistory(id) then return Look.Icon("journal", 0) .. " " .. shown end
+end)

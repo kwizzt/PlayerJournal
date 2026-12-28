@@ -49,6 +49,7 @@ local ART = {
 	kos = { nil, "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8" },
 	ganker = { nil, "Interface\\AddOns\\PlayerJournal\\ganker.tga" },
 	label = { nil, "Interface\\AddOns\\PlayerJournal\\label.tga" },
+	journal = { nil, "Interface\\AddOns\\PlayerJournal\\logo.tga" },
 	check = { nil, "Interface\\Buttons\\UI-CheckBox-Check" },
 	pin = { "waypoint-mappin-minimap-untracked", "Interface\\Icons\\INV_Misc_Map_01" },
 	Alliance = { "UI-HUD-UnitFrame-Player-PVP-AllianceIcon", "Interface\\Timer\\Alliance-Logo" },

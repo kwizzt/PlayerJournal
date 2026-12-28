@@ -1,5 +1,12 @@
 # Player Journal
 
+## 0.8.2
+
+- Point at a player's name in chat to see your history with them, in the same box as when you hover over the player.
+- Right-click a name in chat to open that person's profile.
+- A small journal icon stands before the names of people you have a history with. Options can turn it off.
+- When someone whispers you or joins your group, the line about your history now also covers people you only fought.
+
 ## 0.8.1
 
 - The hover info now has a Player Journal heading and a thin gold box around it, so you can tell it from what other addons add.

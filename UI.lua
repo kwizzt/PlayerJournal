@@ -1066,10 +1066,11 @@ local OPTIONS = {
 	{ "guild", "Keep guild chat from people I already met" },
 	{ "lootAll", "Also keep grey and white loot" },
 	{ "autoTag", "Tag friends and Spy's Kill on Sight list automatically" },
-	{ "hover", "Show journal info when I hover over a player" },
+	{ "hover", "Show journal info when I hover over a player or a name in chat" },
 	{ "warn", "Warn me about marked players in my group" },
 	{ "warnSound", "Play a sound with the warning" },
 	{ "notices", "Tell me in chat when I meet someone again" },
+	{ "chatIcon", "Show a journal icon in chat before people I have a history with" },
 	{ "recap", "Offer who was there after a dungeon or battleground" },
 }
 
