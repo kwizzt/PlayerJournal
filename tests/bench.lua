@@ -26,3 +26,5 @@ local function Pages(name, start) local total, worst, frames, stats = 0, 0, 0 lo
 for i, p in ipairs(NS.db.players) do p.guild = "Guild " .. i % 300 end for _, p in pairs(NS.db.players) do p.guild = p.guild or "Guild 1" end
 Pages("stats, everyone", function() NS.CountStats(nil, function() end) end) Pages("stats, one character", function() NS.CountStats(1, function() end) end)
 a = os.clock() NS.TimesTogether(42) print(("times together: %.1f ms"):format((os.clock() - a) * 1000)) a = os.clock() NS.GuildInfo("Guild 1") print(("guild members: %.1f ms"):format((os.clock() - a) * 1000))
+a = os.clock() NS.ListGuilds("") print(("guild list, %d guilds: %.1f ms"):format(#NS.ListGuilds(""), (os.clock() - a) * 1000))
+NS.OpenGuild("Guild 1") a = os.clock() NS.ui.guilds:Refresh() print(("guilds tab: %.1f ms"):format((os.clock() - a) * 1000))

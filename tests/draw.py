@@ -146,7 +146,12 @@ def draw(n):
         for t in sorted([k for k in kids if rg(k,'__kind') in('Texture','FontString')],key=lambda k:LAY.get(rg(k,'__layer'),2)): walk(t,clip)
         for k in kids:
             if rg(k,'__kind') not in('Texture','FontString') and rg(k,'__tpl')!='PanelTabButtonTemplate': walk(k,clip)
-    walk(G.NS.warning if n==8 else G.NS.recap if n==14 else G.GameTooltip if n>17 else ui().frame,None)
+    walk(G.NS.warning if n==8 else G.NS.recap if n==14 else G.GameTooltip if 17<n<22 else ui().frame,None)
+    if ui() and ui().frame and rg(ui().frame,'__shown') and n not in (8,14,18,19,20,21):
+        fr=solve(ui().frame,memo); x=fr[0]+12
+        for i,tab in enumerate(ui().frame.Tabs.values(),1):
+            nm=str(rg(tab,'__text')); on=ui().tab==i; w=font(11).getlength(nm)+34
+            put((x,fr[3]-1,x+w,fr[3]+24),f"background:{'#3a2f1e' if on else '#221c14'};border:1px solid #6b6253;border-top:{'none' if on else '1px solid #6b6253'};border-radius:0 0 5px 5px;box-sizing:border-box;color:{'#fff' if on else '#ffd100'};font:500 11px/24px Inter;text-align:center;",nm); x+=w+3
     p=f'{OUT}/{n}.html'; open(p,'w').write("<meta charset=utf8><style>@font-face{font-family:Inter;src:url(file://"+FONT+")}body{margin:0;background:#35502f}</style>"+''.join(out))
     subprocess.run(['google-chrome','--headless','--no-sandbox','--disable-gpu','--hide-scrollbars','--allow-file-access-from-files',f'--screenshot={OUT}/{n}.png','--window-size=980,660','--force-device-scale-factor=1.5','file://'+os.path.abspath(p)],capture_output=True,timeout=60)
 for n in map(int,sys.argv[2:] or range(1,22)): draw(n)

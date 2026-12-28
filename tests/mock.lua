@@ -38,7 +38,7 @@ local function New(kind, name, parent, tpl)
  if tpl == "InputScrollFrameTemplate" then f.EditBox, f.CharCount = New("EditBox", nil, f), New("FontString", nil, f) f.EditBox.__edit = true f.EditBox.Instructions = New("FontString", nil, f.EditBox) end
  if parent and rawget(parent, "__kids") == nil then parent.__kids = {} end if parent then table.insert(parent.__kids, f) end
  table.insert(W.frames, f)
- if tpl == "PortraitFrameTemplate" then f.TitleContainer = New("Frame", nil, f) f.TitleContainer.__h = 20 f.TitleContainer:SetPoint("TOPLEFT", 30, -1) f.TitleContainer:SetPoint("TOPRIGHT", -24, -1) end
+ if tpl == "PortraitFrameTemplate" then f.TitleContainer = New("Frame", nil, f) f.TitleContainer.__h = 20 f.TitleContainer:SetPoint("TOPLEFT", 58, -1) f.TitleContainer:SetPoint("TOPRIGHT", -24, -1) end
  return f
 end
 local M = {}
@@ -96,6 +96,7 @@ end
 function M:SetDataProvider(d) self.__data = d self.__rows = {}
  self.__heights = {} for i, x in ipairs(d) do self.__heights[i] = self.__view.height(i, x) end
  for i, x in ipairs(d) do if i > 30 then break end local r = New("Button", nil, self) self.__view.init(r, x) self.__rows[i] = r end end
+function M:ScrollToElementDataByPredicate(f) self.__scrolled = nil for i, d in ipairs(self.__data) do if f(d) then self.__scrolled = i return d end end end
 function M:ForEachFrame(f) for _, r in ipairs(rawget(self, "__rows") or {}) do f(r) end end
 CreateFrame = New
 UIParent = New("Frame")

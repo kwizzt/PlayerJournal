@@ -440,7 +440,7 @@ local ShowTab, ShowPerson, ShowRun, Open
 
 -- For the pages in other files.
 ns.Parts = {
-	EntryList = CreateEntryList, Dropdown = CreateDropdown, CategoryMenu = CategoryMenu, KindsOf = KindsOf,
+	EntryList = CreateEntryList, Search = CreateSearch, Dropdown = CreateDropdown, CategoryMenu = CategoryMenu, KindsOf = KindsOf,
 	OrderButton = CreateOrderButton, WithHeadings = WithHeadings,
 	ShowRun = function(...) ShowRun(...) end,
 }
@@ -450,7 +450,7 @@ local function RefreshPeople(keep)
 	for i, id in ipairs(ns.ListPlayers(ui.peopleSearch:GetText(), ui.only, ui.label, ui.onlyThese)) do items[i] = { id = id, main = true } end
 	ui.peopleList:Fill(items, keep)
 	ui.peopleCount:SetText(#items .. (#items == 1 and " person" or " people")
-		.. (ns.GuildSearch(ui.peopleSearch:GetText()) and " from this guild" or ui.onlyThese and " you met before" or ui.label and " with this label" or ""))
+		.. (ui.onlyThese and " you met before" or ui.label and " with this label" or ""))
 	ui.peopleAll:SetShown(ui.onlyThese ~= nil)
 	for mark, b in pairs(ui.onlyButtons) do b:SetOn(ui.only == mark, "5c4a1c", Look.GOLD) end
 end
@@ -485,6 +485,11 @@ function ns.Together(id, before)
 			n[r.run.kind] = (n[r.run.kind] or 0) + 1
 		end
 	end
+	return ns.RunsText(n)
+end
+
+-- "2 dungeons, 1 group" from times per kind of run, or nil.
+function ns.RunsText(n)
 	local out = {}
 	for _, c in ipairs({
 		{ "dungeon", "dungeon", "dungeons" }, { "raid", "raid", "raids" },
@@ -597,10 +602,11 @@ function ns.PersonChanged()
 	if not ui then return end
 	if ui.tab == 1 then
 		RefreshPerson()
-		if ui.guild:IsShown() then ui.guild:Refresh() end
 		RefreshPeople(true)
 	elseif ui.tab == 3 then
 		ui.runs.who:Refresh()
+	elseif ui.tab == 4 then
+		ui.guilds:Refresh()
 	end
 	ns.RefreshCard()
 end
@@ -622,7 +628,6 @@ function ShowPerson(id)
 	ns.CloseCard()
 	ns.FillIn(id)
 	ui.personId = id
-	ui.guild:Hide()
 	ui.person:Show()
 	RefreshPerson()
 	ui.note:SetCursorPosition(0)
@@ -778,10 +783,6 @@ local function BuildPeople(page)
 	person:SetPoint("BOTTOMRIGHT")
 	person:Hide()
 	ui.person = person
-	ui.guild = ns.CreateGuildPage(page)
-	ui.guild:SetPoint("TOPLEFT", LEFT + 34, 0)
-	ui.guild:SetPoint("BOTTOMRIGHT")
-	ui.guild:Hide()
 	BuildBanner(person)
 	ui.personFacts = person:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	ui.personFacts:SetPoint("TOPLEFT", 0, -95)
@@ -831,20 +832,12 @@ local function BuildPeople(page)
 	ui.timelineEmpty:SetText("Nothing recorded here yet")
 end
 
--- The page of a guild, with its members in the list.
+-- The page of a guild, on the Guilds tab.
 function ns.OpenGuild(name)
 	if not ns.ready then return end
 	Open()
-	ShowTab(1)
-	ns.CloseCard()
-	ui.note:ClearFocus()
-	ui.personId, ui.onlyThese, ui.only, ui.label = nil, nil, nil, nil
-	ui.peopleLabel:GenerateMenu()
-	ui.person:Hide()
-	ui.guild:Show()
-	ui.guild:SetGuild(name)
-	ui.peopleSearch:SetText("<" .. name .. ">")
-	RefreshPeople()
+	ShowTab(4)
+	ui.guilds:Open(name)
 end
 
 -- Search -----------------------------------------------------------------------
@@ -1074,7 +1067,7 @@ local OPTIONS = {
 	{ "recap", "Offer who was there after a dungeon or battleground" },
 }
 
-local TABS = { "People", "Search", "Shared runs", "Stats" }
+local TABS = { "People", "Search", "Shared runs", "Guilds", "Stats" }
 
 function ShowTab(n)
 	if ui.tab == n then return end
@@ -1085,11 +1078,12 @@ function ShowTab(n)
 	for i, page in ipairs(ui.pages) do page:SetShown(i == n) end
 	if n == 1 then
 		RefreshPeople(true)
-		if ui.guild:IsShown() then ui.guild:Refresh() end
 		RefreshPerson() -- the note or marks may have changed on the Shared runs page
 	elseif n == 2 then
 		RefreshSearch()
 	elseif n == 4 then
+		ui.guilds:Refresh()
+	elseif n == 5 then
 		ui.stats:Refresh()
 	else
 		RefreshRuns(true)
@@ -1156,7 +1150,8 @@ local function Build()
 	BuildPeople(ui.pages[1])
 	BuildSearch(ui.pages[2])
 	BuildRuns(ui.pages[3])
-	ui.stats = ns.CreateStats(ui.pages[4])
+	ui.guilds = ns.CreateGuilds(ui.pages[4], LEFT)
+	ui.stats = ns.CreateStats(ui.pages[5])
 	f:SetScript("OnShow", function()
 		local n = ui.tab or 1
 		ui.tab = nil

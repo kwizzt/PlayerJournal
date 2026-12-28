@@ -43,11 +43,24 @@ local function Tooltip(who, tiptac)
  if tiptac then g.lines[2] = g.lines[2] .. "\n" .. p[6] g.lines[3] = "" g:GetLeftLine(3):SetFontObject({size = 6}) for _, t in ipairs{"|cffffd100Specialization:|r Arms (12/0/0)", "|cffffd100Item Level:|r 14  GS: 103", "|cffffd100Targeting:|r <<YOU>>"} do g:AddLine(t) end end
  local w, h = 0, 18 for i = 1, #g.lines do local f = g:GetLeftLine(i) w = math.max(w, math.min(300, MEASURE_W(f))) end
  for i = 1, #g.lines do local f = g:GetLeftLine(i) f:Show() f:SetWidth(w) h = h + MEASURE_H(f) + 2 end g.__points = nil g:SetPoint("TOPLEFT", 20, -20) g:SetSize(w + 20, h) end
+-- More guilds, for their tab.
+local function Guilds()
+ local C, R = {"WARRIOR", "PRIEST", "ROGUE", "HUNTER", "MAGE"}, {Alliance = {"Human", "Dwarf", "Gnome", "Night Elf"}, Horde = {"Orc", "Undead", "Troll", "Tauren"}}
+ local names = {
+  {"Knights of the Vale", "Alliance", {"Edda Thornfield", "Bram Oakhollow", "Lysa Merrin", "Corin Ashdown", "Wilmot Greaves"}}, {"Night Harvest", "Horde", {"Sethrik Palebrook", "Nazra Hollowbone"}},
+  {"Blood Pact", "Horde", {"Karg Ironmaw", "Zulka Redtusk"}}, {"Lakeside", "Alliance", {"Fenna Reed"}}, {"Silver Vigil", "Alliance", {"Mira Dawn", "Joss Hartwell", "Petra Lane"}},
+  {"Stonebridge Trading Co", "Alliance", {"Odo Copperpot", "Nell Tanner"}}, {"Thunder Kin", "Horde", {"Mahto Greyhoof"}}, {"Last Lantern", "Alliance", {"Sable Winters"}}, {"Ashen Oath", "Horde", {"Rukh Emberfall"}}, {"The Wandering Cook", "Alliance", {"Berta Mills"}}}
+ local n = 0
+ for gi, g in ipairs(names) do for i, who in ipairs(g[3]) do n = n + 1 local a, b = who:match("(%S+) (%S+)") W.units.target = {a, b, "Player-1-G" .. n, C[(n * 3) % 5 + 1], R[g[2]][n % 4 + 1], g[2], 17 + (n * 7) % 13, g[1]} Fire("PLAYER_TARGET_CHANGED") Advance(60)
+  local p = NS.db.players[id(who)] p.last = W.now - (gi * 5 + i * 11) * 3000 end end W.units.target = nil
+ local z = NS.db.players z[id("Nazra Hollowbone")].kills = 2 z[id("Karg Ironmaw")].deaths = 1 z[id("Rukh Emberfall")].groupKills = 1 z[id("Edda Thornfield")].labels = {crafter = true} NS.ToggleTag(id("Lysa Merrin"), "friend")
+end
 function Scene(n)
+ if n == 22 then Guilds() NS.OpenGuild("Knights of the Vale") return Advance(1) elseif n == 23 then NS.OpenGuild("Night Harvest") NS.ui.guilds.page.views.log.__scripts.OnClick() return Advance(1) end
  if n > 17 then P[5] = P[5] or {"Tobin", "Harrow", "Player-1-T", "WARRIOR", "Night Elf", "Alliance", 21} if n < 20 then See(5) end if n == 20 then NS.db.players[id("Roland Ironvale")].note = nil end return Tooltip(({[18] = 5, [19] = 5, [20] = 1, [21] = 2})[n] or 1, n ~= 18) end
  if n == 9 then NS.OpenPerson(id("Vexa Gravewhisper")) NS.ToggleTag(id("Vexa Gravewhisper"), "kos") NS.PersonChanged() elseif n == 10 then NS.OpenPerson(id("Roland Ironvale")) Advance(1) NS.ui.labelRow.add.__scripts.OnClick()
  elseif n == 11 then NS.OpenRun(Run("dungeon")) elseif n == 12 then NS.OpenRun(Run("bg")) elseif n == 13 then local w = NS.ui.runs.who.foes.list.__rows[1] w.more.__scripts.OnClick()
- elseif n == 15 then NS.OpenGuild("Night Harvest") elseif n == 16 then NS.OpenGuild("Knights of the Vale") elseif n == 17 then NS.db.chars[2] = {name = "Alt Bright", guid = "x"} NS.ui.frame.Tabs[4].__scripts.OnClick()
+ elseif n == 15 then NS.OpenGuild("Night Harvest") elseif n == 16 then NS.OpenGuild("Knights of the Vale") elseif n == 17 then NS.db.chars[2] = {name = "Alt Bright", guid = "x"} NS.ui.frame.Tabs[5].__scripts.OnClick()
  elseif n == 14 then NS.RunLeft(Run("dungeon")) Advance(4) return end
  if n == 1 then SlashCmdList.PLAYERJOURNAL("roland") elseif n == 2 then SlashCmdList.PLAYERJOURNAL("grom")
  elseif n == 3 then SlashCmdList.PLAYERJOURNAL("roland") Advance(1) NS.ui.note:SetFocus()

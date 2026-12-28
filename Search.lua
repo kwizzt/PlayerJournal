@@ -230,9 +230,6 @@ local function LabelMatches(p, text)
 	end
 end
 
--- "<Guild Name>" in a search box means exactly that guild.
-function ns.GuildSearch(text) return text and text:match("^<(.+)>$") end
-
 -- Player ids in the chosen order. `text` matches name, note, guild, class and labels.
 -- `mark` keeps only players with that mark, `label` only those with that label, and
 -- `only` only the ids in that set.
@@ -240,10 +237,9 @@ function ns.ListPlayers(text, mark, label, only)
 	local players = ns.db.players
 	local out, value = {}, {}
 	local sort = ns.CurrentSort()
-	local guild = ns.GuildSearch(text)
-	text = not guild and text and text ~= "" and text:lower() or nil
+	text = text and text ~= "" and text:lower() or nil
 	for id, p in pairs(players) do
-		if mark and not ns.HasMark(id, mark) or label and not (p.labels and p.labels[label]) or only and not only[id] or guild and p.guild ~= guild then
+		if mark and not ns.HasMark(id, mark) or label and not (p.labels and p.labels[label]) or only and not only[id] then
 			-- not one of these
 		elseif not text or p.name:lower():find(text, 1, true)
 			or (p.note and p.note:lower():find(text, 1, true))
