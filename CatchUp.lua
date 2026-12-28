@@ -6,24 +6,17 @@
 local _, ns = ...
 
 local MAX_HELD = 5000
-local BATCH = 40
+local BATCH = 40 -- lines per frame
 
-local function Locked()
+local overflow = 0 -- lines that came while the most were held already
+
+function ns.ChatLocked()
 	return C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()
 end
-ns.ChatLocked = Locked
 
-function ns.Hold(event, line, channel)
-	if ns.isSecret(line) or type(line) ~= "number" or line <= 0 then return end
-	local held = ns.db.pending
-	if #held >= MAX_HELD then
-		ns.overflow = (ns.overflow or 0) + 1
-		return
-	end
-	local h = ns.Context()
-	h.e, h.line, h.ch = event, line, channel
-	held[#held + 1] = h
-	ns.WatchHeld()
+local function LogLost(n, ctx)
+	ns.db.stats.lost = ns.db.stats.lost + n
+	ns.Log("h", 0, ns.Count(n, "message") .. " hidden by the game", ctx)
 end
 
 -- Leaves one visible marker per place for messages that could not be read.
@@ -32,28 +25,26 @@ local function MarkLost(lost)
 	for _, h in ipairs(lost) do
 		local key = (h.r or "") .. "|" .. (h.z or "")
 		if not groups[key] then
-			groups[key] = { h = h, n = 0 }
+			groups[key] = { ctx = h, n = 0 }
 			order[#order + 1] = groups[key]
 		end
 		groups[key].n = groups[key].n + 1
 	end
-	for _, g in ipairs(order) do
-		ns.db.stats.lost = ns.db.stats.lost + g.n
-		ns.Log("h", 0, g.n .. (g.n == 1 and " message" or " messages") .. " hidden by the game", g.h)
-	end
+	for _, g in ipairs(order) do LogLost(g.n, g.ctx) end
 end
-
-local running = false
 
 local function Lookup(fn, line)
 	-- pcall: a line the game has already dropped may raise instead of returning nil.
 	local ok, v = pcall(fn, line)
-	if not ok then return nil end
-	return v
+	if ok then return v end
 end
 
-local function Work()
+local running = false
+
+local function CatchUp()
 	local held = ns.db.pending
+	if running or #held == 0 or ns.ChatLocked() then return end
+	running = true
 	local lost, again = {}, {}
 	local i = 0
 
@@ -62,25 +53,21 @@ local function Work()
 		for j = i + 1, #held do again[#again + 1] = held[j] end
 		ns.db.pending = again
 		running = false
-		if ns.overflow then
-			local h = ns.Context()
-			ns.db.stats.lost = ns.db.stats.lost + ns.overflow
-			ns.Log("h", 0, ns.overflow .. " messages hidden by the game", h)
-			ns.overflow = nil
+		if overflow > 0 then
+			LogLost(overflow)
+			overflow = 0
 		end
 		MarkLost(lost)
 	end
 
 	local function Step()
 		for _ = 1, BATCH do
-			if i >= #held or Locked() then return Finish() end
+			if i >= #held or ns.ChatLocked() then return Finish() end
 			local h = held[i + 1]
 			local text = Lookup(C_ChatInfo.GetChatLineText, h.line)
 			local name = Lookup(C_ChatInfo.GetChatLineSenderName, h.line)
 			local guid = Lookup(C_ChatInfo.GetChatLineSenderGUID, h.line)
-			if ns.isSecret(text) or ns.isSecret(name) or ns.isSecret(guid) then
-				return Finish()
-			end
+			if ns.isSecret(text) or ns.isSecret(name) or ns.isSecret(guid) then return Finish() end
 			i = i + 1
 			if text and text ~= "" then
 				ns.db.stats.recovered = ns.db.stats.recovered + 1
@@ -97,31 +84,39 @@ local function Work()
 	Step()
 end
 
-function ns.CatchUp()
-	if running or not ns.db or #ns.db.pending == 0 or Locked() then return end
-	running = true
-	Work()
-end
-
 -- Only runs while something is held.
 local ticker
-function ns.WatchHeld()
+local function WatchHeld()
 	if ticker then return end
 	ticker = C_Timer.NewTicker(5, function()
 		if #ns.db.pending == 0 then
 			ticker:Cancel()
 			ticker = nil
 		else
-			ns.CatchUp()
+			CatchUp()
 		end
 	end)
 end
 
-local soon = ns.Throttle(1, ns.CatchUp)
-ns.On("ADDON_RESTRICTION_STATE_CHANGED", function() if ns.db then soon() end end)
+-- Keeps a hidden line for later. `channel` is the name of its chat channel, if any.
+function ns.Hold(event, line, channel)
+	if ns.isSecret(line) or type(line) ~= "number" or line <= 0 then return end
+	local held = ns.db.pending
+	if #held >= MAX_HELD then
+		overflow = overflow + 1
+		return
+	end
+	local h = ns.Context()
+	h.e, h.line, h.ch = event, line, channel
+	held[#held + 1] = h
+	WatchHeld()
+end
+
+local soon = ns.Throttle(1, CatchUp)
+ns.On("ADDON_RESTRICTION_STATE_CHANGED", soon)
 
 ns.On("PLAYER_ENTERING_WORLD", function(_, isLogin)
-	if not ns.db or #ns.db.pending == 0 then return end
+	if #ns.db.pending == 0 then return end
 	if isLogin then
 		-- Line numbers start over when the game restarts, so old ones would
 		-- point at the wrong messages.
@@ -129,7 +124,7 @@ ns.On("PLAYER_ENTERING_WORLD", function(_, isLogin)
 		ns.db.pending = {}
 		MarkLost(lost)
 	else
-		ns.WatchHeld()
+		WatchHeld()
 		soon()
 	end
 end)

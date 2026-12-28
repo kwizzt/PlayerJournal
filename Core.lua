@@ -1,7 +1,7 @@
--- Shared helpers: events, "secret value" guards, and name handling.
-local ADDON, ns = ...
+-- Shared helpers: events, "secret value" guards, names, group members and text.
+local _, ns = ...
 
-ns.VERSION = "0.9.2"
+ns.VERSION = "0.9.3"
 
 -- The game hides some values from addons ("secret values"). Reading, comparing
 -- or saving one raises an error, so every outside value goes through here first.
@@ -13,7 +13,6 @@ function ns.Plain(v)
 	if isSecret(v) or v == "" then return nil end
 	return v
 end
-local Plain = ns.Plain
 
 function ns.Print(msg)
 	DEFAULT_CHAT_FRAME:AddMessage("|cff8fc7ffPlayer Journal:|r " .. msg)
@@ -24,20 +23,23 @@ end
 local frame = CreateFrame("Frame")
 local handlers = {}
 
+-- Handlers of one event run in the order they were added.
 function ns.On(event, fn)
 	if not handlers[event] then
 		-- pcall: an event missing from this game build must not stop the addon.
-		if not pcall(frame.RegisterEvent, frame, event) then return false end
+		if not pcall(frame.RegisterEvent, frame, event) then return end
 		handlers[event] = {}
 	end
 	table.insert(handlers[event], fn)
-	return true
 end
 
+-- The two events that load the saved data and your character. Handlers of all others
+-- can count on having both.
+local STARTS = { ADDON_LOADED = true, PLAYER_LOGIN = true }
+
 frame:SetScript("OnEvent", function(_, event, ...)
-	local list = handlers[event]
-	if not list then return end
-	for i = 1, #list do list[i](event, ...) end
+	if not ns.ready and not STARTS[event] then return end
+	for _, fn in ipairs(handlers[event]) do fn(event, ...) end
 end)
 
 -- Runs fn once after `delay`, however many times it is requested meanwhile.
@@ -80,7 +82,41 @@ function ns.CanonName(name, second)
 	return name .. "-" .. (second or GetNormalizedRealmName() or "?")
 end
 
--- Formatting ---------------------------------------------------------------
+-- Whether two forms of a name can be the same player: messages of the game often
+-- give the first name only.
+function ns.SameName(said, name)
+	if not said or not name then return false end
+	return said == name or said == name:match("^[^ %-]+")
+end
+
+function ns.IsPlayerGUID(guid)
+	return type(guid) == "string" and guid:find("^Player%-") ~= nil
+end
+
+function ns.IsPetGUID(guid)
+	return type(guid) == "string" and guid:find("^Pet%-") ~= nil
+end
+
+-- Units of everyone in your group, each with the unit of their pet. In a raid that
+-- includes you.
+function ns.GroupUnits()
+	local raid = IsInRaid()
+	local prefix, n, i = raid and "raid" or "party", GetNumGroupMembers(), 0
+	if not raid then n = n - 1 end
+	return function()
+		i = i + 1
+		if i <= n then return prefix .. i, prefix .. "pet" .. i end
+	end
+end
+
+-- Text -----------------------------------------------------------------------
+
+-- "1 person", "3 people". Without `many` an "s" is added.
+function ns.Count(n, one, many)
+	return n .. " " .. (n == 1 and one or many or one .. "s")
+end
+
+function ns.Capital(text) return (text:gsub("^%l", string.upper)) end
 
 function ns.Money(copper)
 	local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100

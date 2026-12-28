@@ -1,0 +1,111 @@
+-- Players, places and times in words.
+local _, ns = ...
+local Look = ns.Look
+local Color = Look.Color
+
+-- Players --------------------------------------------------------------------
+
+local function LevelText(p) return p.high and "??" or p.level end
+
+local function ClassColor(p)
+	local color = p.class and RAID_CLASS_COLORS[p.class]
+	return color and color.colorStr:sub(3) or "ffffff"
+end
+ns.ClassColor = ClassColor
+
+local function ClassName(p)
+	return p.class and Color(ClassColor(p), LOCALIZED_CLASS_NAMES_MALE[p.class] or p.class)
+end
+
+function ns.ColorName(id)
+	if id == 0 then return Color("d6d0c3", "You") end
+	local p = ns.db.players[id]
+	if not p then return Color("888888", "(deleted)") end
+	return Color(ClassColor(p), p.name)
+end
+
+ns.UNKNOWN_PERSON = Color(Look.GRAY, "Level and class not known yet")
+
+-- "23 Warrior", or nil.
+function ns.LevelAndClass(p)
+	local level, class = LevelText(p), ClassName(p)
+	if level and class then return level .. " " .. class end
+	return level or class
+end
+
+-- "Level 23 Human Warrior".
+function ns.WhoText(p)
+	local who, level = {}, LevelText(p)
+	if level then who[1] = "Level " .. level end
+	who[#who + 1] = p.race
+	who[#who + 1] = ClassName(p)
+	return #who > 0 and table.concat(who, " ") or ns.UNKNOWN_PERSON
+end
+
+local FIGHTS = {
+	{ "kills", "killed by you " }, { "groupKills", "by your group " },
+	{ "deaths", "killed you " }, { "groupDeaths", "killed your group " }, { "attacks", "attacked you " },
+}
+
+-- "killed by you 2, attacked you 1", or nil.
+function ns.PvPText(p)
+	local out = {}
+	for _, fight in ipairs(FIGHTS) do
+		local n = p[fight[1]]
+		if n then out[#out + 1] = fight[2] .. n end
+	end
+	return #out > 0 and table.concat(out, ", ") or nil
+end
+
+-- Places and runs --------------------------------------------------------------
+
+-- "Goldshire, Elwynn Forest", or nil.
+function ns.PlaceText(id)
+	local place = id and ns.db.places[id]
+	if not place then return nil end
+	return place.sub and place.sub .. ", " .. place.zone or place.zone
+end
+
+function ns.RunText(run)
+	local name = run.kind == "group" and "Group" or run.name
+	return run.result and name .. " (" .. run.result .. ")" or name
+end
+
+-- The same in the color of the kind of run.
+function ns.RunTitle(run)
+	return Color(run.kind == "group" and Look.TEXT or Look.PLACE.ink, ns.RunText(run))
+end
+
+-- Times ------------------------------------------------------------------------
+
+function ns.Day(t) return date("%Y-%m-%d", t) end
+function ns.When(t) return date("%Y-%m-%d %H:%M", t) end
+
+function ns.Ago(t)
+	local s = time() - t
+	if s < 60 then return "just now" end
+	if s < 3600 then return math.floor(s / 60) .. " min ago" end
+	if s < 86400 then return math.floor(s / 3600) .. " h ago" end
+	if s < 86400 * 60 then return math.floor(s / 86400) .. " d ago" end
+	return ns.Day(t)
+end
+
+-- From how many seconds on a unit is used, how long it is, and its name.
+local UNITS = {
+	{ 86400 * 60, 86400 * 30, "month" }, { 86400 * 14, 86400 * 7, "week" }, { 86400, 86400, "day" }, { 3600, 3600, "hour" },
+}
+
+-- "6 days ago", for sentences.
+function ns.LongAgo(t)
+	local s = time() - t
+	for _, unit in ipairs(UNITS) do
+		if s >= unit[1] then return ns.Count(math.floor(s / unit[2]), unit[3]) .. " ago" end
+	end
+	return "less than an hour ago"
+end
+
+-- How long a run took.
+function ns.Duration(run)
+	local m = math.max(1, math.floor((run.stop - run.start) / 60 + 0.5))
+	return m < 60 and m .. " min" or string.format("%d h %02d min", math.floor(m / 60), m % 60)
+end

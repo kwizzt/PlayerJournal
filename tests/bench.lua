@@ -5,7 +5,6 @@ local words = {"need","tank","healer","for","deadmines","thanks","mate","pull","
 W.known = {}
 for i = 1, 10000 do NS.GetPlayer("Player" .. i .. " Sur" .. i, "Player-1-" .. i, "chat") end
 for i = 1, 2000 do local r = NS.NewRun("bg", "Warsong Gulch", 489) for j = 1, 19 do NS.AddToRun(r, (i * 7 + j * 131) % 10000 + 1) end end
-NS.runSets = {}
 local c0 = os.clock()
 for i = 1, 200000 do W.now = W.now + 30 W.clock = W.clock + 30
   local t = {} for j = 1, 8 do t[j] = words[(i * j * 7 + j) % 20 + 1] end

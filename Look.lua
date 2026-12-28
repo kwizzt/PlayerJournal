@@ -15,6 +15,21 @@ function Look.Paint(texture, hex, alpha)
 	texture:SetColorTexture(r, g, b, alpha or 1)
 end
 
+-- Fills the background of a frame. Without a color it stays empty until it is painted.
+function Look.Fill(frame, hex, alpha)
+	local fill = frame:CreateTexture(nil, "BACKGROUND")
+	fill:SetAllPoints()
+	if hex then Look.Paint(fill, hex, alpha) end
+	return fill
+end
+
+-- Lights a frame up while the mouse is over it.
+function Look.Highlight(frame, alpha)
+	local light = frame:CreateTexture(nil, "HIGHLIGHT")
+	light:SetAllPoints()
+	light:SetColorTexture(1, 1, 1, alpha)
+end
+
 function Look.Color(hex, text) return "|cff" .. hex .. text .. "|r" end
 
 Look.FACTION = {
@@ -25,6 +40,9 @@ Look.NO_FACTION = { fill = "2b2720", dark = "14110d", edge = "5d574b", ink = "b9
 Look.PLACE = { fill = "123b39", edge = "2f8f86", ink = "86eadb", sub = "a5cfc8" }
 Look.GRAY = "b9b2a3"
 Look.GOLD = "ffd100"
+Look.TEXT = "e6e1d6"
+Look.NOTE = "ffe9a8"
+Look.AGAINST = "ff8a80" -- fights and opponents
 Look.MARK = {
 	fav = { hex = "ffd100", label = "Favorite" },
 	friend = { hex = "4fe08a", label = "Friend", tint = "1d5c3a", dark = "0c2b1a", on = "1f6b3f" },
@@ -35,6 +53,15 @@ Look.MARK = {
 Look.LABEL = { hex = "f0dcae", dark = "2b2416" }
 Look.TAGS = { "friend", "avoid", "kos" }
 Look.MARKS = { "fav", "friend", "avoid", "kos", "ganker" }
+
+-- The name of a side in the game's language, in capitals and in its color.
+function Look.FactionText(faction)
+	local name = faction == "Horde" and FACTION_HORDE or FACTION_ALLIANCE
+	return Look.Color(Look.FACTION[faction].ink, name:upper())
+end
+
+-- A number, gray when it is zero.
+function Look.DimZero(n, text) return Look.Color(n > 0 and "ffffff" or "8f887a", text or n) end
 
 function Look.Faction(p) return Look.FACTION[p.faction] or Look.NO_FACTION end
 
@@ -77,6 +104,9 @@ function Look.SetIcon(texture, name)
 	end
 end
 
+-- `p` is a player.
+function Look.SetClassIcon(texture, p) Look.SetIcon(texture, p.class or "unknown") end
+
 -- The same icon as part of a text.
 function Look.Icon(name, size)
 	local art = Resolve(name)
@@ -101,12 +131,77 @@ function Look.Tint(id)
 	return tag and Look.MARK[tag].tint
 end
 
+-- Paints a row's background: in gold when it is the one that is open, else in `tint`.
+function Look.PaintRow(row, tint, alpha, open)
+	if open then
+		Look.Paint(row.fill, "6a5a2e", 0.5)
+	elseif tint then
+		Look.Paint(row.fill, tint, alpha)
+	end
+	row.fill:SetShown(open or tint ~= nil)
+end
+
 -- Frames -----------------------------------------------------------------------
 
+-- A box outside the journal's window that you can drag around.
+function Look.CreateBox(name, width, height, y)
+	local box = CreateFrame("Frame", name, UIParent)
+	box:SetSize(width, height)
+	box:SetPoint("TOP", 0, y)
+	Look.MakeWindow(box)
+	return box
+end
+
+-- Sets a frame up as a window: over the game, movable, and hidden until it is shown.
+function Look.MakeWindow(frame)
+	frame:SetFrameStrata("HIGH")
+	frame:SetMovable(true)
+	frame:SetClampedToScreen(true)
+	frame:EnableMouse(true)
+	frame:RegisterForDrag("LeftButton")
+	frame:SetScript("OnDragStart", frame.StartMoving)
+	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+	frame:Hide()
+end
+
+-- A thin line along the bottom of a frame.
+function Look.BottomLine(frame, size)
+	local line = frame:CreateTexture(nil, "BORDER")
+	line:SetPoint("BOTTOMLEFT")
+	line:SetPoint("BOTTOMRIGHT")
+	line:SetHeight(size)
+	return line
+end
+
+-- The strip in the color of someone's side, at the left end of their row.
+function Look.Stripe(row)
+	local stripe = row:CreateTexture(nil, "ARTWORK")
+	stripe:SetPoint("TOPLEFT")
+	stripe:SetPoint("BOTTOMLEFT")
+	stripe:SetWidth(5)
+	return stripe
+end
+
+-- A square picture at a place in the row.
+function Look.Picture(row, size, ...)
+	local picture = row:CreateTexture(nil, "ARTWORK")
+	picture:SetSize(size, size)
+	picture:SetPoint(...)
+	return picture
+end
+
+-- Text on one line, or on more with `wrap`.
+function Look.Text(frame, font, wrap)
+	local text = frame:CreateFontString(nil, "ARTWORK", font)
+	text:SetJustifyH("LEFT")
+	text:SetWordWrap(wrap or false)
+	return text
+end
+
 -- Four lines around a frame, `out` pixels outside it.
-function Look.Border(frame, out, size, layer)
+function Look.Border(frame, out, size)
 	local lines = {}
-	for i = 1, 4 do lines[i] = frame:CreateTexture(nil, layer or "BORDER") end
+	for i = 1, 4 do lines[i] = frame:CreateTexture(nil, "BORDER") end
 	local top, bottom, left, right = lines[1], lines[2], lines[3], lines[4]
 	top:SetPoint("TOPLEFT", -out, out)
 	top:SetPoint("TOPRIGHT", out, out)
@@ -150,16 +245,14 @@ function Look.Corners(frame, out, long, thick, hex)
 	return all
 end
 
--- A flat button with a border that can look pressed in.
+-- A flat button with a border. SetOn(true) makes it look pressed in, in gold unless
+-- colors are given.
 function Look.Button(parent, width, height, text, onClick)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetSize(width, height)
-	b.fill = b:CreateTexture(nil, "BACKGROUND")
-	b.fill:SetAllPoints()
+	b.fill = Look.Fill(b)
 	b.border = Look.Border(b, 0, 1)
-	local hl = b:CreateTexture(nil, "HIGHLIGHT")
-	hl:SetAllPoints()
-	hl:SetColorTexture(1, 1, 1, 0.1)
+	Look.Highlight(b, 0.1)
 	b.text = b:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	b.text:SetPoint("CENTER")
 	b.text:SetText(text)
@@ -168,8 +261,8 @@ function Look.Button(parent, width, height, text, onClick)
 		onClick()
 	end)
 	function b:SetOn(on, fill, edge)
-		Look.Paint(self.fill, on and fill or "2a241b")
-		self.border:Paint(on and edge or "7a6a45")
+		Look.Paint(self.fill, on and (fill or "5c4a1c") or "2a241b")
+		self.border:Paint(on and (edge or Look.GOLD) or "7a6a45")
 	end
 	b:SetOn(false)
 	return b
@@ -180,8 +273,7 @@ end
 function Look.Pill(parent, onRemove)
 	local b = CreateFrame("Frame", nil, parent)
 	b:SetHeight(20)
-	b.fill = b:CreateTexture(nil, "BACKGROUND")
-	b.fill:SetAllPoints()
+	b.fill = Look.Fill(b)
 	b.border = Look.Border(b, 0, 1)
 	b.text = b:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	b.text:SetPoint("LEFT", 8, 0)
@@ -191,9 +283,7 @@ function Look.Pill(parent, onRemove)
 		b.x:SetPoint("RIGHT")
 		b.x.text = b.x:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 		b.x.text:SetPoint("CENTER", -2, 0)
-		local hl = b.x:CreateTexture(nil, "HIGHLIGHT")
-		hl:SetAllPoints()
-		hl:SetColorTexture(1, 1, 1, 0.15)
+		Look.Highlight(b.x, 0.15)
 		b.x:SetScript("OnClick", function()
 			PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
 			onRemove(b)
@@ -201,7 +291,7 @@ function Look.Pill(parent, onRemove)
 		Look.Tip(b.x, "Remove")
 	end
 	function b:SetPill(icon, text, ink, fill)
-		self.text:SetText((icon and Look.Icon(icon, 12) .. " " or "") .. Look.Color(ink, text))
+		self.text:SetText(Look.Icon(icon, 12) .. " " .. Look.Color(ink, text))
 		if self.x then self.x.text:SetText(Look.Color(ink, "x")) end
 		Look.Paint(self.fill, fill)
 		self.border:Paint(ink)
@@ -209,9 +299,15 @@ function Look.Pill(parent, onRemove)
 		self:SetWidth(width)
 		return width
 	end
+	-- For a tag or "ganker", in capitals.
+	function b:SetMark(mark)
+		local look = Look.MARK[mark]
+		self:SetPill(mark, look.label:upper(), look.hex, look.dark)
+	end
 	return b
 end
 
+-- Shows `text` when you point at the frame. It can be a function that returns the text.
 function Look.Tip(frame, text)
 	frame:SetScript("OnEnter", function(self)
 		local line = type(text) == "function" and text() or text

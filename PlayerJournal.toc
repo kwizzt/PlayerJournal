@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Player Journal
 ## Notes: Remembers the players you meet: what they said, where, and the dungeons, battlegrounds and groups you shared.
-## Version: 0.9.2
+## Version: 0.9.3
 ## Category: Social
 ## SavedVariables: PlayerJournalDB
 ## IconTexture: Interface\AddOns\PlayerJournal\logo.tga
@@ -12,16 +12,27 @@
 
 Core.lua
 Store.lua
+Runs.lua
 CatchUp.lua
+Players.lua
 Capture.lua
+Trade.lua
+Mail.lua
+Instances.lua
 PvP.lua
 Tags.lua
 Search.lua
 Look.lua
-UI.lua
+Text.lua
+Controls.lua
+Lists.lua
 Card.lua
-Recap.lua
 Guild.lua
+People.lua
+SearchPage.lua
+RunsPage.lua
+Recap.lua
 Stats.lua
+Window.lua
 Alerts.lua
 Chat.lua

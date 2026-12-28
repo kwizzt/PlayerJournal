@@ -2,9 +2,33 @@
 -- one-line note, and the card that opens for picking labels.
 local _, ns = ...
 local Look = ns.Look
-local Color, Icon = Look.Color, Look.Icon
+local Icon = Look.Icon
 
--- Note box ----------------------------------------------------------------------
+-- Notes -------------------------------------------------------------------------
+
+local writing -- the box a note is being written in
+
+-- Makes a text box hold a note. What is in it is saved when you leave the box, for the
+-- player whose id `who()` returns.
+function ns.SetUpNote(edit, width, who)
+	edit:SetWidth(width)
+	edit:SetFontObject("GameFontHighlight")
+	edit:SetMaxLetters(4000)
+	edit:HookScript("OnEditFocusGained", function() writing = edit end)
+	edit:HookScript("OnEditFocusLost", function()
+		writing = nil
+		local id = who()
+		local p = id and ns.db.players[id]
+		if p then
+			local text = strtrim(edit:GetText())
+			p.note = text ~= "" and text or nil
+		end
+	end)
+end
+
+ns.On("PLAYER_LOGOUT", function()
+	if writing then writing:ClearFocus() end
+end)
 
 -- Shows one line, but keeps the line breaks of a longer note. Enter finishes.
 function ns.CreateNoteBox(parent, width, height)
@@ -13,19 +37,10 @@ function ns.CreateNoteBox(parent, width, height)
 	box.CharCount:Hide()
 	if height < 30 and box.ScrollBar then box.ScrollBar:SetAlpha(0) end -- no room for one; the wheel still works
 	local edit = box.EditBox
-	edit:SetWidth(width - 20)
-	edit:SetFontObject("GameFontHighlight")
-	edit:SetMaxLetters(4000)
 	edit.Instructions:SetText("Write a note")
 	edit:SetScript("OnEnterPressed", function() edit:ClearFocus() end)
-	edit:HookScript("OnEditFocusLost", function()
-		local p = box.id and ns.db.players[box.id]
-		if p then
-			local text = strtrim(edit:GetText())
-			p.note = text ~= "" and text or nil
-		end
-		box:SetVerticalScroll(0)
-	end)
+	ns.SetUpNote(edit, width - 20, function() return box.id end)
+	edit:HookScript("OnEditFocusLost", function() box:SetVerticalScroll(0) end)
 	function box:SetPerson(id)
 		edit:ClearFocus() -- files what was typed under the person it is about
 		self.id = id
@@ -33,24 +48,20 @@ function ns.CreateNoteBox(parent, width, height)
 		edit:SetText(p and p.note or "")
 		edit:SetCursorPosition(0)
 	end
-	ns.On("PLAYER_LOGOUT", function() edit:ClearFocus() end)
 	return box
 end
 
 -- Marks and labels ----------------------------------------------------------------
 
-function ns.ToggleMark(id, mark)
-	if mark == "fav" then ns.ToggleFavorite(id) else ns.ToggleTag(id, mark) end
-	ns.PersonChanged()
-end
-
+-- Shows whether a player has the mark that button `b` is for.
 function ns.PaintMarkButton(b, id, mark)
 	local on = ns.HasMark(id, mark)
 	b.text:SetText(Icon(mark == "fav" and not on and "favOff" or mark, 15))
-	b:SetOn(on, "5c4a1c", Look.MARK[mark].hex)
+	b:SetOn(on, nil, Look.MARK[mark].hex)
 end
 
--- The labels of one player, each with an x, and a button that opens the card.
+-- The labels of one player, each with an x, and a button that opens the card. Labels
+-- there is no room for are counted on the button.
 function ns.CreateLabelRow(parent, width, addText)
 	local row = CreateFrame("Frame", nil, parent)
 	row:SetSize(width, 20)
@@ -61,37 +72,27 @@ function ns.CreateLabelRow(parent, width, addText)
 		ns.SetLabel(row.id, pill.label, false)
 		ns.PersonChanged()
 	end
+	local function SetAddText(text)
+		row.add.text:SetText(text)
+		return math.ceil(row.add.text:GetStringWidth()) + 18
+	end
 
 	function row:SetPerson(id)
 		self.id = id
 		local names = ns.LabelsOf(id)
-		self.add.text:SetText(addText)
-		local addWidth = math.ceil(self.add.text:GetStringWidth()) + 18
-		local x, hidden = 0, 0
-		for i = 1, math.max(#names, #self.pills) do
-			local pill = self.pills[i]
-			if not pill then
-				pill = Look.Pill(self, Remove)
-				self.pills[i] = pill
-			end
-			local name = names[i]
-			if name then
-				pill.label = name
-				local w = pill:SetPill("label", name, Look.LABEL.hex, Look.LABEL.dark)
-				if hidden > 0 or x + w + 6 + addWidth + 40 > width then
-					hidden = hidden + 1
-					name = nil
-				else
-					pill:SetPoint("LEFT", x, 0)
-					x = x + w + 6
-				end
-			end
-			pill:SetShown(name ~= nil)
+		local addWidth = SetAddText(addText)
+		local x, shown = 0, 0
+		for i, name in ipairs(names) do
+			local pill = self.pills[i] or Look.Pill(self, Remove)
+			self.pills[i] = pill
+			pill.label = name
+			local w = pill:SetPill("label", name, Look.LABEL.hex, Look.LABEL.dark) + 6
+			if x + w + addWidth + 40 > width then break end
+			pill:SetPoint("LEFT", x, 0)
+			x, shown = x + w, i
 		end
-		if hidden > 0 then
-			self.add.text:SetText(hidden .. " more, " .. addText)
-			addWidth = math.ceil(self.add.text:GetStringWidth()) + 18
-		end
+		for i, pill in ipairs(self.pills) do pill:SetShown(i <= shown) end
+		if shown < #names then addWidth = SetAddText(#names - shown .. " more, " .. addText) end
 		self.add:SetWidth(addWidth)
 		self.add:SetPoint("LEFT", x, 0)
 	end
@@ -112,7 +113,7 @@ local function Rename(old, edit)
 	if new ~= "" and new ~= old then ns.LabelChanged(old, ns.ChangeLabel(old, new)) end
 end
 
-StaticPopupDialogs["PLAYERJOURNAL_RENAME"] = {
+ns.AddPopup("PLAYERJOURNAL_RENAME", {
 	text = "New name for the label \"%s\":",
 	button1 = ACCEPT, button2 = CANCEL,
 	hasEditBox = true, maxLetters = ns.LABEL_MAX,
@@ -128,18 +129,16 @@ StaticPopupDialogs["PLAYERJOURNAL_RENAME"] = {
 		edit:GetParent():Hide()
 	end,
 	EditBoxOnEscapePressed = function(edit) edit:GetParent():Hide() end,
-	timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
-}
+})
 
-StaticPopupDialogs["PLAYERJOURNAL_DELETE_LABEL"] = {
+ns.AddPopup("PLAYERJOURNAL_DELETE_LABEL", {
 	text = "Delete the label \"%s\"?\nIt is taken off everyone who has it.",
 	button1 = DELETE, button2 = CANCEL,
 	OnAccept = function(_, name)
 		ns.ChangeLabel(name)
 		ns.LabelChanged(name)
 	end,
-	timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
-}
+})
 
 local function Build()
 	card = CreateFrame("Frame", nil, ns.ui.frame)
@@ -149,11 +148,9 @@ local function Build()
 	card:SetClampedToScreen(true)
 	card:EnableMouse(true)
 	card:Hide()
-	local fill = card:CreateTexture(nil, "BACKGROUND")
-	fill:SetAllPoints()
-	Look.Paint(fill, "191714", 0.98)
+	Look.Fill(card, "191714", 0.98)
 	Look.Border(card, 0, 2):Paint("8a6a3a")
-	card.title = ns.RowText(card, "GameFontNormalSmall")
+	card.title = Look.Text(card, "GameFontNormalSmall")
 	card.title:SetPoint("TOPLEFT", 12, -11)
 	card.title:SetPoint("TOPRIGHT", -30, -11)
 	local close = Look.Button(card, 18, 18, "x", function() ns.CloseCard() end)
@@ -176,7 +173,7 @@ local function Build()
 		row.check:SetPoint("CENTER")
 		row.check:SetSize(22, 22)
 		Look.SetIcon(row.check, "check")
-		row.name = ns.RowText(row, "GameFontHighlight")
+		row.name = Look.Text(row, "GameFontHighlight")
 		row.name:SetPoint("LEFT", 30, 0)
 		row.name:SetPoint("RIGHT", -4, 0)
 	end, function(row, d)
@@ -201,7 +198,7 @@ local function Build()
 	card.new:SetSize(140, 22)
 	card.new:SetAutoFocus(false)
 	card.new:SetMaxLetters(ns.LABEL_MAX)
-	card.hint = ns.RowText(card.new, "GameFontDisableSmall")
+	card.hint = Look.Text(card.new, "GameFontDisableSmall")
 	card.hint:SetPoint("LEFT", 4, 0)
 	card.hint:SetText("New label")
 	card.new:HookScript("OnTextChanged", function(self) card.hint:SetShown(self:GetText() == "") end)
@@ -216,7 +213,7 @@ local function Build()
 	card.new:SetScript("OnEnterPressed", Add)
 	card.add = Look.Button(card, 60, 22, "Add", Add)
 	card.add:SetPoint("LEFT", card.new, "RIGHT", 6, 0)
-	card.help = ns.RowText(card, "GameFontDisableSmall", true)
+	card.help = Look.Text(card, "GameFontDisableSmall", true)
 	card.help:SetPoint("TOPLEFT", card.new, "BOTTOMLEFT", -6, -6)
 	card.help:SetWidth(WIDTH - 24)
 	card.help:SetText("Right-click a label to rename or delete it.")

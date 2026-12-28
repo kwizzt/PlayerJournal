@@ -1,5 +1,13 @@
 # Player Journal
 
+## 0.9.3
+
+- Opening the messages of a shared run, someone's history and the Stats tab is faster in a large journal.
+- Fixed: the text of a mail could be saved with another mail from the same person when one subject began with the other.
+- Fixed: after you deleted a profile, people in your group could get a "Crossed paths" entry.
+- Fixed: when a name was given up and taken by someone else, a mail or duel could be saved with the earlier character.
+- The code was reorganized. The journal looks the same and keeps everything it has saved.
+
 ## 0.9.2
 
 - New Guilds tab: every guild you met someone from, with search, sorting and a filter for one side. A guild's page now has the members you know, next to its PvP record and history.

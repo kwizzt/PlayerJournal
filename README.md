@@ -18,6 +18,23 @@ Your journal is saved outside this folder, so updating keeps it. What changed is
 
 [README.txt](README.txt) explains the commands, what is saved and the format of the saved data. It ships with the addon.
 
+## Code
+
+The files load in the order of `PlayerJournal.toc`. They share one table, `ns`.
+
+| Files | What they do |
+| --- | --- |
+| `Core` | Events, guards for values the game hides, names, small helpers |
+| `Store`, `Runs` | The saved data: players, places and entries, and the runs you shared |
+| `Players`, `Capture`, `Trade`, `Mail`, `Instances`, `PvP`, `CatchUp` | Turn what happens in the game into saved data |
+| `Tags`, `Search` | Marks and labels, and finding entries and people |
+| `Look`, `Text`, `Controls`, `Lists`, `Card` | Building blocks of the window |
+| `People`, `SearchPage`, `RunsPage`, `Guild`, `Stats` | One tab each. `Recap` has "Who was there" and the box after a run |
+| `Window` | The window itself, its options, commands and keys |
+| `Alerts`, `Chat` | Outside the window: hover info, group warning, names in chat |
+
+Values that come from the game can be hidden during fights, and using one raises an error. Pass them through `ns.Plain` first.
+
 ## Test
 
 ```

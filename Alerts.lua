@@ -21,6 +21,10 @@ local function LabelText(id)
 	return Icon("label", 13) .. " " .. Color(Look.LABEL.hex, table.concat(ns.LabelsOf(id), ", "))
 end
 
+local function MarkText(mark, size)
+	return Icon(mark, size) .. " " .. Color(Look.MARK[mark].hex, Look.MARK[mark].label)
+end
+
 local function Link(id) return "|Haddon:PlayerJournal:" .. id .. "|h[" .. ns.ColorName(id) .. "]|h" end
 
 -- Hovering over or grouping with someone already counts as seeing them, so this
@@ -30,7 +34,19 @@ local function LastSeen(p)
 	if time() - t < ns.SAME_VISIT then t, place = p.prev, p.prevPlace end
 	if not t then return "First met " .. ns.Ago(p.first) end
 	place = ns.PlaceText(place)
-	return "First met " .. date("%Y-%m-%d", p.first) .. ", last seen " .. ns.Ago(t) .. (place and " in " .. place or "")
+	return "First met " .. ns.Day(p.first) .. ", last seen " .. ns.Ago(t) .. (place and " in " .. place or "")
+end
+
+-- What there was between you before now, a line each: runs, fights, and when you met.
+local function HistoryLines(id)
+	local p, out = ns.db.players[id], {}
+	local together, against = ns.Together(id, true)
+	if together then out[1] = "Together: " .. together end
+	if against then out[#out + 1] = "Against you: " .. against end
+	local pvp = ns.PvPText(p)
+	if pvp then out[#out + 1] = ns.Capital(pvp) end
+	out[#out + 1] = LastSeen(p)
+	return out
 end
 
 -- Tooltip ----------------------------------------------------------------------
@@ -38,23 +54,16 @@ end
 local shown = {} -- the last player's lines; the game redraws a tooltip several times a second
 
 local function Lines(id)
-	local p = ns.db.players[id]
-	local out = {}
-	local tag = ns.TagOf(id)
-	local marks = {}
-	for _, mark in ipairs({ p.ganker and "ganker" or false, tag or false, p.fav and "fav" or false }) do
-		if mark then marks[#marks + 1] = Icon(mark, 14) .. " " .. Color(Look.MARK[mark].hex, Look.MARK[mark].label) end
-	end
+	local p, tag = ns.db.players[id], ns.TagOf(id)
+	local marks, out = {}, {}
+	if p.ganker then marks[1] = MarkText("ganker", 14) end
+	if tag then marks[#marks + 1] = MarkText(tag, 14) end
+	if p.fav then marks[#marks + 1] = MarkText("fav", 14) end
 	if #marks > 0 then out[1] = table.concat(marks, "   ") end
 	if p.labels then out[#out + 1] = LabelText(id) end
 	local note = ShortNote(p, NOTE_CHARS)
-	if note then out[#out + 1] = Color("ffe9a8", note) end
-	local together, against = ns.Together(id, true)
-	if together then out[#out + 1] = "Together: " .. together end
-	if against then out[#out + 1] = "Against you: " .. against end
-	local pvp = ns.PvPText(p)
-	if pvp then out[#out + 1] = (pvp:gsub("^%l", string.upper)) end
-	out[#out + 1] = LastSeen(p)
+	if note then out[#out + 1] = Color(Look.NOTE, note) end
+	for _, line in ipairs(HistoryLines(id)) do out[#out + 1] = line end
 	return out
 end
 
@@ -161,7 +170,7 @@ end
 TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip, data)
 	if tooltip ~= GameTooltip or not ns.ready or not ns.db.settings.hover then return end
 	local guid = data and Plain(data.guid)
-	if not guid or not guid:find("^Player%-") then return end
+	if not ns.IsPlayerGUID(guid) then return end
 	local unit = Plain(UnitTokenFromGUID(guid))
 	local id = ns.FindPlayer(unit and ns.CanonName(UnitName(unit)), guid)
 	-- TipTac empties the last row of the game's own text after this.
@@ -182,20 +191,9 @@ local members = {}  -- who is in the group now
 local ShowNext
 
 local function Build()
-	box = CreateFrame("Frame", "PlayerJournalWarning", UIParent)
+	box = Look.CreateBox("PlayerJournalWarning", 420, 200, -110)
 	ns.warning = box
-	box:SetSize(420, 200)
-	box:SetPoint("TOP", 0, -110)
-	box:SetFrameStrata("HIGH")
-	box:SetMovable(true)
-	box:SetClampedToScreen(true)
-	box:EnableMouse(true)
-	box:RegisterForDrag("LeftButton")
-	box:SetScript("OnDragStart", box.StartMoving)
-	box:SetScript("OnDragStop", box.StopMovingOrSizing)
-	box:Hide()
-	box.fill = box:CreateTexture(nil, "BACKGROUND")
-	box.fill:SetAllPoints()
+	box.fill = Look.Fill(box)
 	box.border = Look.Border(box, 0, 2)
 	box.bar = box:CreateTexture(nil, "BORDER")
 	box.bar:SetPoint("TOPLEFT")
@@ -203,9 +201,7 @@ local function Build()
 	box.bar:SetHeight(32)
 	box.title = box:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	box.title:SetPoint("TOPLEFT", 12, -10)
-	box.icon = box:CreateTexture(nil, "ARTWORK")
-	box.icon:SetSize(44, 44)
-	box.icon:SetPoint("TOPLEFT", 12, -42)
+	box.icon = Look.Picture(box, 44, "TOPLEFT", 12, -42)
 	box.name = box:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 	box.name:SetPoint("TOPLEFT", 68, -45)
 	box.who = box:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
@@ -245,17 +241,13 @@ function ShowNext()
 	Look.Paint(box.bar, mark.hex, 0.18)
 	box.border:Paint(mark.hex)
 	box.title:SetText(Icon(tag, 16) .. " " .. Color(mark.hex, warn.title))
-	Look.SetIcon(box.icon, p.class or "unknown")
+	Look.SetClassIcon(box.icon, p)
 	box.name:SetText(ns.ColorName(id))
 	box.who:SetText(ns.WhoText(p) .. (p.guild and "  " .. Color(Look.GOLD, "<" .. p.guild .. ">") or ""))
 	local lines = {}
 	local note = ShortNote(p, NOTE_CHARS)
-	if note then lines[1] = Color("ffe9a8", note) end
-	local pvp, together, against = ns.PvPText(p), ns.Together(id, true)
-	if together then lines[#lines + 1] = Color("c9c4b8", "Together: " .. together) end
-	if against then lines[#lines + 1] = Color("c9c4b8", "Against you: " .. against) end
-	if pvp then lines[#lines + 1] = Color("c9c4b8", (pvp:gsub("^%l", string.upper))) end
-	lines[#lines + 1] = Color("c9c4b8", LastSeen(p))
+	if note then lines[1] = Color(Look.NOTE, note) end
+	for _, line in ipairs(HistoryLines(id)) do lines[#lines + 1] = Color("c9c4b8", line) end
 	box.text:SetText(table.concat(lines, "\n"))
 	box.ok.text:SetText(#queue > 1 and "Next (" .. #queue - 1 .. " more)" or "OK")
 	box:SetHeight(96 + math.ceil(box.text:GetStringHeight()) + 12 + 25 + 12)
@@ -264,18 +256,14 @@ end
 
 -- Met before -----------------------------------------------------------------------
 
-local NEW_VISIT = ns.SAME_VISIT
+local function IsOld(t) return time() - t > ns.SAME_VISIT end
 
--- "6 days ago".
-local function LongAgo(t)
-	local s = time() - t
-	for _, u in ipairs({ { 86400 * 60, 86400 * 30, "month" }, { 86400 * 14, 86400 * 7, "week" }, { 86400, 86400, "day" }, { 3600, 3600, "hour" } }) do
-		if s >= u[1] then
-			local n = math.floor(s / u[2])
-			return n .. " " .. u[3] .. (n == 1 and "" or "s") .. " ago"
-		end
-	end
-	return "less than an hour ago"
+local function RunMemory(id, last)
+	local run, ago = last.run, ns.LongAgo(last.run.stop)
+	if run.kind == "group" then return "You were in a group with " .. Link(id) .. " " .. ago .. "." end
+	if last.foe then return "You fought against " .. Link(id) .. " in " .. run.name .. " " .. ago .. "." end
+	if ns.IsPvPRun(run) then return "You were in " .. run.name .. " with " .. Link(id) .. " " .. ago .. "." end
+	return "You ran " .. run.name .. " with " .. Link(id) .. " " .. ago .. "."
 end
 
 -- What to say about someone, or nil for people you only passed by. `last` is the
@@ -283,73 +271,67 @@ end
 local function Memory(id, last)
 	local p = ns.db.players[id]
 	local text
-	if last and time() - last.run.stop > NEW_VISIT then
-		local run, ago = last.run, LongAgo(last.run.stop)
-		if run.kind == "group" then
-			text = "You were in a group with " .. Link(id) .. " " .. ago .. "."
-		elseif last.foe then
-			text = "You fought against " .. Link(id) .. " in " .. run.name .. " " .. ago .. "."
-		elseif run.kind == "bg" or run.kind == "arena" then
-			text = "You were in " .. run.name .. " with " .. Link(id) .. " " .. ago .. "."
-		else
-			text = "You ran " .. run.name .. " with " .. Link(id) .. " " .. ago .. "."
-		end
-	elseif not last and p.talk and time() - p.talk > NEW_VISIT then
-		text = "You were last in touch with " .. Link(id) .. " " .. LongAgo(p.talk) .. "."
-	elseif not last and not p.talk and ns.Fights(p) > 0 and time() - p.first > NEW_VISIT then
+	if last then
+		text = IsOld(last.run.stop) and RunMemory(id, last)
+	elseif p.talk and IsOld(p.talk) then
+		text = "You were last in touch with " .. Link(id) .. " " .. ns.LongAgo(p.talk) .. "."
+	elseif not p.talk and ns.Fights(p) > 0 and IsOld(p.first) then
 		text = "You have fought " .. Link(id) .. " before: " .. ns.PvPText(p) .. "."
-	elseif not last and (p.note or p.labels or p.fav or p.tag and p.tag ~= "none") then
+	elseif p.note or p.labels or p.fav or p.tag and p.tag ~= "none" then
 		text = Link(id) .. " is in your journal."
 	end
 	if not text then return nil end
 	local tag = ns.TagOf(id)
-	if WARN[tag] then text = text .. " " .. Icon(tag, 13) .. " " .. Color(Look.MARK[tag].hex, Look.MARK[tag].label) end
+	if WARN[tag] then text = text .. " " .. MarkText(tag, 13) end
 	if p.labels then text = text .. " " .. LabelText(id) end
 	local note = ShortNote(p, 80)
-	if note then text = text .. " " .. Color("ffe9a8", note) end
+	if note then text = text .. " " .. Color(Look.NOTE, note) end
 	return text
 end
 
--- `told` remembers whom this was looked up for already in this group.
-local function Greet(present, told)
-	local new, any = {}, false
-	for id in pairs(present) do
-		if not told[id] then
-			told[id], new[id], any = true, true, true
-		end
-	end
-	if not any or not ns.db.settings.notices then return end
-	local last = ns.LastRuns(new)
-	if not IsInRaid() then
-		for id in pairs(new) do
-			-- The warning has said more already.
-			local text = not ns.char.warned[id] and Memory(id, last[id])
-			if text then ns.Print(text) end
-		end
-		return
-	end
-	local crowd = ns.char.crowd or {} -- for the link in the line below
+local function Size(set)
+	local n = 0
+	for _ in pairs(set) do n = n + 1 end
+	return n
+end
+
+-- In a raid or battleground one line stands for everyone, with a link that shows them.
+local function GreetCrowd(new, last)
+	local crowd = ns.char.crowd or {}
+	ns.char.crowd = crowd
 	local first = not next(crowd)
 	for id in pairs(new) do
 		if Memory(id, last[id]) then crowd[id] = true end
 	end
-	ns.char.crowd = crowd
 	if not first or not next(crowd) then return end
 	-- A raid fills up over a few seconds, so the count waits for it.
 	C_Timer.After(10, function()
-		local n = 0
-		for _ in pairs(crowd) do n = n + 1 end
-		if n > 0 then
-			ns.Print("You've met " .. n .. " of these players before. |Haddon:PlayerJournal:met|h" .. Color("78d8ff", "[Show them]") .. "|h")
-		end
+		ns.Print("You've met " .. Size(crowd) .. " of these players before. |Haddon:PlayerJournal:met|h"
+			.. Color("78d8ff", "[Show them]") .. "|h")
 	end)
+end
+
+-- `told` remembers whom this was looked up for already in this group.
+local function Greet(present, told)
+	local new = {}
+	for id in pairs(present) do
+		if not told[id] then told[id], new[id] = true, true end
+	end
+	if not next(new) or not ns.db.settings.notices then return end
+	local last = ns.LastRuns(new)
+	if IsInRaid() then return GreetCrowd(new, last) end
+	for id in pairs(new) do
+		-- The warning has said more already.
+		local text = not ns.char.warned[id] and Memory(id, last[id])
+		if text then ns.Print(text) end
+	end
 end
 
 -- Called before a whisper from someone is saved. In a conversation it stays quiet.
 function ns.CheckWhisper(id)
 	if not ns.db.settings.notices or members[id] then return end
 	local p = ns.db.players[id]
-	if p.talk and time() - p.talk <= NEW_VISIT then return end
+	if p.talk and not IsOld(p.talk) then return end
 	local text = Memory(id, ns.LastRuns({ [id] = true })[id])
 	-- A moment later, so that it comes below the whisper.
 	if text then C_Timer.After(0.2, function() ns.Print(text) end) end
@@ -361,15 +343,12 @@ function ns.CheckGroup(present, complete)
 	members = present
 	local warned, told = ns.char.warned or {}, ns.char.told or {}
 	ns.char.warned, ns.char.told = warned, told -- saved, so a reload does not repeat them
-	if not next(present) and complete then
-		ns.char.crowd = nil
-	end
 	if complete then
-		for id in pairs(told) do
-			if not present[id] then told[id] = nil end
-		end
-		for id in pairs(warned) do
-			if not present[id] then warned[id] = nil end
+		if not next(present) then ns.char.crowd = nil end
+		for _, set in ipairs({ told, warned }) do
+			for id in pairs(set) do
+				if not present[id] then set[id] = nil end
+			end
 		end
 		local first = queue[1]
 		for i = #queue, 1, -1 do
@@ -383,8 +362,7 @@ function ns.CheckGroup(present, complete)
 		if WARN[tag] and not warned[id] then
 			warned[id], new = true, true
 			queue[#queue + 1] = id
-			local p = ns.db.players[id]
-			local note = ShortNote(p, 60)
+			local note = ShortNote(ns.db.players[id], 60)
 			ns.Print(Link(id) .. " is in your group. "
 				.. Color(Look.MARK[tag].hex, Look.MARK[tag].label) .. (note and ": " .. note or "."))
 		end
@@ -401,9 +379,17 @@ function ns.MarkedByHand(id)
 	if members[id] then ns.char.warned[id] = true end
 end
 
+-- The player a link of ours is about.
+function ns.LinkedPlayer(link)
+	local id = tonumber(link:match("^addon:PlayerJournal:(%d+)$"))
+	return id and ns.db.players[id] and id
+end
+
 -- The name in the chat line opens the profile.
 EventRegistry:RegisterCallback("SetItemRef", function(_, link)
-	if Plain(link) == "addon:PlayerJournal:met" then return ns.OpenPeople(ns.char.crowd or {}) end
-	local id = Plain(link) and tonumber(link:match("^addon:PlayerJournal:(%d+)$"))
+	link = Plain(link)
+	if not link then return end
+	if link == "addon:PlayerJournal:met" then return ns.OpenPeople(ns.char.crowd or {}) end
+	local id = ns.LinkedPlayer(link)
 	if id then ns.OpenPerson(id) end
 end, "PlayerJournal")
