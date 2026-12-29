@@ -18,7 +18,7 @@ local OLD = 0.12         -- the light that stays
 local MINE, THEIRS = 1200, 700 -- lines drawn at once, the newest first
 local CELL = 3           -- pixels: a way walked again this close to a newer one is not drawn twice
 local GLOW = 5           -- how much wider than its line the glow is
-local GLOWS = 500        -- so many lines glow, the newest
+local GLOWS = 500        -- so many lines glow, the newest; at the end all do
 local TURNS = 4          -- the glow of a line is brought up to date every so many frames
 local MARGIN = 0.6       -- lines are drawn this far around the view, in views
 local GHOSTS, DOT_GAP = 12, 5.5 -- walks from the graveyard drawn at once, pixels between two dots
@@ -330,7 +330,7 @@ function Journey.CreateMap(parent, width, height)
 				local b = math.floor(set.x2[i] * cell) * 65536 + math.floor(set.y2[i] * cell)
 				if not (mine and seen[a] and seen[b]) then
 					seen[a], seen[b] = true, true
-					PlacePiece(AddPiece(set, i, mine and Ink(GOLD) or Ink(ns.ClassColor(ns.db.players[s.id])), size, drawn < GLOWS))
+					PlacePiece(AddPiece(set, i, mine and Ink(GOLD) or Ink(ns.ClassColor(ns.db.players[s.id])), size, map.lit > 0 or drawn < GLOWS))
 					drawn = drawn + 1
 					if drawn >= most then return end
 				end
