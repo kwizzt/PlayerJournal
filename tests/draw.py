@@ -86,7 +86,8 @@ def icon(a,s,flip=False,gray=False,inline=False):
         if 'favorite' in a: ch,c='★','#ffd100'
         if 'mappin' in a: ch,c='⚑','#86eadb'
         if 'icon-friend' in a: ch,c='☻','#4fe08a'
-    if 'logo.tga' in a: return f"<img src='{LOGO}' style='width:{s}px;height:{s}px;vertical-align:middle'>"
+    own=re.search(r'PlayerJournal\\(\w+\.tga)',a)
+    if own: return f"<img src='{picture(own[1])}' style='width:{s}px;height:{s}px;vertical-align:middle'>"
     if 'spacer' in a: return f"<span style='display:inline-block;width:{s}px'></span>"
     if gray: c='#777'
     st=f"font:bold {s*0.8:.0f}px/{s:.0f}px sans-serif;width:{s:.0f}px;height:{s:.0f}px;text-align:center;color:{c};background:{bg};"
@@ -95,9 +96,10 @@ def icon(a,s,flip=False,gray=False,inline=False):
 import base64, io, shutil
 CHROME=shutil.which('google-chrome') or '/opt/pw-browsers/chromium'
 from PIL import Image
+@functools.lru_cache(None)
 def picture(name):
     b=io.BytesIO(); Image.open(D+'/'+name).convert('RGBA').save(b,'PNG'); return 'data:image/png;base64,'+base64.b64encode(b.getvalue()).decode()
-CORNER,LOGO=picture('corner.tga'),picture('logo.tga')
+CORNER=picture('corner.tga')
 LAY={'BACKGROUND':0,'BORDER':1,'ARTWORK':2,None:2,'OVERLAY':3,'HIGHLIGHT':9}
 def draw(n):
     G.Scene(n); memo={}; out=[]; box={}; late=[]
@@ -115,7 +117,9 @@ def draw(n):
         if kind=='Texture':
             if rg(f,'__layer')=='HIGHLIGHT': return
             a=rg(f,'__atlas'); c=rg(f,'__color')
-            if a: put(r,'',icon(a,r[3]-r[1],rg(f,'__flip'),rg(f,'__gray')),clip)
+            own=re.search(r'PlayerJournal\\(\w+\.tga)',a) if a else None
+            if own: put(r,f'background:url({picture(own[1])}) 0 0/100% 100%;','',clip)
+            elif a: put(r,'',icon(a,r[3]-r[1],rg(f,'__flip'),rg(f,'__gray')),clip)
             elif rg(f,'__grad'): a,b=rg(f,'__grad').values(); q=lambda c:','.join(f'{v*255:.0f}' for v in list(c.values())[:3])+f',{c[4]}'; put(r,f'background:linear-gradient(90deg,rgba({q(a)}),rgba({q(b)}));','',clip)
             elif c: put(r,f"background:rgba({c[1]*255:.0f},{c[2]*255:.0f},{c[3]*255:.0f},{c[4]});",'',clip)
             return
@@ -155,9 +159,9 @@ def draw(n):
         for t in sorted([k for k in kids if rg(k,'__kind') in('Texture','FontString')],key=lambda k:LAY.get(rg(k,'__layer'),2)): walk(t,clip)
         for k in kids:
             if rg(k,'__kind') not in('Texture','FontString') and rg(k,'__tpl')!='PanelTabButtonTemplate': walk(k,clip)
-    walk(G.NS.warning if n==8 else G.NS.recap if n==14 else G.GameTooltip if 17<n<22 else G.PICTURE if n in (24,25,26) else ui().frame,None)
+    walk(G.NS.warning if n==8 else G.NS.recap if n==14 else G.GameTooltip if 17<n<22 or n==29 else G.PICTURE if n in (24,25,26) else ui().frame,None)
     for f in late: f()
-    if ui() and ui().frame and rg(ui().frame,'__shown') and n not in (8,14,18,19,20,21,24,25,26):
+    if ui() and ui().frame and rg(ui().frame,'__shown') and n not in (8,14,18,19,20,21,24,25,26,29):
         fr=solve(ui().frame,memo); x=fr[0]+12
         for i,tab in enumerate(ui().frame.Tabs.values(),1):
             nm=str(rg(tab,'__text')); on=ui().tab==i; w=font(11).getlength(nm)+34

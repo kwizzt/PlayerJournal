@@ -243,7 +243,23 @@ SlashCmdList.PLAYERJOURNAL("status")
 has(Said("Thank-you button"), "worked 1 of 2 times", "status names the button")
 has(Said("Group finder"), "leader", "and the group finder")
 NS.OpenPerson(Id(TOBIN)) Advance(1)
-has(NS.ui.personFacts:GetText(), "Buffed you 2 times, revived you 1 time.   You buffed them 2 times", "the profile's line")
+has(NS.ui.personFacts:GetText(), "Buffed you 2 times, revived you 1 time", "the profile's line")
+eq(NS.ui.personFacts:GetText():find("You buffed them"), nil, "without the buffs you gave")
+local pill = NS.ui.banner.buffs
+eq(pill:IsShown(), true, "which are on a pill")
+local function Numbers(p) local out = {} for _, k in ipairs(p.__kids) do if k.__kind == "FontString" then out[#out + 1] = k:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. "" end end return table.concat(out, "/") end
+eq(Numbers(pill), "2/0", "with a 0 for the other half")
+NS.OpenPerson(Id(ROLAND)) Advance(1) eq(Numbers(pill), "2/3", "both halves")
+pill.__scripts.OnEnter(pill) eq(GameTooltip.lines[1], "You buffed them 5 times, 3 with no emote or thanks back", "in words when you point at it")
+local stranger = NS.GetPlayer("New Face", nil, "chat") NS.OpenPerson(stranger) Advance(1) eq(pill:IsShown(), false, "none for someone you never buffed")
+-- The pill in both tooltips
+local function PillOf(tip) for _, k in ipairs(tip.__kids) do if k.__kind == "Frame" and k.__h == 18 then return k end end end
+Hover(ROLAND) for i, t in ipairs({GameTooltip, theirs}) do eq(PillOf(t):IsShown(), true, "pill in tooltip " .. i) eq(Numbers(PillOf(t)), "2/3", "with its numbers") eq(Count(t, "spacer:18:" .. PillOf(t).__w), 1, "over a row of its size") eq(Count(t, "sparkle"), 0, "and not as text too") end
+W.units.mouseover = nil
+GameTooltip:SetOwner(UIParent) theirs:SetOwner(UIParent) eq(PillOf(theirs):IsShown(), false, "gone when the tooltip is emptied")
+Hover(MIRA) W.units.mouseover = nil
+W.listings = {{"Roland Vale", 1, members = {"Roland Vale"}}} LFGBrowseSearchEntryTooltip_UpdateAndShow(tip, 1) has(NS.finderPart.text:GetText(), "sparkle.tga", "the group finder has it as text")
+NS.OpenPerson(Id(TOBIN)) Advance(1)
 NS.ui.personFilter.category = "help"
 local rows NS.Search({playerId = Id(ROLAND), kinds = NS.KindsOf("help")}, "t", function(r) rows = r end) Advance(1)
 eq(#rows > 3, true, "the filter finds them")

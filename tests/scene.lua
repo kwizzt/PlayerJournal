@@ -84,14 +84,13 @@ local function Finder()
  LFGBrowseSearchEntryTooltip_UpdateAndShow(tip, 1) end
 -- Total RP 3's tooltip in its own words, and our part below.
 local function Roleplay()
- AddTRP3() local g, p = TRP3_CharacterTooltip, P[1]
- local lines = {"|cffc69b6dSer Roland Ironvale|r", "|cffff8000< Captain of the Vale >|r", "|cffffffffHuman Knight (Level 23)|r", "|cff00ff00Knights of the Vale|r", "|cffffd100Currently:|r |cffffbf80Looking for a smith who asks no questions|r"}
- g:SetOwner(UIParent) for i, t in ipairs(lines) do g:AddLine(t) g:GetLeftLine(i) end NS.db.players[id("Roland Ironvale")].note = nil
- NS.AddJournal(g, id("Roland Ironvale"), false, true)
+ AddTRP3() local g, p = TRP3_CharacterTooltip, P[2] local _, who = Buffs()
+ local lines = {"|cffffffffSister Anna Lake|r", "|cffff8000< Healer of Lakeside >|r", "|cffffffffGnome Priest (Level 19)|r", "|cff00ff00Lakeside|r", "|cffffd100Currently:|r |cffffbf80Gathering herbs by the lake|r"}
+ g:SetOwner(UIParent) for i, t in ipairs(lines) do g:AddLine(t) g:GetLeftLine(i) end NS.AddJournal(g, who, false, true)
  local w, h = 0, 18 for i = 1, #g.lines do w = math.max(w, math.min(330, MEASURE_W(g:GetLeftLine(i)))) end
  for i = 1, #g.lines do local f = g:GetLeftLine(i) f:SetWidth(w) h = h + MEASURE_H(f) + 2 end g:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -20) g:SetSize(w + 20, h) g.__shown = true PICTURE = g end
 function Scene(n)
- if n == 24 then return Finder() elseif n == 26 then return Roleplay() elseif n == 25 then local _, anna = Buffs() Advance(700) NS.OfferThanks(anna, "b", "Power Word: Fortitude, Shadow Protection", GetTime()) PICTURE = NS.thanksBox return
+ if n == 29 then Buffs() return Tooltip(2) elseif n == 24 then return Finder() elseif n == 26 then return Roleplay() elseif n == 25 then local _, anna = Buffs() Advance(700) NS.OfferThanks(anna, "b", "Power Word: Fortitude, Shadow Protection", GetTime()) PICTURE = NS.thanksBox return
  elseif n == 27 then local _, anna = Buffs() NS.OpenPerson(anna) return Advance(1) elseif n == 28 then Buffs() NS.OpenTab(NS.TAB.stats) return Advance(1) end
  if n == 22 then Guilds() NS.OpenGuild("Knights of the Vale") return Advance(1) elseif n == 23 then NS.OpenGuild("Night Harvest") NS.ui.guilds.page.views.log.__scripts.OnClick() return Advance(1) end
  if n > 17 then P[5] = P[5] or {"Tobin", "Harrow", "Player-1-T", "WARRIOR", "Night Elf", "Alliance", 21} if n < 20 then See(5) end if n == 20 then NS.db.players[id("Roland Ironvale")].note = nil end return Tooltip(({[18] = 5, [19] = 5, [20] = 1, [21] = 2})[n] or 1, n ~= 18) end

@@ -20,3 +20,19 @@ def mark(name,color,shapes):
     i=Image.new('RGBA',(256,256),color+(0,)); i.putalpha(m); i.resize((32,32),Image.LANCZOS).save(O+f'/{name}.tga')
 mark('ganker',(217,160,255),[(255,[(12,23),(8.8,18),(8.8,8.5),(15.2,8.5),(15.2,18)]),(255,[(5,5.5),(19,5.5),(19,8.5),(5,8.5)]),(255,[(10.2,1),(13.8,1),(13.8,5.5),(10.2,5.5)])])
 mark('label',(240,220,174),[(255,[(2,3),(11.5,3),(22,13.5),(13.5,22),(2,11.5)])])
+# the sparkle of buffs that were answered: four points with hollow sides
+import math
+def sparkle():
+    m=Image.new('L',(256,256),0); p=[]
+    for q in range(4):
+        for i in range(24): # a quarter of an astroid
+            t=(q+i/24)*math.pi/2; p.append((128+118*math.copysign(abs(math.cos(t))**3,math.cos(t)),128+118*math.copysign(abs(math.sin(t))**3,math.sin(t))))
+    ImageDraw.Draw(m).polygon(p,fill=255); m=m.filter(ImageFilter.MaxFilter(9))
+    i=Image.new('RGBA',(256,256),(159,240,176,0)); i.putalpha(m); i.resize((32,32),Image.LANCZOS).save(O+'/sparkle.tga')
+sparkle()
+# the round ends of the pill with buff counts, 9 by 18 on screen with an edge of 1; the colors are those of Look.CountPill
+def end(name,fill,left):
+    k=32; i=Image.new('RGBA',(18*k,18*k),(201,162,74,0)); d=ImageDraw.Draw(i)
+    d.ellipse((0,0,18*k-1,18*k-1),fill=(201,162,74,255)); d.ellipse((k,k,17*k-1,17*k-1),fill=fill+(255,))
+    i.crop((0,0,9*k,18*k) if left else (9*k,0,18*k,18*k)).resize((32,64),Image.LANCZOS).save(O+f'/{name}.tga')
+end('pillleft',(20,56,33),True); end('pillright',(74,20,18),False)

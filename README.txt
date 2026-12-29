@@ -96,8 +96,9 @@ BUFFS, REVIVES AND THANKS
   "Say thanks" makes your character use the game's /thank emote on them. The box goes
   away after 30 seconds, and comes at most once in ten minutes for the same person.
   You buffed: the journal waits two minutes for a buff, an emote or a word of thanks
-  from them. A buff of theirs that you still have counts too. Their profile then says
-  how often nothing came back. Several buffs in a row count as one.
+  from them. A buff of theirs that you still have counts too. A pill on their
+  profile and in the hover info then shows two numbers: answered, and not. Point at the
+  one on the profile for the words. Several buffs in a row count as one.
   During a fight the game hides buffs, so they are read when it is over, and a buff
   you gave is not judged before that. If you go through a loading screen or into a
   dungeon while it waits, the answer is not known and the buff is not counted.

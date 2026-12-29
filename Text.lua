@@ -86,6 +86,13 @@ function ns.GaveText(p)
 	return "You buffed them " .. ns.Count(n, "time") .. (p.unanswered and ", " .. p.unanswered .. " with " .. ns.NothingBack(p) or "")
 end
 
+-- The two numbers alone, for lines of text: answered and not. nil when you gave none.
+function ns.GaveCounts(p)
+	if ns.Gave(p) == 0 then return nil end
+	return Look.Icon("sparkle", 11) .. " " .. Color(Look.ANSWERED.ink, p.answered or 0) .. Color("c9a24a", " | ")
+		.. Color(Look.UNANSWERED.ink, p.unanswered or 0)
+end
+
 -- Places and runs --------------------------------------------------------------
 
 -- "Goldshire, Elwynn Forest", or nil.

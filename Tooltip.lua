@@ -85,6 +85,7 @@ end
 
 local function ShowArt(art, shown)
 	for _, region in ipairs(art.regions) do region:SetShown(shown) end
+	art.pill:Hide() -- only for those you buffed
 	art.shown = shown
 end
 
@@ -97,6 +98,7 @@ local function ArtOf(tooltip)
 	art.title, art.rules = ns.CreateHeading(tooltip, art.head)
 	table.insert(art.rules, Rule(tooltip, art.foot, "LEFT", art.foot, "CENTER", 0, true))
 	table.insert(art.rules, Rule(tooltip, art.foot, "CENTER", art.foot, "RIGHT", 0, false))
+	art.pill = Look.CountPill(tooltip)
 	art.regions = { art.head, art.foot, art.title, unpack(art.rules) }
 	ShowArt(art, false)
 	tooltip:HookScript("OnTooltipCleared", function()
@@ -126,7 +128,7 @@ local shown = {} -- the last player's lines; the game redraws a tooltip several 
 -- `reset`: its rows keep the sizes another addon gave them, so ours get the normal one.
 function ns.AddJournal(tooltip, id, roomy, reset)
 	if shown.id ~= id or GetTime() - shown.at > 1 then
-		shown = { id = id, at = GetTime(), lines = ns.JournalLines(id) }
+		shown = { id = id, at = GetTime(), lines = ns.JournalLines(id), counts = ns.GaveCounts(ns.db.players[id]) }
 	end
 	local art = ArtOf(tooltip)
 	local function Add(...)
@@ -143,10 +145,19 @@ function ns.AddJournal(tooltip, id, roomy, reset)
 	art.title:SetFontObject(font)
 	ruler:SetFontObject(font) -- for the next time; the tooltip is redrawn all the while
 	Over(art.head, line)
-	for _, text in ipairs(shown.lines) do Add(text, 0.79, 0.77, 0.72, true) end
+	local pillRow
+	for _, text in ipairs(shown.lines) do
+		if text == shown.counts then -- the pill goes over an empty picture of its size
+			pillRow = Add("|TInterface\\Common\\spacer:18:" .. art.pill:SetCounts(ns.db.players[id]) .. "|t")
+			art.pill:SetPoint("LEFT", pillRow)
+		else
+			Add(text, 0.79, 0.77, 0.72, true)
+		end
+	end
 	Over(art.foot, AddSpace(tooltip, art, "below"))
 	ThinRules(art.rules)
 	ShowArt(art, true)
+	art.pill:SetShown(pillRow ~= nil)
 end
 
 TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip, data)
