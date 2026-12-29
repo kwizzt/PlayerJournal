@@ -322,7 +322,7 @@ local function PlaceZoneNames(boxes, Crossings)
 			end
 			if best and not was then zone.since = journey.clock end
 			-- A name with lines all over is left out.
-			if best and not was and fewest * GRID > wide * 0.35 then best, zone.off = nil, nil end
+			if best and not was and fewest * GRID > wide * (map.lit > 0 and 0.2 or 0.35) then best, zone.off = nil, nil end
 			boxes[#boxes + 1] = best
 		end
 	end

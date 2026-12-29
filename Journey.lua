@@ -27,6 +27,7 @@ local PEOPLE = 80        -- so many people get a sign where you met them
 local PARTY = 4          -- with more companions than this it is a raid
 local OFTEN = 3          -- times together that make someone a person you know
 local NEAR = 120         -- seconds from a path that still belong to its end
+local LOOKS = 10         -- seconds between two looks at where you are, at most
 local SAME_DOOR = 4      -- map units between two entrances that are one
 local SLICE_MS = 6
 
@@ -90,14 +91,20 @@ local function OnMap(land, x, y) return (land.left - y) * land.perYard, (land.to
 
 -- Reads a stretch: { t, kind, how, land, n, x = {}, y = {}, at = {} } with places in map
 -- units and the edges of all of them, or nil where the game has no map. `first` and `last`
--- are its ends in yards.
-local function Read(line)
+-- are its ends in yards. One that goes on from the stretch before begins where that ended;
+-- it was saved from the next look at you on.
+local function Read(line, before)
 	local t, kind, how, continent, x, y, steps = Head(line)
 	local land = LandOf(continent, x, y)
 	if not land then return nil end
-	local s = { t = t, kind = kind, how = how, land = land, x = {}, y = {}, at = { t }, first = { continent = continent, x = x, y = y } }
-	s.x[1], s.y[1] = OnMap(land, x, y)
+	local s = { t = t, kind = kind, how = how, land = land, x = {}, y = {}, at = {}, first = { continent = continent, x = x, y = y } }
 	local n = 1
+	if how == "C" and before and before.land == land and t - before.stop <= LOOKS then
+		s.t, s.x[1], s.y[1], s.at[1] = before.stop, before.x[before.n], before.y[before.n], before.stop
+		n = 2
+	end
+	s.x[n], s.y[n] = OnMap(land, x, y)
+	s.at[n] = t
 	for dx, dy, dt in steps:gmatch("(%-?%d+),(%-?%d+),(%d+)") do
 		n, x, y, t = n + 1, x + dx, y + dy, t + dt
 		s.x[n], s.y[n] = OnMap(land, x, y)
@@ -537,11 +544,12 @@ local function BuildLines(film, stretches)
 	end
 	local known = Known()
 	for id, list in pairs(film.others) do
-		local knows = known(id)
+		local knows, before = known(id), nil
 		for _, o in ipairs(list) do
 			o.full = knows or CountAt(film, o.t + 20) <= PARTY
 			if o.full then
-				local s = Read(o.line)
+				local s = Read(o.line, before)
+				before = s
 				if s and not Dotted(s) then
 					s.id = id
 					AddLines(film.theirs, s, function(i) return MomentOf(film, s.at[i]) end)
@@ -637,7 +645,7 @@ function Journey.Make(char, from, done)
 	end
 	Run(function()
 		for _, line in ipairs(ns.AllPaths()["c" .. char] or {}) do
-			if tonumber(line:match("^%d+")) >= from then stretches[#stretches + 1] = Read(line) end
+			if tonumber(line:match("^%d+")) >= from then stretches[#stretches + 1] = Read(line, stretches[#stretches]) end
 			Rest()
 		end
 		if #stretches == 0 then return done(nil) end
