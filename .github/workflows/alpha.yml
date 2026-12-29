@@ -1,0 +1,77 @@
+name: Alpha
+run-name: ${{ inputs.upload && 'Upload' || 'Dry run of' }} ${{ inputs.version }} as Alpha
+
+# Sends a test build such as 0.10.0-test2 to CurseForge as an Alpha. Only ever started by hand, on main.
+# It makes no tag and no GitHub release, so the newest beta and release stay what they are.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Test build, such as 0.10.0-test2"
+        required: true
+      ref:
+        description: "Branch or commit that has it"
+        required: true
+      upload:
+        description: "Upload to CurseForge (off: dry run, nothing is sent)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - id: commit # the branch can move on before the upload
+        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install lupa==2.9
+      - run: python tests/run.py
+
+  alpha:
+    needs: test
+    runs-on: ubuntu-latest
+    concurrency: alpha
+    permissions:
+      contents: read
+      actions: read # to see earlier uploads
+    env:
+      VERSION: ${{ inputs.version }}
+      UPLOAD: ${{ inputs.upload }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: main
+      - uses: actions/checkout@v7 # without tags, which would change the release type
+        with:
+          ref: ${{ needs.test.outputs.commit }}
+          path: build
+      - uses: actions/checkout@v7
+        with:
+          repository: BigWigsMods/packager
+          ref: 01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0, as in addon.yml
+          path: packager
+      - name: Check that this build was not uploaded before
+        if: inputs.upload
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/alpha.yml/runs?status=success&per_page=100" --jq '.workflow_runs[].display_title')
+          if grep -qxF "Upload $VERSION as Alpha" <<< "$runs"; then
+            echo "::error::$VERSION was uploaded before"
+            exit 1
+          fi
+      - name: Package, and upload if asked
+        env:
+          CF_API_TOKEN: ${{ inputs.upload && secrets.CF_API_KEY || '' }}
+        run: bash main/.github/alpha.sh "$PWD/packager" "$PWD/build"
