@@ -32,7 +32,8 @@ The files load in the order of `PlayerJournal.toc`. They share one table, `ns`.
 | `People`, `SearchPage`, `RunsPage`, `Guild`, `Stats` | One tab each. `Recap` has "Who was there" and the box after a run |
 | `Window` | The window itself, its options, commands and keys |
 | `API` | What other addons can use |
-| `Alerts`, `Chat` | Outside the window: hover info, group warning, names in chat |
+| `Alerts`, `Tooltip`, `Chat`, `GroupFinder` | Outside the window: group warning, hover info, names in chat, known people in the group finder |
+| `Buffs`, `Thanks` | Buffs and revives between you and strangers, and the thank-you box |
 
 Values that come from the game can be hidden during fights, and using one raises an error. Pass them through `ns.Plain` first.
 

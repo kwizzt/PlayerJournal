@@ -81,7 +81,8 @@ end
 local function HasHistory(id)
 	local p = ns.db.players[id]
 	return time() - p.first > ns.SAME_VISIT
-		and (p.shared or p.groups or p.talk or p.note or p.labels or p.fav or ns.TagOf(id) or ns.Fights(p) > 0)
+		and (p.shared or p.groups or p.talk or p.note or p.labels or p.fav or ns.TagOf(id) or ns.Fights(p) > 0
+			or ns.Helped(p) > 0 or ns.Gave(p) > 0)
 end
 
 -- Size 0 is the height of the chat text. The game skips this for names it hides from addons.

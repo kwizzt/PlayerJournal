@@ -47,6 +47,8 @@ function New2() return New("FontString") end
 KNOWN = {}
 for w in ([[SetHyperlink EnableMouse SetSpacing SetMaxLetters SetAutoFocus SetCursorPosition SetFrameStrata SetTitle SetTexCoord SetMaxLines SetVerticalScroll SetDesaturated SetAlpha SetPortraitToAsset RegisterForClicks HighlightText GenerateMenu SetFrameLevel SetMovable SetClampedToScreen EnableMouse RegisterForDrag SetID StartMoving StopMovingOrSizing OverrideText]]):gmatch("%S+") do KNOWN[w] = true end
 function M:RegisterEvent(e) W.events = W.events or {} W.events[e] = W.events[e] or {} table.insert(W.events[e], self) end
+function M:RegisterUnitEvent(e, u) self:RegisterEvent(e) self.__unit = u end
+function M:SetAttribute(k, v) assert(not W.combat, "protected") self.__attr = rawget(self, "__attr") or {} self.__attr[k] = v end
 function M:SetScript(n, f) self.__scripts[n] = f end
 function M:HookScript(n, f) local o = self.__scripts[n] self.__scripts[n] = function(...) if o then o(...) end f(...) end end
 function M:CreateTexture(_, layer) local t = New("Texture", nil, self) t.__layer = layer return t end
@@ -56,6 +58,7 @@ function M:SetPoint(p, a, b, c, d) local pt
  elseif type(a) == "string" then error("relative point without frame") else pt = {p, self.__parent, p, a or 0, b or 0} end
  self.__points = self.__points or {} self.__points[p] = pt end
 function M:SetFontObject(o) self.__fontobj = o end function M:GetFontObject() return self.__fontobj end
+function M:SetTextColor(r, g, b) assert(r and g and b) self.__rgb = {r, g, b} end
 function M:SetGradient(o, a, b) assert(o == "HORIZONTAL" and a[1] and b[1]) self.__grad = {a, b} end
 function M:ClearAllPoints() self.__points = nil end
 function M:HasFocus() return self.__focus or false end
@@ -75,6 +78,7 @@ local function Seen(t) return tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|
 local function OnSecret(f) if issecretvalue(rawget(f, "__text")) then return true end
  for _, pt in pairs(rawget(f, "__points") or {}) do if OnSecret(pt[2]) then return true end end return false end
 function M:GetStringWidth() if OnSecret(self) then return Secret() end return #Seen(self.__text) * 6 end
+function M:GetWidth() return rawget(self, "__w") or self:GetStringWidth() end function M:GetHeight() return self.__h or 0 end
 function M:GetStringHeight() return math.ceil(#Seen(self.__text) * 6 / self.__w) * 12 end
 function M:SetText(t) assert(type(t) == "string" or type(t) == "number", "SetText " .. type(t)) self.__text = t if self.__scripts.OnTextChanged then self.__scripts.OnTextChanged(self) end end
 function M:GetText() return self.__text end
@@ -101,12 +105,13 @@ function M:ForEachFrame(f) for _, r in ipairs(rawget(self, "__rows") or {}) do f
 CreateFrame = New
 UIParent = New("Frame")
 DEFAULT_CHAT_FRAME = {AddMessage = function(_, m) table.insert(W.prints, m) end}
-GameTooltip = New("GameTooltip") GameTooltip.lines, GameTooltip.fonts = {}, {}
+local function NewTooltip(name) local GameTooltip = New("GameTooltip", name) GameTooltip.lines, GameTooltip.fonts = {}, {} GameTooltip.__scripts.OnTooltipCleared = function() end
 -- Rows are made once and used again, as in the game: a font set on one stays until it is set back.
 GameTooltip.GetLeftLine = function(s, n) assert(s.lines[n], "no such line") local f = s.fonts[n]
  if not f then f = New("FontString", nil, s) f.__fontobj = GameTooltipText s.fonts[n] = f if n == 1 then f:SetPoint("TOPLEFT", s, "TOPLEFT", 10, -10) else f:SetPoint("TOPLEFT", s.fonts[n - 1] or s:GetLeftLine(n - 1), "BOTTOMLEFT", 0, -2) end end f.__text = s.lines[n] return f end
 GameTooltip.SetOwner = function(s, o) s.__scripts.OnTooltipCleared() s.owner, s.lines, s.up = o, {}, true end GameTooltip.IsOwned = function(s, o) return rawget(s, "owner") == o end GameTooltip.Hide = function(s) s.up = false end GameTooltip.Show = function() end
-GameTooltip.NumLines = function(s) return #s.lines end GameTooltip.AddLine = function(s, t) assert(type(t) == "string") table.insert(s.lines, t) end
+GameTooltip.NumLines = function(s) return #s.lines end GameTooltip.AddLine = function(s, t) assert(type(t) == "string") table.insert(s.lines, t) end return GameTooltip end
+GameTooltip = NewTooltip("GameTooltip")
 CreateFont = function(n) assert(not n:find(" ")) return {SetFont = function(s, f, z) assert(f and z > 0) s.size = z end, GetFont = function(s) return "f", s.size, "" end} end
 GameTooltipText = CreateFont("GameTooltipText") GameTooltipText:SetFont("f", 12, "") STANDARD_TEXT_FONT = "f"
 CreateColor = function(r, g, b, a) assert(r and g and b and a) return {r, g, b, a} end PixelUtil = {SetHeight = function(r, h) r:SetHeight(h) end}
@@ -198,7 +203,7 @@ GetInboxHeaderInfo = function(i) return unpack(W.inbox[i], 1, 13) end
 GetInboxText = function(i) return W.inbox[i].body end
 GetSendMailItem = function() end GetSendMailMoney = function() return 0 end GetSendMailCOD = function() return 0 end
 SendMail = function() end StartDuel = function() end InboxFrame_OnClick = function() end
-hooksecurefunc = function(n, f) local o = _G[n] _G[n] = function(...) o(...) f(...) end end
+hooksecurefunc = function(t, n, f) if type(t) == "string" then t, n, f = _G, t, n end local o = t[n] assert(o, n) t[n] = function(...) o(...) f(...) end end
 COMBATLOG_HONORGAIN = "%s dies, honorable kill Rank: %s (Estimated Honor Points: %d)" COMBATLOG_HONORGAIN_NO_RANK = "%s dies, honorable kill (%d Honor Points)" UNKNOWN = "Unknown"
 Enum = {TooltipDataType = {Unit = 2}, DamageMeterType = {DamageDone = 0, DamageTaken = 7, Deaths = 9}}
 W.cvar, W.fights = false, {}
@@ -208,7 +213,31 @@ W.recaps, W.deaths = {}, {}
 C_DeathRecap = {HasRecapEvents = function(i) if i then return W.recaps[i] ~= nil end return W.recap ~= nil end, GetRecapEvents = function(i) if i then return W.recaps[i] end return W.recap end}
 C_DamageMeter = {IsDamageMeterAvailable = function() return true, "" end, GetCombatSessionFromID = function(i, t) assert(t == 9) if W.combat then return Secret() end return {combatSources = W.deaths[i] or {}} end, GetCombatSessionSourceFromID = function(i, t, g) assert(t == 7 and g == "Player-1-ME") if W.combat then return Secret() end return W.fights[i] end}
 C_Spell = {GetSpellName = function(i) return ({"Frostbolt", "Fire Blast"})[i] end}
-function Fire(e, ...) for _, f in ipairs(W.events[e] or {}) do f.__scripts.OnEvent(f, e, ...) end end
+-- auras: unit -> list of {name, spellId, caster GUID, duration, expirationTime, id}. Hidden in a fight.
+W.auras, W.helpful = {player = {}}, {}
+local function Aura(a) return a and {name = a[1], spellId = a[2], duration = a[4], expirationTime = a[5], auraInstanceID = a[6]} end
+C_Secrets = {ShouldAurasBeSecret = function() return W.combat or false end}
+C_UnitAuras = {GetBuffDataByIndex = function(u, i) if W.combat then return Secret() end return Aura(W.auras[u][i]) end,
+ GetAuraCasterGUID = function(u, n) for _, a in ipairs(W.auras[u]) do if a[6] == n then return a[3] end end end,
+ GetAuraDataBySpellName = function(u, n, f) assert(f == "HELPFUL") if W.combat then return Secret() end for _, a in ipairs(W.auras[u] or {}) do if a[1] == n then return Aura(a) end end end}
+W.spells = {[21562] = "Fortitude", [1126] = "Mark of the Wild", [1459] = "Arcane Intellect", [139] = "Renew"}
+C_Spell.IsSpellHelpful = function(i) return W.spells[i] ~= nil end local oldName = C_Spell.GetSpellName C_Spell.GetSpellName = function(i) return W.spells[i] or oldName(i) end
+AcceptResurrect = function() end MAXEMOTEINDEX, EMOTE1_TOKEN, EMOTE1_CMD1, EMOTE2_TOKEN, EMOTE2_CMD1 = 2, "WAVE", "/wave", "THANK", "/thank"
+-- The group finder: W.listings[id] = {leaderName, numMembers, members = {names}, hasSelf}
+W.listings = {}
+C_LFGList = {GetSearchResultInfo = function(i) if W.locked then return Secret() end local l = W.listings[i] return l and {leaderName = l[1], numMembers = l[2], hasSelf = l.hasSelf or false} end,
+ GetSearchResultPlayerInfo = function(i, n) if W.locked then return Secret() end return {name = W.listings[i].members and W.listings[i].members[n]} end}
+function OpenFinder()
+ LFGBrowseSearchEntry_Update = function(e) if W.locked then return end e.Name:SetText(W.listings[e.resultID][1]) e.Name:SetWidth(100) end
+ LFGBrowseSearchEntryTooltip_UpdateAndShow = function(t) t:SetWidth(200) t:SetHeight(100) t:Show() end
+ Fire("ADDON_LOADED", "Blizzard_GroupFinder_VanillaStyle")
+ local tip = New("Frame") tip.Comment = New("FontString", nil, tip) tip.Comment:Hide() tip.Comment:SetHeight(0) return tip end
+function FinderEntry(i) local e = New("Button") e.resultID, e.NameMaxWidth, e.Name, e.NewPlayerFriendlyIcon = i, 176, New("FontString", nil, e), New("Texture", nil, e) e.NewPlayerFriendlyIcon:Hide() e.NewPlayerFriendlyIcon:SetWidth(16) return e end
+-- Total RP 3: fills its own tooltip for the unit under the mouse and hides the game's.
+function AddTRP3() TRP3_CharacterTooltip = NewTooltip("TRP3_CharacterTooltip") TRP3_CharacterTooltip:Hide() TRP3_CharacterTooltip.IsShown = function(s) return s.up or false end W.trpHides = true
+ AddOn_TotalRP3 = {Enums = {UNIT_TYPE = {CHARACTER = "CHARACTER"}}} TRP3_API = {ui = {tooltip = {shouldHideGameTooltip = function() return W.trpHides end}}} TRP3_CharacterTooltip.Show = function(s) s.up = true s.shows = (s.shows or 0) + 1 end end
+function ShowTRP3(unit) local t = TRP3_CharacterTooltip t:Hide() t:SetOwner(GameTooltip) t.targetType, t.targetMode, t.isFading = unit, "CHARACTER", false t:AddLine("RP name") t:Show() if W.trpHides then GameTooltip:Hide() end end
+function Fire(e, ...) for _, f in ipairs(W.events[e] or {}) do if not rawget(f, "__unit") or f.__unit == ... then f.__scripts.OnEvent(f, e, ...) end end end
 LINE = 100
 function Chat(e, text, name, guid, zone, base)
  LINE = LINE + 1 W.lines[LINE] = {text, name, guid}

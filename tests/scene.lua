@@ -55,7 +55,44 @@ local function Guilds()
   local p = NS.db.players[id(who)] p.last = W.now - (gi * 5 + i * 11) * 3000 end end W.units.target = nil
  local z = NS.db.players z[id("Nazra Hollowbone")].kills = 2 z[id("Karg Ironmaw")].deaths = 1 z[id("Rukh Emberfall")].groupKills = 1 z[id("Edda Thornfield")].labels = {crafter = true} NS.ToggleTag(id("Lysa Merrin"), "friend")
 end
+-- Buffs, revives and what came back, as they end up in the journal.
+local function Buffs()
+ P[5] = P[5] or {"Tobin", "Harrow", "Player-1-T", "WARRIOR", "Night Elf", "Alliance", 21} See(5)
+ local z = NS.db.players local tobin, anna, pip, roland = id("Tobin Harrow"), id("Anna Lake"), id("Pip Quickfoot"), id("Roland Ironvale")
+ z[tobin].first = W.now - 86400 * 9 z[tobin].groups = 2 z[tobin].shared = 2
+ local function Log(k, who, t) Advance(400) NS.Log(k, who, t) end
+ Log("b", anna, "Power Word: Fortitude") Log("B+", anna, "Arcane Intellect (buffed you back)") Log("B-", pip, "Arcane Intellect (no emote or thanks back)") Log("B+", anna, "Arcane Intellect (said thanks)") Log("s", anna, "ty!!") Log("B-", anna, "Arcane Intellect (no buff, emote or thanks back)") Log("u", anna, "Brought you back to life") Log("E", anna, "You thank Anna.") Log("B+", roland, "Arcane Intellect (answered with an emote)")
+ return tobin, anna end
+local function Label(f, font, text, x, y) local t = f:CreateFontString(nil, "ARTWORK", font) t:SetPoint("TOPLEFT", x, -y) t:SetText(text) return t end
+local function Finder()
+ local tobin, anna = Buffs() NS.ToggleTag(id("Pip Quickfoot"), "avoid")
+ for i, name in ipairs({"The Deadmines", "Wailing Caverns"}) do NS.db.runs[900 + i] = {kind = "dungeon", name = name, char = 1, start = W.now - 86400 * 9 + i * 9000, stop = W.now - 86400 * 9 + i * 9000 + 3000, players = {tobin}, foes = {}, bosses = {}} end
+ local p = NS.db.players[tobin] p.groups, p.shared, p.prev, p.prevPlace, p.last = nil, 2, W.now - 86400 * 2, p.lastPlace, W.now
+ NS.db.players[id("Roland Ironvale")].note = nil
+ local tip, L = OpenFinder(), NS.Look PICTURE = CreateFrame("Frame") PICTURE:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -20) PICTURE:SetSize(660, 330)
+ local panel = CreateFrame("Frame", nil, PICTURE) panel:SetPoint("TOPLEFT", 0, 0) panel:SetSize(330, 322) L.Fill(panel, "1b1712") L.Border(panel, 0, 1):Paint("6b6253") Label(panel, "GameFontNormal", "Group Finder", 124, 10)
+ local C = {WARRIOR = {0.78, 0.61, 0.43}, PRIEST = {1, 1, 1}, HUNTER = {0.67, 0.83, 0.45}, MAGE = {0.25, 0.78, 0.92}, ROGUE = {1, 0.96, 0.41}}
+ W.listings = {}
+ for i, l in ipairs({{"Tobin Harrow", 3, "WARRIOR", "The Deadmines", {"Tobin Harrow", "Anna Lake", "Garrick Stone"}}, {"Hilda Brewer", 1, "ROGUE", "Wailing Caverns", {"Hilda Brewer"}}, {"Pip Quickfoot", 1, "HUNTER", "2 activities", {"Pip Quickfoot"}}, {"Oswin Pike", 4, "MAGE", "Shadowfang Keep", {"Oswin Pike"}}, {"Merla Finch", 2, "PRIEST", "The Deadmines", {"Merla Finch"}}}) do
+  W.listings[i] = {l[1], l[2], members = l[5]} local e = FinderEntry(i) e.__parent = panel table.insert(panel.__kids, e) e:SetPoint("TOPLEFT", 10, 18 - i * 56) e:SetSize(310, 50) L.Fill(e, i == 1 and "3a3020" or "26211a")
+  e.Name.__font, e.Name.__wrap = "GameFontNormal", false e.Name:SetPoint("TOPLEFT", 12, -9) LFGBrowseSearchEntry_Update(e) e.Name:SetTextColor(unpack(C[l[3]])) e.Name:SetWidth(200)
+  Label(e, "GameFontDisable", l[4], 12, 29) Label(e, "GameFontHighlightSmall", l[2] == 1 and "alone" or l[2] .. " players", 240, 10) end
+ tip.__parent = PICTURE table.insert(PICTURE.__kids, tip) tip:SetPoint("TOPLEFT", 342, -26) L.Fill(tip, "111111", 0.97) L.Border(tip, 0, 2):Paint("8d6e52")
+ for i, m in ipairs({{"Tobin Harrow", "WARRIOR", 21}, {"Anna Lake", "PRIEST", 19}, {"Garrick Stone", "ROGUE", 20}}) do Label(tip, "GameFontNormal", m[1], 12, 12 + (i - 1) * 17):SetTextColor(unpack(C[m[2]])) Label(tip, "GameFontHighlightSmall", "Lvl " .. m[3], 130, 13 + (i - 1) * 17) end
+ tip.SetHeight = function(t, h) t.__h = h == 100 and 116 or h end
+ Label(tip, "GameFontNormal", "Members: 3 (0/1/2)", 12, 70) Label(tip, "GameFontHighlight", "The Deadmines", 12, 90)
+ LFGBrowseSearchEntryTooltip_UpdateAndShow(tip, 1) end
+-- Total RP 3's tooltip in its own words, and our part below.
+local function Roleplay()
+ AddTRP3() local g, p = TRP3_CharacterTooltip, P[1]
+ local lines = {"|cffc69b6dSer Roland Ironvale|r", "|cffff8000< Captain of the Vale >|r", "|cffffffffHuman Knight (Level 23)|r", "|cff00ff00Knights of the Vale|r", "|cffffd100Currently:|r |cffffbf80Looking for a smith who asks no questions|r"}
+ g:SetOwner(UIParent) for i, t in ipairs(lines) do g:AddLine(t) g:GetLeftLine(i) end NS.db.players[id("Roland Ironvale")].note = nil
+ NS.AddJournal(g, id("Roland Ironvale"), false, true)
+ local w, h = 0, 18 for i = 1, #g.lines do w = math.max(w, math.min(330, MEASURE_W(g:GetLeftLine(i)))) end
+ for i = 1, #g.lines do local f = g:GetLeftLine(i) f:SetWidth(w) h = h + MEASURE_H(f) + 2 end g:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -20) g:SetSize(w + 20, h) g.__shown = true PICTURE = g end
 function Scene(n)
+ if n == 24 then return Finder() elseif n == 26 then return Roleplay() elseif n == 25 then local _, anna = Buffs() Advance(700) NS.OfferThanks(anna, "b", "Power Word: Fortitude, Shadow Protection", GetTime()) PICTURE = NS.thanksBox return
+ elseif n == 27 then local _, anna = Buffs() NS.OpenPerson(anna) return Advance(1) elseif n == 28 then Buffs() NS.OpenTab(NS.TAB.stats) return Advance(1) end
  if n == 22 then Guilds() NS.OpenGuild("Knights of the Vale") return Advance(1) elseif n == 23 then NS.OpenGuild("Night Harvest") NS.ui.guilds.page.views.log.__scripts.OnClick() return Advance(1) end
  if n > 17 then P[5] = P[5] or {"Tobin", "Harrow", "Player-1-T", "WARRIOR", "Night Elf", "Alliance", 21} if n < 20 then See(5) end if n == 20 then NS.db.players[id("Roland Ironvale")].note = nil end return Tooltip(({[18] = 5, [19] = 5, [20] = 1, [21] = 2})[n] or 1, n ~= 18) end
  if n == 9 then NS.OpenPerson(id("Vexa Gravewhisper")) NS.ToggleTag(id("Vexa Gravewhisper"), "kos") NS.PersonChanged() elseif n == 10 then NS.OpenPerson(id("Roland Ironvale")) Advance(1) NS.ui.labelRow.add.__scripts.OnClick()

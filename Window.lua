@@ -17,6 +17,9 @@ local OPTIONS = {
 	{ "notices", "Tell me in chat when I meet someone again" },
 	{ "chatIcon", "Show a journal icon in chat before people I have a history with" },
 	{ "recap", "Offer who was there after a dungeon or battleground" },
+	{ "finder", "Show people I know in the group finder" },
+	{ "buffs", "Count buffs and revives between me and people outside my group" },
+	{ "thanks", "Offer to thank strangers who buff or revive me" },
 }
 
 -- `refresh` brings a page up to date when it is opened, `marked` after a mark or label
@@ -196,6 +199,12 @@ local function PrintStatus()
 	local read, deaths = db.stats.groupRead, db.stats.groupRead + db.stats.groupMissed
 	ns.Print("Who killed your group members: "
 		.. (deaths == 0 and "no death seen yet" or "read for " .. read .. " of " .. deaths .. " deaths") .. ".")
+	local leaders, known, short = ns.FinderCounts()
+	ns.Print("Group finder: " .. (leaders == 0 and "no leader's name read yet" or "read " .. ns.Count(leaders, "leader") .. ", " .. known .. " in your journal"
+		.. (short > 0 and ", " .. short .. " without a surname" or "")) .. ".")
+	local tried = db.stats.thanksSent + db.stats.thanksFailed
+	ns.Print("Thank-you button: " .. (tried == 0 and "not used yet" or "worked " .. db.stats.thanksSent .. " of " .. ns.Count(tried, "time"))
+		.. ". Buffs you gave to someone the game did not name: " .. db.stats.buffsHidden .. ".")
 	local spy = ns.SpyCount()
 	ns.Print("Spy's Kill on Sight list: " .. (spy and ns.Count(spy, "player") or "not found, Spy is not running") .. ".")
 end

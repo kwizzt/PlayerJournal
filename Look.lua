@@ -246,9 +246,10 @@ function Look.Corners(frame, out, long, thick, hex)
 end
 
 -- A flat button with a border. SetOn(true) makes it look pressed in, in gold unless
--- colors are given.
-function Look.Button(parent, width, height, text, onClick)
-	local b = CreateFrame("Button", nil, parent)
+-- colors are given. With a `template` whose click does something in the game, onClick
+-- comes after it.
+function Look.Button(parent, width, height, text, onClick, template)
+	local b = CreateFrame("Button", nil, parent, template)
 	b:SetSize(width, height)
 	b.fill = Look.Fill(b)
 	b.border = Look.Border(b, 0, 1)
@@ -256,7 +257,7 @@ function Look.Button(parent, width, height, text, onClick)
 	b.text = b:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	b.text:SetPoint("CENTER")
 	b.text:SetText(text)
-	b:SetScript("OnClick", function()
+	b:SetScript(template and "PostClick" or "OnClick", function()
 		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
 		onClick()
 	end)

@@ -57,6 +57,35 @@ function ns.PvPText(p)
 	return #out > 0 and table.concat(out, ", ") or nil
 end
 
+-- Buffs ------------------------------------------------------------------------
+
+-- "buffed you 4 times, revived you 1 time", or nil.
+function ns.HelpText(p)
+	local out = {}
+	if p.buffs then out[1] = "buffed you " .. ns.Count(p.buffs, "time") end
+	if p.revives then out[#out + 1] = "revived you " .. ns.Count(p.revives, "time") end
+	return #out > 0 and table.concat(out, ", ") or nil
+end
+
+-- Classes with a long buff for others. That of a mage only helps those with mana.
+local BUFFERS = { PRIEST = true, DRUID = true, PALADIN = true }
+local NO_MANA = { WARRIOR = true, ROGUE = true }
+
+-- What did not come back for a buff. A buff is named only for those who have one for you.
+function ns.NothingBack(p)
+	local _, mine = UnitClass("player")
+	local canBuff = BUFFERS[p.class] or p.class == "MAGE" and not NO_MANA[mine]
+	return canBuff and "no buff, emote or thanks back" or "no emote or thanks back"
+end
+
+-- "You buffed them 5 times, 2 with no emote or thanks back", or nil. Only buffs count
+-- of which it is known.
+function ns.GaveText(p)
+	local n = ns.Gave(p)
+	if n == 0 then return nil end
+	return "You buffed them " .. ns.Count(n, "time") .. (p.unanswered and ", " .. p.unanswered .. " with " .. ns.NothingBack(p) or "")
+end
+
 -- Places and runs --------------------------------------------------------------
 
 -- "Goldshire, Elwynn Forest", or nil.

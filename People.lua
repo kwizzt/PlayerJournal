@@ -97,7 +97,8 @@ local function PersonFacts(id, p)
 	if p.levels and p.levels[2] ~= p.level then first = first .. " at level " .. p.levels[2] end
 	if p.formerly then first = first .. "  (formerly " .. p.formerly .. ")" end
 	local lines = { first, "Last seen " .. ns.Ago(p.last) .. InPlace(p.lastPlace) }
-	-- Runs are on one line, because there is room for five.
+	-- Runs are on one line and so are buffs, because there is room for five. Gankers are on
+	-- the other side and cannot buff you.
 	local together, against = ns.Together(id)
 	local pvp, runs = ns.PvPText(p), {}
 	if together then runs[1] = "Shared: " .. together end
@@ -108,6 +109,10 @@ local function PersonFacts(id, p)
 		lines[#lines + 1] = "No shared runs yet"
 	end
 	if pvp then lines[#lines + 1] = "PvP: " .. pvp end
+	local help = {}
+	help[1] = ns.HelpText(p) and ns.Capital(ns.HelpText(p))
+	help[#help + 1] = ns.GaveText(p)
+	if #help > 0 then lines[#lines + 1] = table.concat(help, ".   ") end
 	local gank = ns.GankText(p)
 	if gank then lines[#lines + 1] = Color(Look.MARK.ganker.hex, "Ganker: " .. gank) end
 	return table.concat(lines, "\n")

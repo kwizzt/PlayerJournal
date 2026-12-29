@@ -1,11 +1,10 @@
--- What the journal tells you outside its own window: lines in the tooltip of a
--- player you hover over, a warning when a marked player is in your group, and a
--- line in chat when you meet someone again.
+-- What the journal tells you about people you are with: a warning when a marked player
+-- is in your group, and a line in chat when you meet someone again.
 local _, ns = ...
 local Plain, Look = ns.Plain, ns.Look
 local Color, Icon = Look.Color, Look.Icon
 
-local NOTE_CHARS = 120 -- about two lines
+ns.NOTE_CHARS = 120 -- about two lines
 
 -- The note on one line, cut after a whole character.
 local function ShortNote(p, limit)
@@ -16,14 +15,17 @@ local function ShortNote(p, limit)
 	end
 	return "\"" .. s .. "\""
 end
+ns.ShortNote = ShortNote
 
 local function LabelText(id)
 	return Icon("label", 13) .. " " .. Color(Look.LABEL.hex, table.concat(ns.LabelsOf(id), ", "))
 end
+ns.LabelText = LabelText
 
 local function MarkText(mark, size)
 	return Icon(mark, size) .. " " .. Color(Look.MARK[mark].hex, Look.MARK[mark].label)
 end
+ns.MarkText = MarkText
 
 local function Link(id) return "|Haddon:PlayerJournal:" .. id .. "|h[" .. ns.ColorName(id) .. "]|h" end
 
@@ -45,137 +47,13 @@ local function HistoryLines(id)
 	if against then out[#out + 1] = "Against you: " .. against end
 	local pvp = ns.PvPText(p)
 	if pvp then out[#out + 1] = ns.Capital(pvp) end
+	local helped, gave = ns.HelpText(p), ns.GaveText(p)
+	if helped then out[#out + 1] = ns.Capital(helped) end
+	if gave then out[#out + 1] = gave end
 	out[#out + 1] = LastSeen(p)
 	return out
 end
-
--- Tooltip ----------------------------------------------------------------------
-
-local shown = {} -- the last player's lines; the game redraws a tooltip several times a second
-
-local function Lines(id)
-	local p, tag = ns.db.players[id], ns.TagOf(id)
-	local marks, out = {}, {}
-	if p.ganker then marks[1] = MarkText("ganker", 14) end
-	if tag then marks[#marks + 1] = MarkText(tag, 14) end
-	if p.fav then marks[#marks + 1] = MarkText("fav", 14) end
-	if #marks > 0 then out[1] = table.concat(marks, "   ") end
-	if p.labels then out[#out + 1] = LabelText(id) end
-	local note = ShortNote(p, NOTE_CHARS)
-	if note then out[#out + 1] = Color(Look.NOTE, note) end
-	for _, line in ipairs(HistoryLines(id)) do out[#out + 1] = line end
-	return out
-end
-
-local HEADING = Icon("journal", 16) .. " " .. Color(Look.GOLD, "Player Journal")
-
--- Our part of the tooltip starts with a title between two gold lines and ends with
--- a third, because other addons write in the same tooltip. The title and the lines
--- are drawn on the tooltip itself, over rows without text.
-local art, rules = {}, {}
-
-local function Art(kind, ...)
-	local region = GameTooltip["Create" .. kind](GameTooltip, nil, "ARTWORK", ...)
-	art[#art + 1] = region
-	return region
-end
-
--- An unseen region as wide as the text, placed over a row of the tooltip.
-local function Row()
-	local row = Art("Texture")
-	row:SetColorTexture(0, 0, 0, 0)
-	row:SetPoint("LEFT", 10, 0)
-	row:SetPoint("RIGHT", -10, 0)
-	return row
-end
-
-local function Over(row, line)
-	row:SetPoint("TOP", line)
-	row:SetPoint("BOTTOM", line)
-end
-
--- A line that fades out on one side.
-local function Rule(from, fromPoint, to, toPoint, gap, fadeLeft)
-	local rule = Art("Texture")
-	rule:SetPoint("LEFT", from, fromPoint, fadeLeft and 0 or gap, 0)
-	rule:SetPoint("RIGHT", to, toPoint, fadeLeft and -gap or 0, 0)
-	rule:SetColorTexture(1, 1, 1)
-	local r, g, b = Look.RGB("c9a24a")
-	local clear, full = CreateColor(r, g, b, 0), CreateColor(r, g, b, 1)
-	rule:SetGradient("HORIZONTAL", fadeLeft and clear or full, fadeLeft and full or clear)
-	rules[#rules + 1] = rule
-end
-
-local head, foot = Row(), Row()
-local title = Art("FontString", "GameTooltipText")
-title:SetPoint("CENTER", head)
-title:SetText(HEADING)
--- Measures the title. In a fight the game can hide text in the tooltip, and then also
--- the size of all that hangs on it, so this one hangs on nothing.
-local ruler = UIParent:CreateFontString(nil, "ARTWORK", "GameTooltipText")
-ruler:SetText(HEADING)
-ruler:Hide()
-Rule(head, "LEFT", title, "LEFT", 9, true)
-Rule(title, "RIGHT", head, "RIGHT", 9, false)
-Rule(foot, "LEFT", foot, "CENTER", 0, true)
-Rule(foot, "CENTER", foot, "RIGHT", 0, false)
-
-local function ShowArt(shown)
-	for _, region in ipairs(art) do region:SetShown(shown) end
-end
-ShowArt(false)
-
--- Rows lower than a line of text, for the space above and below. The font makes the
--- height, so the row gets its own font back when the tooltip is emptied.
-local small = { above = CreateFont("PlayerJournalSpaceAbove"), below = CreateFont("PlayerJournalSpaceBelow") }
-local HEIGHT = { above = 0.4, below = 0.8 } -- of the text
-local changed = {}
-
-local function AddSpace(tooltip, where)
-	local _, size = GameTooltipText:GetFont()
-	small[where]:SetFont(STANDARD_TEXT_FONT, math.max(4, math.floor((size or 12) * HEIGHT[where] + 0.5)), "")
-	tooltip:AddLine(" ")
-	local line = tooltip:GetLeftLine(tooltip:NumLines())
-	changed[line] = line:GetFontObject() or GameTooltipText
-	line:SetFontObject(small[where])
-	return line
-end
-
-GameTooltip:HookScript("OnTooltipCleared", function()
-	ShowArt(false)
-	for line, font in pairs(changed) do line:SetFontObject(font) end
-	wipe(changed)
-end)
-
--- Adds our part about a player to a tooltip. `roomy`: there is an empty row above.
-function ns.AddJournal(tooltip, id, roomy)
-	if shown.id ~= id or GetTime() - shown.at > 1 then
-		shown = { id = id, at = GetTime(), lines = Lines(id) }
-	end
-	local above = Plain(tooltip:GetLeftLine(tooltip:NumLines()):GetText())
-	if not roomy and not (above and above:find("^%s*$")) then AddSpace(tooltip, "above") end
-	-- An empty picture as high as the title's icon, and wide enough for some of the lines.
-	tooltip:AddLine("|TInterface\\Common\\spacer:16:" .. math.ceil(ruler:GetStringWidth()) + 60 .. "|t")
-	local line = tooltip:GetLeftLine(tooltip:NumLines())
-	local font = line:GetFontObject() or GameTooltipText
-	title:SetFontObject(font)
-	ruler:SetFontObject(font) -- for the next time; the tooltip is redrawn all the while
-	Over(head, line)
-	for _, text in ipairs(shown.lines) do tooltip:AddLine(text, 0.79, 0.77, 0.72, true) end
-	Over(foot, AddSpace(tooltip, "below"))
-	for _, rule in ipairs(rules) do PixelUtil.SetHeight(rule, 1, 1) end
-	ShowArt(true)
-end
-
-TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip, data)
-	if tooltip ~= GameTooltip or not ns.ready or not ns.db.settings.hover then return end
-	local guid = data and Plain(data.guid)
-	if not ns.IsPlayerGUID(guid) then return end
-	local unit = Plain(UnitTokenFromGUID(guid))
-	local id = ns.FindPlayer(unit and ns.CanonName(UnitName(unit)), guid)
-	-- TipTac empties the last row of the game's own text after this.
-	if id then ns.AddJournal(tooltip, id, C_AddOns.IsAddOnLoaded("TipTac")) end
-end)
+ns.HistoryLines = HistoryLines
 
 -- Group warning ------------------------------------------------------------------
 
@@ -187,6 +65,8 @@ local WARN = {
 local box
 local queue = {}    -- player ids still to be shown; the first one is on screen
 local members = {}  -- who is in the group now
+
+function ns.InMyGroup(id) return members[id] == true end
 
 local ShowNext
 
@@ -245,7 +125,7 @@ function ShowNext()
 	box.name:SetText(ns.ColorName(id))
 	box.who:SetText(ns.WhoText(p) .. (p.guild and "  " .. Color(Look.GOLD, "<" .. p.guild .. ">") or ""))
 	local lines = {}
-	local note = ShortNote(p, NOTE_CHARS)
+	local note = ShortNote(p, ns.NOTE_CHARS)
 	if note then lines[1] = Color(Look.NOTE, note) end
 	for _, line in ipairs(HistoryLines(id)) do lines[#lines + 1] = Color("c9c4b8", line) end
 	box.text:SetText(table.concat(lines, "\n"))
@@ -277,6 +157,8 @@ local function Memory(id, last)
 		text = "You were last in touch with " .. Link(id) .. " " .. ns.LongAgo(p.talk) .. "."
 	elseif not p.talk and ns.Fights(p) > 0 and IsOld(p.first) then
 		text = "You have fought " .. Link(id) .. " before: " .. ns.PvPText(p) .. "."
+	elseif not p.talk and ns.HelpText(p) and IsOld(p.first) then
+		text = Link(id) .. " has " .. ns.HelpText(p) .. " before."
 	elseif p.note or p.labels or p.fav or p.tag and p.tag ~= "none" then
 		text = Link(id) .. " is in your journal."
 	end

@@ -60,12 +60,14 @@ local function SaveChat(rule, text, name, guid, bnID, channel, ctx)
 		if not rule.own then return end
 		local id = 0
 		if rule.k == "e" and not ctx then
+			id = ns.ThankedIn(text) or 0
 			-- "You wave at Name": file it with the player it was aimed at.
 			local target, targetGuid = ns.WhoIs("target")
 			local first = target and target:match("^[^ %-]+")
-			if first and text:find(first, 1, true) then
+			if id == 0 and first and text:find(first, 1, true) then
 				id = ns.GetPlayer(target, targetGuid, rule.why) or 0
 			end
+			if id ~= 0 then ns.Thanked(id) end
 		end
 		ns.Log(id == 0 and kind or "E", id, text, ctx)
 		return
@@ -78,6 +80,11 @@ local function SaveChat(rule, text, name, guid, bnID, channel, ctx)
 	if rule.k == "w" and not rule.bnet and not ctx then ns.CheckWhisper(id) end
 	ns.RefreshPlayer(id, guid)
 	ns.Log(kind, id, text, ctx)
+	if rule.k == "e" then
+		ns.Replied(id, "answered with an emote")
+	elseif ns.IsThanks(text) then
+		if rule.k == "W" then ns.Thanked(id) else ns.Replied(id, "said thanks") end
+	end
 end
 
 local function OnChat(event, text, name, _, _, _, _, zoneChannel, _, channel, _, line, guid, bnID)

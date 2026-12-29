@@ -1,5 +1,14 @@
 # Player Journal
 
+## 0.11.0
+
+- Group finder: a journal icon before groups with someone you know, and your history with them when you point at the listing. People you avoid or hunt get a warning sign there.
+- When someone outside your group buffs or revives you, the journal remembers it and offers a "Say thanks" button that uses the game's thank emote.
+- When you buff someone outside your group, the journal notes whether a buff, an emote or a thank-you came back within two minutes. Profiles and the hover info show how often nothing did, and the Stats tab has the total. Buffs from a fight are read after it, and what can't be known isn't counted.
+- The hover info now also shows in Total RP 3's tooltip.
+- New filter "Buffs and revives" for messages, and two new orders for the People list.
+- The group finder, the buff counts and the thank-you button each have a switch under Options.
+
 ## 0.10.1
 
 - The journal now saves whether someone's character is male or female, when the game shows it. Nothing in the window changes. People you already have get it when you see or hear from them again, or open their profile while the game still knows them. `/pj status` says for how many it is known.

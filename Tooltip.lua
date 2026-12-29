@@ -1,0 +1,182 @@
+-- The journal's part of the game's tooltip when you point at a player, and of the one
+-- the roleplaying addon Total RP 3 shows in its place.
+local _, ns = ...
+local Plain, Look = ns.Plain, ns.Look
+local Color, Icon = Look.Color, Look.Icon
+
+-- What the journal says about someone, a line each.
+function ns.JournalLines(id)
+	local p, tag = ns.db.players[id], ns.TagOf(id)
+	local marks, out = {}, {}
+	if p.ganker then marks[1] = ns.MarkText("ganker", 14) end
+	if tag then marks[#marks + 1] = ns.MarkText(tag, 14) end
+	if p.fav then marks[#marks + 1] = ns.MarkText("fav", 14) end
+	if #marks > 0 then out[1] = table.concat(marks, "   ") end
+	if p.labels then out[#out + 1] = ns.LabelText(id) end
+	local note = ns.ShortNote(p, ns.NOTE_CHARS)
+	if note then out[#out + 1] = Color(Look.NOTE, note) end
+	for _, line in ipairs(ns.HistoryLines(id)) do out[#out + 1] = line end
+	return out
+end
+
+-- The heading --------------------------------------------------------------------
+
+local HEADING = Icon("journal", 16) .. " " .. Color(Look.GOLD, "Player Journal")
+
+-- Measures the title. In a fight the game can hide text in the tooltip, and then also
+-- the size of all that hangs on it, so this one hangs on nothing.
+local ruler = UIParent:CreateFontString(nil, "ARTWORK", "GameTooltipText")
+ruler:SetText(HEADING)
+ruler:Hide()
+
+-- A line that fades out on one side.
+local function Rule(frame, from, fromPoint, to, toPoint, gap, fadeLeft)
+	local rule = frame:CreateTexture(nil, "ARTWORK")
+	rule:SetPoint("LEFT", from, fromPoint, fadeLeft and 0 or gap, 0)
+	rule:SetPoint("RIGHT", to, toPoint, fadeLeft and -gap or 0, 0)
+	rule:SetColorTexture(1, 1, 1)
+	local r, g, b = Look.RGB("c9a24a")
+	local clear, full = CreateColor(r, g, b, 0), CreateColor(r, g, b, 1)
+	rule:SetGradient("HORIZONTAL", fadeLeft and clear or full, fadeLeft and full or clear)
+	return rule
+end
+
+-- One pixel high on every screen, so this has to be set when they are shown.
+local function ThinRules(rules)
+	for _, rule in ipairs(rules) do PixelUtil.SetHeight(rule, 1, 1) end
+end
+ns.ThinRules = ThinRules
+
+-- The title between two gold lines, over `row`. Returns the title and the lines.
+function ns.CreateHeading(frame, row)
+	local title = frame:CreateFontString(nil, "ARTWORK", "GameTooltipText")
+	title:SetPoint("CENTER", row)
+	title:SetText(HEADING)
+	return title, {
+		Rule(frame, row, "LEFT", title, "LEFT", 9, true),
+		Rule(frame, title, "RIGHT", row, "RIGHT", 9, false),
+	}
+end
+
+-- In a tooltip -------------------------------------------------------------------
+
+-- Our part starts with the title between two gold lines and ends with a third, because
+-- other addons write in the same tooltip. They are drawn on the tooltip itself, over
+-- rows without text.
+
+-- Rows lower than a line of text, for the space above and below. The font makes the
+-- height, so the row gets its own font back when the tooltip is emptied.
+local small = { above = CreateFont("PlayerJournalSpaceAbove"), below = CreateFont("PlayerJournalSpaceBelow") }
+local HEIGHT = { above = 0.4, below = 0.8 } -- of the text
+
+-- An unseen region as wide as the text, placed over a row of the tooltip.
+local function Row(tooltip)
+	local row = tooltip:CreateTexture(nil, "ARTWORK")
+	row:SetColorTexture(0, 0, 0, 0)
+	row:SetPoint("LEFT", 10, 0)
+	row:SetPoint("RIGHT", -10, 0)
+	return row
+end
+
+local function Over(row, line)
+	row:SetPoint("TOP", line)
+	row:SetPoint("BOTTOM", line)
+end
+
+local function ShowArt(art, shown)
+	for _, region in ipairs(art.regions) do region:SetShown(shown) end
+	art.shown = shown
+end
+
+local arts = {} -- tooltip -> what we draw on it
+
+local function ArtOf(tooltip)
+	local art = arts[tooltip]
+	if art then return art end
+	art = { head = Row(tooltip), foot = Row(tooltip), changed = {} }
+	art.title, art.rules = ns.CreateHeading(tooltip, art.head)
+	table.insert(art.rules, Rule(tooltip, art.foot, "LEFT", art.foot, "CENTER", 0, true))
+	table.insert(art.rules, Rule(tooltip, art.foot, "CENTER", art.foot, "RIGHT", 0, false))
+	art.regions = { art.head, art.foot, art.title, unpack(art.rules) }
+	ShowArt(art, false)
+	tooltip:HookScript("OnTooltipCleared", function()
+		ShowArt(art, false)
+		for line, font in pairs(art.changed) do line:SetFontObject(font) end
+		wipe(art.changed)
+	end)
+	arts[tooltip] = art
+	return art
+end
+
+local function LastLine(tooltip) return tooltip:GetLeftLine(tooltip:NumLines()) end
+
+local function AddSpace(tooltip, art, where)
+	local _, size = GameTooltipText:GetFont()
+	small[where]:SetFont(STANDARD_TEXT_FONT, math.max(4, math.floor((size or 12) * HEIGHT[where] + 0.5)), "")
+	tooltip:AddLine(" ")
+	local line = LastLine(tooltip)
+	art.changed[line] = line:GetFontObject() or GameTooltipText
+	line:SetFontObject(small[where])
+	return line
+end
+
+local shown = {} -- the last player's lines; the game redraws a tooltip several times a second
+
+-- Adds our part about a player to a tooltip. `roomy`: there is an empty row above.
+-- `reset`: its rows keep the sizes another addon gave them, so ours get the normal one.
+function ns.AddJournal(tooltip, id, roomy, reset)
+	if shown.id ~= id or GetTime() - shown.at > 1 then
+		shown = { id = id, at = GetTime(), lines = ns.JournalLines(id) }
+	end
+	local art = ArtOf(tooltip)
+	local function Add(...)
+		tooltip:AddLine(...)
+		local line = LastLine(tooltip)
+		if reset then line:SetFontObject(GameTooltipText) end
+		return line
+	end
+	local above = Plain(LastLine(tooltip):GetText())
+	if not roomy and not (above and above:find("^%s*$")) then AddSpace(tooltip, art, "above") end
+	-- An empty picture as high as the title's icon, and wide enough for some of the lines.
+	local line = Add("|TInterface\\Common\\spacer:16:" .. math.ceil(ruler:GetStringWidth()) + 60 .. "|t")
+	local font = line:GetFontObject() or GameTooltipText
+	art.title:SetFontObject(font)
+	ruler:SetFontObject(font) -- for the next time; the tooltip is redrawn all the while
+	Over(art.head, line)
+	for _, text in ipairs(shown.lines) do Add(text, 0.79, 0.77, 0.72, true) end
+	Over(art.foot, AddSpace(tooltip, art, "below"))
+	ThinRules(art.rules)
+	ShowArt(art, true)
+end
+
+TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip, data)
+	if tooltip ~= GameTooltip or not ns.ready or not ns.db.settings.hover then return end
+	local guid = data and Plain(data.guid)
+	if not ns.IsPlayerGUID(guid) then return end
+	local unit = Plain(UnitTokenFromGUID(guid))
+	local id = ns.FindPlayer(unit and ns.CanonName(UnitName(unit)), guid)
+	-- TipTac empties the last row of the game's own text after this.
+	if id then ns.AddJournal(tooltip, id, C_AddOns.IsAddOnLoaded("TipTac")) end
+end)
+
+-- Total RP 3 ---------------------------------------------------------------------
+
+-- It fills a tooltip of its own and then, unless its options say otherwise, hides the
+-- game's, and ours with it. At that moment our part moves over. While the game's stays
+-- in view, our part is there already.
+ns.On("PLAYER_LOGIN", function()
+	local theirs = TRP3_CharacterTooltip
+	if not theirs then return end
+	hooksecurefunc(GameTooltip, "Hide", function()
+		if not ns.db.settings.hover or not theirs:IsShown() or theirs.isFading then return end
+		if arts[theirs] and arts[theirs].shown then return end
+		if theirs.targetMode ~= AddOn_TotalRP3.Enums.UNIT_TYPE.CHARACTER then return end
+		if not TRP3_API.ui.tooltip.shouldHideGameTooltip() then return end
+		-- Nobody any more when the game's tooltip closes because you point elsewhere.
+		local name, guid = ns.WhoIs(theirs.targetType)
+		local id = ns.FindPlayer(name, guid)
+		if not id then return end
+		ns.AddJournal(theirs, id, false, true)
+		theirs:Show() -- makes it as large as its new text
+	end)
+end)
