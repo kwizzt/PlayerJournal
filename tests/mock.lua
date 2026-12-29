@@ -269,7 +269,8 @@ function M:SetBlendMode(b) assert(b == "ADD" or b == "BLEND") self.__blend = b e
 function M:SetRotation(r) self.__turn = r end function M:SetDesaturation(d) self.__dull = d end
 function M:SetAlpha(a) assert(type(a) == "number") self.__alpha = a end
 function M:SetTexCoord(a, b, c, d) self.__coord = {a, b, c, d} end
-function M:SetTexture(a) assert(type(a) == "string" or type(a) == "number") self.__atlas = a end
+function M:SetTexture(a) assert(type(a) == "string" or type(a) == "number") self.__atlas = a return not (W.missing and tostring(a):find(W.missing)) end
+function GetLocale() return "enUS" end
 W.cursor = {0, 0} function GetCursorPosition() return W.cursor[1], -W.cursor[2] end
 function CreateVector2D(x, y) return {GetXY = function() return x, y end} end
 Enum.UIMapType = {Cosmic = 0, World = 1, Continent = 2, Zone = 3}
@@ -281,9 +282,10 @@ C_Map.GetMapPosFromWorldPos = function(c, p) local x, y = p:GetXY() if c > 1 the
 C_Map.GetMapInfo = function(m) if m == 1000 or m == 1001 then return {mapID = m, mapType = 2, parentMapID = 947, name = "Eastern Kingdoms"} end for _, z in ipairs(W.zones) do if z[1] == m then return {mapID = m, mapType = 3, parentMapID = 1000, name = z[2]} end end end
 local before = C_Map.GetWorldPosFromMapPos
 C_Map.GetWorldPosFromMapPos = function(m, p) if m ~= 1000 and m ~= 1001 then return before(m, p) end local x, y = p:GetXY() return m - 1000, CreateVector2D(W.north - y * W.high, W.west - x * W.wide) end
-C_Map.GetMapArtLayers = function(m) if m < 1010 then return {{layerWidth = 912, layerHeight = 490, tileWidth = 256, tileHeight = 256}} end return {{layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256}} end
+C_Map.GetMapArtLayers = function(m) if m == 947 then return {{layerWidth = 1002, layerHeight = 668}} end if m < 1010 then return {{layerWidth = 912, layerHeight = 490, tileWidth = 256, tileHeight = 256}} end return {{layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256}} end
 C_Map.GetMapArtLayerTextures = function(m) local t = {} for i = 1, 8 do t[i] = m * 100 + i end return t end
 C_Map.GetMapChildrenInfo = function(m, kind) assert(kind == 3) local out = {} if m == 1000 then for i, z in ipairs(W.zones) do out[i] = {mapID = z[1], name = z[2]} end end return out end
-C_Map.GetMapRectOnMap = function(z) for _, a in ipairs(W.zones) do if a[1] == z then return a[3], a[4], a[5], a[6] end end end
+W.onWorld = {0.35, 1.175, 0.064, 0.89} -- where the continent is on the map of the world
+C_Map.GetMapRectOnMap = function(z, on) if on == 947 then return unpack(W.onWorld) end for _, a in ipairs(W.zones) do if a[1] == z then return a[3], a[4], a[5], a[6] end end end
 C_Map.GetMapInfoAtPosition = function(m, x, y) local z = m == 1000 and ZoneOf(x, y) return z and C_Map.GetMapInfo(z[1]) or C_Map.GetMapInfo(m) end
 C_MapExplorationInfo = {GetExploredMapTextures = function(m) return {{textureWidth = 300, textureHeight = 200, offsetX = 100, offsetY = 50, fileDataIDs = {m * 100 + 1, m * 100 + 2}}, {textureWidth = 100, textureHeight = 100, offsetX = 0, offsetY = 0, fileDataIDs = {1}, isShownByMouseOver = true}} end}

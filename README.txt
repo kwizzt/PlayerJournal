@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.10.0-test3, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.0-test4, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -118,6 +118,8 @@ JOURNEY
   map; "Follow the way" goes back. The menu at the bottom right picks a shorter time.
   Time you were away is left out and long stands are shortened, so the days on the
   slider are not evenly spaced. The map is sharp only in the parts of a zone you explored.
+  With the addon OpenMap (English game only) its map is used up close, so every zone
+  is sharp, explored or not.
   In dungeons, raid instances and battlegrounds the game gives no positions.
   "Options" turns saving paths off. Your level-ups and deaths are saved as well:
   Search, "Your level-ups and deaths".

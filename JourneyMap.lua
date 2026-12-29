@@ -1,5 +1,5 @@
 -- The map of the Journey tab: the game's own map of the continent, sharp where you have
--- explored, and the glowing lines on it.
+-- explored (or everywhere with the addon OpenMap), and the glowing lines on it.
 --
 -- Places are in map units, see Journey.lua. The map and the lines are on `canvas`, which
 -- is scaled as a whole when the view comes closer; everything that keeps its size on the
@@ -113,6 +113,54 @@ local function DrawZone(parent, zone)
 	return frame
 end
 
+-- The addon OpenMap has all zones of the world sewn together, as squares of one large
+-- picture. Which squares there are: { row, first column, last column }.
+local OPENMAP = "Interface\\AddOns\\OpenMap\\Media\\Textures\\Forever\\MapZones\\"
+local WORLD = 947
+local SQUARE, EDGE = 510 / 16, 1 / 512 -- of the world map's own units, and the rim that repeats the neighbor
+local SQUARES = {
+	{ 2, 3, 6 }, { 2, 25, 28 }, { 3, 3, 6 }, { 3, 24, 28 }, { 4, 3, 10 }, { 4, 20, 28 },
+	{ 5, 4, 10 }, { 5, 20, 27 }, { 6, 4, 11 }, { 6, 20, 27 }, { 7, 4, 11 }, { 7, 20, 26 },
+	{ 8, 3, 11 }, { 8, 20, 26 }, { 9, 4, 10 }, { 9, 21, 26 }, { 10, 3, 10 }, { 10, 21, 26 },
+	{ 11, 3, 10 }, { 11, 21, 27 }, { 12, 3, 10 }, { 12, 21, 27 }, { 13, 2, 10 }, { 13, 21, 27 },
+	{ 14, 2, 10 }, { 14, 21, 26 }, { 15, 3, 10 }, { 15, 21, 26 }, { 16, 3, 10 }, { 16, 21, 25 },
+	{ 17, 3, 9 }, { 17, 21, 23 }, { 18, 4, 5 },
+}
+
+-- OpenMap's squares on a continent as { file, x, y, width, height } in map units, or nil
+-- without OpenMap. The names on them are English.
+local function OpenMapOf(land)
+	if not C_AddOns.IsAddOnLoaded("OpenMap") or GetLocale():sub(1, 2) ~= "en" then return nil end
+	local left, right, top, bottom = C_Map.GetMapRectOnMap(land.map, WORLD)
+	local world = C_Map.GetMapArtLayers(WORLD)[1]
+	local across, down = Journey.WIDTH / (right - left), land.height / (bottom - top)
+	local width, height = SQUARE / world.layerWidth, SQUARE / world.layerHeight
+	local squares = {}
+	for _, row in ipairs(SQUARES) do
+		for column = row[2], row[3] do
+			squares[#squares + 1] = {
+				file = OPENMAP .. column .. "_" .. row[1],
+				x = (column * width - left) * across, y = (row[1] * height - top) * down,
+				width = width * across, height = height * down,
+			}
+		end
+	end
+	return squares
+end
+
+local function DrawSquare(parent, square)
+	local tile = parent:CreateTexture(nil, "BACKGROUND")
+	-- Another version of OpenMap may keep its pictures elsewhere.
+	if tile:SetTexture(square.file, nil, nil, "TRILINEAR") == false then
+		tile:Hide()
+		return nil
+	end
+	tile:SetTexCoord(EDGE, 1 - EDGE, EDGE, 1 - EDGE)
+	tile:SetSize(square.width, square.height)
+	tile:SetPoint("TOPLEFT", square.x, -square.y)
+	return { tiles = { tile } }
+end
+
 local function DrawLand(canvas, land)
 	local art = CreateFrame("Frame", nil, canvas)
 	art:SetAllPoints()
@@ -126,6 +174,7 @@ local function DrawLand(canvas, land)
 	art.sharp = CreateFrame("Frame", nil, art)
 	art.sharp:SetAllPoints()
 	art.zones = ZonesOf(land)
+	art.parts = OpenMapOf(land) or art.zones
 	return art
 end
 
@@ -173,10 +222,15 @@ function Journey.CreateMap(parent, width, height)
 		if not close then return end
 		local left, top = map:FromScreen(0, 0)
 		local right, bottom = map:FromScreen(width, height)
-		for _, zone in ipairs(art.zones) do
-			if not zone.frame and zone.x < right and zone.x + zone.width > left and zone.y < bottom and zone.y + zone.height > top then
-				zone.frame = DrawZone(art.sharp, zone)
-				for _, tile in ipairs(zone.frame.tiles) do art.tiles[#art.tiles + 1] = tile end
+		for _, part in ipairs(art.parts) do
+			if not part.drawn and part.x < right and part.x + part.width > left and part.y < bottom and part.y + part.height > top then
+				local Draw = part.file and DrawSquare or DrawZone
+				part.drawn = Draw(art.sharp, part)
+				if not part.drawn then
+					art.parts = art.zones
+					return ShowSharp()
+				end
+				for _, tile in ipairs(part.drawn.tiles) do art.tiles[#art.tiles + 1] = tile end
 				map:PaintSpirit(true)
 			end
 		end
