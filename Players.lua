@@ -11,14 +11,19 @@ function ns.IsPlayerUnit(unit)
 	return Plain(UnitExists(unit)) and Plain(UnitIsPlayer(unit))
 end
 
+local GENDER = { [2] = "male", [3] = "female" } -- the game says 1 when it does not know
+
+local function GenderOf(sex) return GENDER[Plain(sex) or 1] end
+
 local function UnitDetails(unit)
 	local class = Plain((select(2, UnitClass(unit))))
-	local race = Plain((UnitRace(unit)))
+	local race, raceKey = UnitRace(unit)
 	local faction = Plain((UnitFactionGroup(unit)))
 	if faction ~= "Alliance" and faction ~= "Horde" then faction = nil end
 	local guild = GetGuildInfo(unit)
 	return {
-		class = class, race = race, faction = faction,
+		class = class, race = Plain(race), raceKey = Plain(raceKey), faction = faction,
+		gender = GenderOf(UnitSex(unit)),
 		guild = Plain(guild),
 		-- A missing guild only means "none" when the unit is close enough to read.
 		guildKnown = not isSecret(guild) and (guild ~= nil or Plain(UnitIsVisible(unit)) or false),
@@ -51,26 +56,28 @@ local RACE_FACTION = {
 -- What the game remembers about a character by id. Nothing for a while after
 -- first hearing from someone far away.
 local function DetailsByGUID(id, guid)
-	local _, class, race, raceKey, _, _, _, level = GetPlayerInfoByGUID(guid)
+	local _, class, race, raceKey, sex, _, _, level = GetPlayerInfoByGUID(guid)
 	class, raceKey = Plain(class), Plain(raceKey)
 	if not class then return nil end
 	local p = ns.db.players[id]
 	return {
-		class = class, race = Plain(race), level = Plain(level),
+		class = class, race = Plain(race), raceKey = raceKey, gender = GenderOf(sex), level = Plain(level),
 		faction = not p.faction and raceKey and RACE_FACTION[raceKey] or nil,
 	}
 end
 
 local triedAt = {} -- player id -> when FillIn last asked
 
--- Tries again for a profile that has no class yet.
+-- Tries again for a profile that lacks something, such as one from before gender was saved.
 function ns.FillIn(id)
 	local p = ns.db.players[id]
-	if not p or not p.guid or p.class and p.faction then return end
+	if not p or not p.guid or p.class and p.faction and p.gender then return end
 	if triedAt[id] and GetTime() - triedAt[id] < 30 then return end
 	triedAt[id] = GetTime()
 	local info = DetailsByGUID(id, p.guid)
-	if info then ns.Update(id, info) end
+	if not info then return end
+	if p.level then info.level = nil end -- may be older than the one you saw
+	ns.Update(id, info)
 end
 
 local infoAt = {}  -- player id -> when their details were last read

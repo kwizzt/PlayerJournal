@@ -29,6 +29,19 @@ local TABS = {
 	[ns.TAB.stats] = { label = "Stats", build = ns.BuildStats, refresh = ns.RefreshStats },
 }
 
+local startTab -- the added tab that stands first and that the journal opens on, if any
+
+-- Adds a tab of another addon. Its errors must not keep the journal from opening.
+function ns.AddTab(label, build, refresh, isStart)
+	assert(not ui.frame, "Player Journal: add tabs before the journal is first opened")
+	TABS[#TABS + 1] = {
+		label = label,
+		build = function(page) securecallfunction(build, page) end,
+		refresh = function() if refresh then securecallfunction(refresh) end end,
+	}
+	if isStart then startTab = #TABS end
+end
+
 -- Files a note that is still being written under Shared runs, and closes the card.
 local function LeavePage()
 	ns.CloseCard()
@@ -80,7 +93,23 @@ local function BuildTab(f, i)
 		PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
 		ShowTab(i)
 	end)
-	if i == 1 then tab:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, 2) end
+end
+
+local function PlaceTabs(f)
+	local order = {}
+	for i in ipairs(TABS) do
+		if i ~= startTab then order[#order + 1] = i end
+	end
+	if startTab then table.insert(order, 1, startTab) end
+	for n, i in ipairs(order) do
+		local tab = f.Tabs[i]
+		tab:ClearAllPoints()
+		if n == 1 then
+			tab:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, 2)
+		else
+			tab:SetPoint("TOPLEFT", f.Tabs[order[n - 1]], "TOPRIGHT", 3, 0)
+		end
+	end
 end
 
 local function Build()
@@ -100,10 +129,11 @@ local function Build()
 	BuildOptions(f)
 	for i in ipairs(TABS) do BuildTab(f, i) end
 	PanelTemplates_SetNumTabs(f, #TABS)
+	PlaceTabs(f)
 	for i, tab in ipairs(TABS) do tab.build(ui.pages[i]) end
 
 	f:SetScript("OnShow", function()
-		local n = ui.tab or ns.TAB.people
+		local n = ui.tab or startTab or ns.TAB.people
 		ui.tab = nil
 		ShowTab(n)
 		if n == ns.TAB.people and ui.personId then ns.OpenPerson(ui.personId) end
@@ -149,9 +179,15 @@ local function Bad(text) return Look.Color("ff6060", text) end
 
 local function PrintStatus()
 	local db = ns.db
-	local people = 0
-	for _ in pairs(db.players) do people = people + 1 end
+	local people, gendered = 0, 0
+	for _, p in pairs(db.players) do
+		people = people + 1
+		if p.gender then gendered = gendered + 1 end
+	end
 	ns.Print(people .. " people, " .. ns.CountEntries() .. " entries.")
+	local target = db.players[ns.Snapshot("target")]
+	ns.Print("Gender known for " .. gendered .. " of " .. ns.Count(people, "person", "people")
+		.. (target and ". Your target " .. target.name .. ": " .. (target.gender or "not known") or "") .. ".")
 	ns.Print("Chat right now: " .. (ns.ChatLocked() and Bad("hidden by the game") or Good("readable"))
 		.. ". Waiting to be read: " .. #db.pending
 		.. ". Recovered so far: " .. db.stats.recovered .. ". Lost: " .. db.stats.lost .. ".")

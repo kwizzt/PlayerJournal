@@ -1,5 +1,10 @@
 # Player Journal
 
+## 0.10.0
+
+- The journal now saves whether someone's character is male or female, when the game shows it. Nothing in the window changes. People you already have get it when you see or hear from them again, or open their profile while the game still knows them. `/pj status` says for how many it is known.
+- Other addons can now read the people in your journal and add a tab to its window.
+
 ## 0.9.3
 
 - Opening the messages of a shared run, someone's history and the Stats tab is faster in a large journal.

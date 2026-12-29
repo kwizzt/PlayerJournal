@@ -235,6 +235,8 @@ function ns.Update(id, info)
 	local now = time()
 	if info.class then p.class = info.class end
 	if info.race then p.race = info.race end
+	if info.raceKey then p.raceKey = info.raceKey end
+	if info.gender then p.gender = info.gender end
 	if info.faction then p.faction = info.faction end
 	if info.guildKnown then p.guild = info.guild end
 	local lvl = info.level

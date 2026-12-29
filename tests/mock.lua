@@ -115,6 +115,7 @@ CreateDataProvider = function(t) return t end
 CreateScrollBoxListLinearView = function() local v = {} v.SetElementExtent = function(_, h) v.height = function() return h end end v.SetElementExtentCalculator = function(_, f) v.height = f end v.SetElementInitializer = function(_, _, f) v.init = f end return v end
 ScrollUtil = {InitScrollBoxListWithScrollBar = function(b, _, v) b.__view = v end}
 ScrollBoxConstants = {RetainScrollPosition = true}
+W.errors = {} securecallfunction = function(f, ...) local ok, e = pcall(f, ...) if ok then return e end table.insert(W.errors, e) end
 PanelTemplates_SetNumTabs = function() end PanelTemplates_SetTab = function() end
 UISpecialFrames, StaticPopupDialogs, SlashCmdList, SOUNDKIT = {}, {}, {}, {}
 PlaySound = function(s) if s == "alarm" then W.alarms = (W.alarms or 0) + 1 end end SOUNDKIT.RAID_WARNING = "alarm"
@@ -136,7 +137,7 @@ ERR_TRADE_COMPLETE = "Trade complete."
 LE_PARTY_CATEGORY_HOME, LE_PARTY_CATEGORY_INSTANCE = 1, 2
 RegionalUniqueNamesEnabled = function() return true end
 GetNormalizedRealmName = function() return "Forever" end
--- units: {first, sur, guid, class, race, faction, level, guild}
+-- units: {first, sur, guid, class, race, faction, level, guild, sex = 1 to 3, raceKey}
 local function U(u) return W.units[u] end
 UnitExists = function(u) return U(u) ~= nil end
 UnitIsPlayer = function(u) return U(u) ~= nil and not U(u).npc end
@@ -144,7 +145,8 @@ UnitName = function(u) local x = U(u) if x then return x[1], x[2] end end
 UnitNameUnmodified = UnitName
 UnitGUID = function(u) local x = U(u) return x and x[3] end
 UnitClass = function(u) local x = U(u) return x[4], x[4] end
-UnitRace = function(u) return U(u)[5] end
+UnitRace = function(u) return U(u)[5], U(u).raceKey or U(u)[5] end
+UnitSex = function(u) return U(u).sex end
 UnitFactionGroup = function(u) return U(u)[6] end
 UnitLevel = function(u) return U(u)[7] end
 UnitIsEnemy = function(a, b) return U(a) ~= nil and U(b) ~= nil and U(a)[6] ~= U(b)[6] end
@@ -153,7 +155,7 @@ UnitIsFeignDeath = function() return false end
 UnitIsVisible = function() return true end
 GetGuildInfo = function(u) return U(u)[8] end
 UnitTokenFromGUID = function(g) for k, x in pairs(W.units) do if x[3] == g then return k end end end
-GetPlayerInfoByGUID = function(g) local x = W.known and W.known[g] if x then return x[4], x[4], x[5], x[5], 2, x[1], "", x[7] end end
+GetPlayerInfoByGUID = function(g) local x = W.known and W.known[g] if x then return x[4], x[4], x[5], x.raceKey or x[5], x.sex or 2, x[1], "", x[7] end end
 GetRealZoneText = function() return W.inst[2] ~= "none" and W.inst[1] or W.zone or "Elwynn Forest" end
 GetZoneText = GetRealZoneText
 GetSubZoneText = function() return W.sub or "Goldshire" end

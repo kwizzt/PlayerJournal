@@ -4,4 +4,4 @@ files=[l.strip() for l in open(D+'/PlayerJournal.toc') if l.strip().endswith('.l
 def fresh():
     L=lupa.LuaRuntime(unpack_returned_tuples=True); L.execute(open(T+'/mock.lua').read())
     L.globals().FILES=L.table(*files); L.globals().SRC=L.table(*[open(D+'/'+f).read() for f in files]); return L
-for f in ('tests.lua','tests2.lua','tests3.lua','tests4.lua','tests5.lua'): L=fresh(); L.execute(open(T+'/'+f).read())
+for f in ('tests.lua','tests2.lua','tests3.lua','tests4.lua','tests5.lua','tests6.lua'): L=fresh(); L.execute(open(T+'/'+f).read())

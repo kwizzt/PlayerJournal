@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.9.3, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.0, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -115,7 +115,9 @@ SAVED DATA (for a later backup, sync or website tool)
   The game writes it when you log out or /reload. Copy it to back it up.
 
   PlayerJournalDB
-    players[id]   name, guid, class, race, faction, guild, level, note,
+    players[id]   name, guid, class, race, raceKey (the game's name for
+                  the race, the same in every language), gender (male, female, or
+                  nothing while not known), faction, guild, level, note,
                   labels = { [label] = true },
                   ganker (true while labelled), ganks = such kills, gapMin,
                   gapMax = levels above, gapHigh = some without a known level,

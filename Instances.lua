@@ -75,6 +75,7 @@ local function ScanScoreboard()
 					faction = side == 0 and "Horde" or side == 1 and "Alliance" or nil
 				end
 				ns.Touch(id, { class = Plain(s.classToken), race = Plain(s.raceName), faction = faction })
+				ns.FillIn(id)
 				ns.AddToRun(ns.instanceRun, id, mine ~= nil and side ~= nil and side ~= mine)
 			end
 		end
