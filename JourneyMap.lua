@@ -21,7 +21,8 @@ local GLOW = 5           -- how much wider than its line the glow is
 local GLOWS = 500        -- so many lines glow, the newest; at the end all do
 local TURNS = 4          -- the glow of a line is brought up to date every so many frames
 local MARGIN = 0.6       -- lines are drawn this far around the view, in views
-local GHOSTS, DOT_GAP = 12, 5.5 -- walks from the graveyard drawn at once, pixels between two dots
+local DOTTED, DOT_GAP = 12, 5.5 -- walks from the graveyard and rides on boats drawn at once, pixels between two dots
+local DOTS = { g = { 0.62, 0.82, 1 }, s = { 1, 0.9, 0.62 } }
 local GOLD = "ffd45e"
 local DOT, TOMB = 9, 18  -- pixels
 
@@ -296,7 +297,6 @@ function Journey.CreateMap(parent, width, height)
 		local dot = lines:CreateTexture(nil, "ARTWORK", nil, 5)
 		dot:SetTexture(FILES .. "glow.tga")
 		dot:SetBlendMode("ADD")
-		dot:SetVertexColor(0.62, 0.82, 1)
 		return dot
 	end)
 	local tombs = Pool(function()
@@ -392,39 +392,40 @@ function Journey.CreateMap(parent, width, height)
 		end
 	end
 
-	local ghosts, ghostAt = {}, 0 -- the dots of the walks back from the graveyard, by moment
+	local marks, markAt = {}, 0 -- the dots of those ways, and tombs, by moment
 
-	local function PlanGhosts()
-		ghosts, ghostAt = {}, 0
+	local function PlanDots()
+		marks, markAt = {}, 0
 		local n = 0
 		for i = #film.stretches, 1, -1 do
 			local s = film.stretches[i]
-			if s.kind == "g" and s.land == land and s.f <= now + 30 and n < GHOSTS then
+			if Journey.Dotted(s) and s.land == land and s.f <= now + 30 and n < DOTTED then
 				n = n + 1
-				if s.how ~= "C" then ghosts[#ghosts + 1] = { x = s.x[1], y = s.y[1], f = s.f, tomb = true } end
+				if s.kind == "g" and s.how ~= "C" then marks[#marks + 1] = { x = s.x[1], y = s.y[1], f = s.f, tomb = true } end
 				local gap, left = DOT_GAP / map.zoom, 0
 				for k = 2, s.n do
 					local dx, dy = s.x[k] - s.x[k - 1], s.y[k] - s.y[k - 1]
 					local length = math.sqrt(dx * dx + dy * dy)
 					while left < length do
 						local part = left / length
-						ghosts[#ghosts + 1] = { x = s.x[k - 1] + dx * part, y = s.y[k - 1] + dy * part, f = Journey.MomentOf(film, Mix(s.at[k - 1], s.at[k], part)) }
+						marks[#marks + 1] = { ink = DOTS[s.kind], x = s.x[k - 1] + dx * part, y = s.y[k - 1] + dy * part, f = Journey.MomentOf(film, Mix(s.at[k - 1], s.at[k], part)) }
 						left = left + gap
 					end
 					left = left - length
 				end
 			end
 		end
-		table.sort(ghosts, function(a, b) return a.f < b.f end)
+		table.sort(marks, function(a, b) return a.f < b.f end)
 	end
 
-	local function DrawGhosts()
-		while ghosts[ghostAt + 1] and ghosts[ghostAt + 1].f <= now do
-			ghostAt = ghostAt + 1
-			local g = ghosts[ghostAt]
+	local function DrawDots()
+		while marks[markAt + 1] and marks[markAt + 1].f <= now do
+			markAt = markAt + 1
+			local g = marks[markAt]
 			local mark = (g.tomb and tombs or dots):Take()
 			local size = (g.tomb and TOMB or DOT) / map.zoom
 			mark:SetSize(size, size)
+			if g.ink then mark:SetVertexColor(g.ink[1], g.ink[2], g.ink[3]) end
 			mark:SetPoint("CENTER", canvas, "TOPLEFT", g.x, -g.y)
 		end
 	end
@@ -444,8 +445,8 @@ function Journey.CreateMap(parent, width, height)
 		mineAt, theirsAt = Find(mine.f, now, mine.n), Find(theirs.f, now, theirs.n)
 		DrawBack(theirs, theirsAt, THEIRS, 2.5, false)
 		DrawBack(mine, mineAt, MINE, 3.9, true)
-		PlanGhosts()
-		DrawGhosts()
+		PlanDots()
+		DrawDots()
 		sizedFor = map.zoom
 	end
 
@@ -496,7 +497,7 @@ function Journey.CreateMap(parent, width, height)
 		else
 			mineAt = DrawNew(mine, mineAt, 3.9, true)
 			theirsAt = DrawNew(film.theirs[level_], theirsAt, 2.5, false)
-			DrawGhosts()
+			DrawDots()
 			Resize()
 			turn = turn % TURNS + 1
 			local kept = {}

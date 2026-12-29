@@ -15,6 +15,8 @@ local SLOWEST = 60       -- seconds of play in one of the film, at least
 local STAND = 3          -- seconds that count of a longer stand
 local HOLD, HOLDS = 1.1, 30    -- a stop for something that happened, and all of them together
 local GHOST, GHOSTS = 2.4, 25  -- a walk back from the graveyard takes at least this, and all of them
+local RIDE, RIDES = 1.6, 15     -- a stretch on a boat too, and all of them
+local TRAVEL, TRAVELS = 0.9, 12 -- leaving and arriving by a teleport or the like, and all of them
 local FINALE = 2.6       -- when all of it lights up at the end
 local SHOWN = 40         -- so many of the things that happened stop the film
 local STOPS = 4          -- if they matter this much: someone met needs three times together
@@ -82,12 +84,13 @@ end
 local function OnMap(land, x, y) return (land.left - y) * land.perYard, (land.top - x) * land.perYardDown end
 
 -- Reads a stretch: { t, kind, how, land, n, x = {}, y = {}, at = {} } with places in map
--- units and the edges of all of them, or nil where the game has no map.
+-- units and the edges of all of them, or nil where the game has no map. `first` and `last`
+-- are its ends in yards.
 local function Read(line)
 	local t, kind, how, continent, x, y, steps = Head(line)
 	local land = LandOf(continent, x, y)
 	if not land then return nil end
-	local s = { t = t, kind = kind, how = how, land = land, x = {}, y = {}, at = { t } }
+	local s = { t = t, kind = kind, how = how, land = land, x = {}, y = {}, at = { t }, first = { continent = continent, x = x, y = y } }
 	s.x[1], s.y[1] = OnMap(land, x, y)
 	local n = 1
 	for dx, dy, dt in steps:gmatch("(%-?%d+),(%-?%d+),(%d+)") do
@@ -95,7 +98,7 @@ local function Read(line)
 		s.x[n], s.y[n] = OnMap(land, x, y)
 		s.at[n] = t
 	end
-	s.n, s.stop = n, t
+	s.n, s.stop, s.last = n, t, { continent = continent, x = x, y = y }
 	s.left, s.right, s.top, s.bottom = math.huge, -math.huge, math.huge, -math.huge
 	for i = 1, n do
 		s.left, s.right = math.min(s.left, s.x[i]), math.max(s.right, s.x[i])
@@ -114,6 +117,10 @@ local function Find(list, value, n)
 	return low
 end
 Journey.Find = Find
+
+-- The way back from the graveyard and the way on a boat are dots, not a line.
+function Journey.Dotted(s) return s.kind == "g" or s.kind == "s" end
+local Dotted = Journey.Dotted
 
 local function Between(a, b, part) return a + (b - a) * part end
 
@@ -188,7 +195,7 @@ end
 -- Seconds of a step that count.
 local function Counted(s, i)
 	local dt = s.at[i] - s.at[i - 1]
-	if s.kind == "f" then return dt / 4 end
+	if s.kind == "f" or s.kind == "s" then return dt / 4 end
 	local dx, dy = (s.x[i] - s.x[i - 1]) / s.land.perYard, (s.y[i] - s.y[i - 1]) / s.land.perYardDown
 	return dx * dx + dy * dy < dt * dt * 0.25 and math.min(dt, STAND) or dt
 end
@@ -196,18 +203,22 @@ end
 -- Lays your stretches one after the other in the film, with a stop where something
 -- happened. Fills `way`: lists of x, y, time and moment, and the stretch each is from.
 local function LayOut(film, stretches, events)
-	local total, ghosts = 0, 0
+	local total, ghosts, rides, travels = 0, 0, 0, 0
 	for _, s in ipairs(stretches) do
 		s.counted = 0
 		for i = 2, s.n do s.counted = s.counted + Counted(s, i) end
 		if s.kind == "g" then ghosts = ghosts + 1 else total = total + s.counted end
+		if s.kind == "s" then rides = rides + 1 end
+		if s.came then travels = travels + 1 end
 		Rest()
 	end
 	local rate = math.max(SLOWEST, total / LENGTH)
 	local stops = 0
 	for _, e in ipairs(events) do if e.stops then stops = stops + 1 end end
 	local hold, ghost = math.min(HOLD, HOLDS / math.max(1, stops)), math.min(GHOST, GHOSTS / math.max(1, ghosts))
-	film.hold = hold
+	local ride = math.min(RIDE, RIDES / math.max(1, rides))
+	local pause = math.min(TRAVEL, TRAVELS / math.max(1, travels)) / 2
+	film.hold, film.leaves = hold, {}
 
 	local way, f, next_ = { x = {}, y = {}, t = {}, f = {}, from = {} }, 0, 1
 	local function Point(s, x, y, t)
@@ -223,15 +234,39 @@ local function LayOut(film, stretches, events)
 			Point(s, x, y, t)
 		end
 	end
+	local function Travel(travel, s, i)
+		film.events[#film.events + 1] = { kind = travel.kind, travel = travel, t = s.at[i], weight = 1, x = s.x[i], y = s.y[i], land = s.land, f = f }
+	end
+	-- You go up in a swirl of light here and come out of one there. The sign of a boat is
+	-- where you left, any other where you arrived.
+	local function Leap(travel, s)
+		local before = travel.from
+		local vessel, x, y = Journey.VESSELS[travel.kind], before.x[before.n], before.y[before.n]
+		if vessel then
+			Travel(travel, before, before.n)
+		else
+			film.leaves[#film.leaves + 1] = { kind = travel.kind, x = x, y = y, land = before.land, f = f }
+		end
+		f = f + pause
+		Point(before, x, y, before.stop)
+		if not vessel then Travel(travel, s, 1) end
+	end
 	for n, s in ipairs(stretches) do
+		if s.came then Leap(s.came, s) end
 		-- The game may name the killer only when you are a ghost already.
 		local after = stretches[n + 1]
 		local late = after and after.kind == "g" and after.t + 20 or s.stop
 		while events[next_] and events[next_].t < s.t - NEAR do next_ = next_ + 1 end
 		s.f = f
+		if s.boards then Travel(s.boards, s, 1) end
 		Point(s, s.x[1], s.y[1], s.t)
+		if s.came then
+			f = f + pause
+			Point(s, s.x[1], s.y[1], s.t)
+		end
 		local speed = 1 / rate
 		if s.kind == "g" then speed = math.max(speed, ghost / math.max(1, s.counted)) end
+		if s.kind == "s" then speed = math.max(speed, ride / math.max(1, s.counted)) end
 		for i = 2, s.n do
 			local step, from, t0 = Counted(s, i) * speed, f, s.at[i - 1]
 			local held = 0
@@ -418,7 +453,7 @@ end
 local function BuildLines(film, stretches)
 	film.mine, film.theirs = NewLines(), NewLines()
 	for _, s in ipairs(stretches) do
-		if s.kind ~= "g" then
+		if not Dotted(s) then
 			-- The points of the stretch are in the film in the same order, with stops between.
 			local way, place, moments = film.way, Find(film.way.f, s.f), {}
 			for i = 1, s.n do
@@ -436,7 +471,7 @@ local function BuildLines(film, stretches)
 			o.full = knows or CountAt(film, o.t + 20) <= PARTY
 			if o.full then
 				local s = Read(o.line)
-				if s and s.kind ~= "g" then
+				if s and not Dotted(s) then
 					s.id = id
 					AddLines(film.theirs, s, function(i) return MomentOf(film, s.at[i]) end)
 				end
@@ -449,18 +484,27 @@ end
 
 -- Signs --------------------------------------------------------------------------------------
 
--- Several visits to one dungeon are one sign, with all of them in `visits`.
+-- Several visits to one dungeon are one sign, with all of them in `visits`. So are several
+-- uses of one boat, or of the hearthstone to one inn.
 local function JoinVisits(film)
 	local signs, doors = {}, {}
+	local function DoorOf(e, list)
+		for _, door in ipairs(list) do
+			if door.land == e.land and math.abs(door.x - e.x) < SAME_DOOR and math.abs(door.y - e.y) < SAME_DOOR then return door end
+		end
+	end
 	for _, e in ipairs(film.events) do
-		local door = e.kind == "run" and doors[e.run.name]
-		if door and door.land == e.land and math.abs(door.x - e.x) < SAME_DOOR and math.abs(door.y - e.y) < SAME_DOOR then
+		local key = e.travel and e.kind or e.run and e.run.name
+		local list = key and (doors[key] or {})
+		local door = list and DoorOf(e, list)
+		if door then
 			table.insert(door.visits, e)
 		else
 			signs[#signs + 1] = e
-			if e.kind == "run" then
+			if list then
 				e.visits = { e }
-				doors[e.run.name] = e
+				list[#list + 1] = e
+				doors[key] = list
 			end
 		end
 	end
@@ -505,6 +549,7 @@ function Journey.Make(char, from, done)
 				Rest()
 			end
 			if #stretches == 0 then return done(nil) end
+			Journey.FindTravels(stretches)
 			LayOut(film, stretches, events)
 			ReadOthers(film, from)
 			ReadParties(film)

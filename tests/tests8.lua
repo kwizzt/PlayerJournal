@@ -61,6 +61,21 @@ eq(Last().how, "H", "and far away") eq(Last().continent, 1, "on another continen
 Advance(60) Walk("player", 14, 0, 3) W.inst = {"The Deadmines", "party", 1, "Normal", 5, 0, false, 36} local count = #mine() Enter() eq(#mine(), count + 1, "the way to the entrance is saved")
 Advance(600) eq(#mine(), count + 1, "nothing inside") W.inst = {"Elwynn Forest", "none", 0, "", 0, 0, false, 0} Enter() Walk("player", 14, 0, 3) Enter()
 eq(Last().how, "D", "and you come out")
+-- Teleports and the like.
+W.spells[8690], W.spells[3561], W.spells[3565], W.spells[10059], W.spells[17334], W.spells[116] = "Hearthstone", "Teleport: Stormwind", "Teleport: Darnassus", "Portal: Stormwind", "Portal Effect: Stormwind", "Frostbolt"
+local function Cast(spell, land) Walk("player", 14, 0, 4) if spell then Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "x", spell) end Fire("PLAYER_LEAVING_WORLD") W.at.player = {2000 + math.random(5000), 2000, land} Fire("PLAYER_ENTERING_WORLD", false, false) Walk("player", 14, 0, 4) Enter() return Last().how end
+eq(Cast(3565, 0), "T", "a teleport") eq(Cast(17334, 1), "P", "a portal") eq(Cast(556, 0), "H", "Astral Recall goes home") eq(Cast(116, 1), "J", "any other spell explains nothing") eq(Cast(nil, 0), "J", "as does none")
+Walk("player", 14, 0, 3) C_SummonInfo.ConfirmSummon() Advance(4) W.at.player = {9000, 9000, 0} Walk("player", 14, 0, 3) Enter() eq(Last().how, "S", "a summoning")
+Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 3561) Enter() Walk("player", 14, 0, 3) W.at.player[1] = W.at.player[1] + 4000 Walk("player", 14, 0, 3) Enter() eq(Last().how, "J", "a spell explains one leap only")
+W.at.player = "hidden" Advance(60) W.at.player = {300, 300, 1} Walk("player", 14, 0, 3) Enter() eq(Last().how, "J", "hidden since a loading screen")
+Walk("player", 14, 0, 3) W.at.player = "hidden" Advance(60) W.at.player = {9300, 300, 1} Walk("player", 14, 0, 3) Enter() eq(Last().how, "N", "a position that comes back is no teleport")
+-- A boat to another continent: you stand on it, walk about on it, and land.
+W.at.player = {-3905, -586, 0} W.speed = 0 Enter() Advance(60) count = #mine() Walk("player", 0, 60, 10) W.speed = 7 Walk("player", 10, 60, 5) W.speed = 0 Walk("player", 0, 60, 10)
+Fire("PLAYER_LEAVING_WORLD") W.at.player = {-4301, -5732, 1} Fire("PLAYER_ENTERING_WORLD", false, false) Walk("player", 0, 60, 16) W.speed = 14 Walk("player", 14, 0, 10) Enter()
+local ride = {} for i = count + 1, #mine() do local s = Read(mine()[i]) ride[#ride + 1] = s.kind .. s.how end eq(table.concat(ride, " "), "wJ sC sB wC", "a boat is told from walking")
+-- Speed changes and leaps are no boat.
+count = #mine() W.speed = 14 Walk("player", 28, 0, 3) W.speed = 0 Walk("player", 26, 0, 1) W.speed = 14 Walk("player", 28, 0, 3) W.speed = 0 Walk("player", 25, 0, 1) Advance(10) W.speed = 14 Enter() eq(#mine(), count + 1, "one stretch") eq(Last().kind, "w", "on foot")
+W.speed = Secret() Walk("player", 28, 0, 8) Enter() eq(Last().kind, "w", "or when the speed is hidden") W.speed = 14
 -- A hidden position.
 count = #mine() W.at.player = "hidden" Advance(120) W.at.player = {300, 300, 1} eq(#mine(), count, "a hidden position does no harm")
 -- The party.

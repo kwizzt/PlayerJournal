@@ -210,6 +210,8 @@ local function PrintStatus()
 	local mine, others, group, seen, me = ns.PathStatus()
 	ns.Print(("Paths saved: %d KB of yours, %d KB of others. Your position right now: "):format(math.ceil(mine / 1024), math.ceil(others / 1024))
 		.. (me and Good("readable") .. " (" .. me .. ")" or Bad("not given by the game")) .. ". Others in your group: " .. group .. ", placed by UnitPosition: " .. seen.UnitPosition .. ", by the map: " .. seen.map .. ".")
+	local move = ns.lastMove
+	ns.Print("Last teleport or loading screen: " .. (move and "saved as " .. move.how .. ", after the spell " .. (move.spell or "none") or "none since you logged in") .. ".")
 	local spy = ns.SpyCount()
 	ns.Print("Spy's Kill on Sight list: " .. (spy and ns.Count(spy, "player") or "not found, Spy is not running") .. ".")
 end

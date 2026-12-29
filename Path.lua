@@ -2,8 +2,8 @@
 --
 -- A path is saved in stretches, a line of text each. README.txt has the format. Positions
 -- are in yards on the continent, so a path goes on over the borders of zones. A stretch
--- ends where the path does: at a flight, a teleport, a loading screen or logging out. The
--- way back from the graveyard is a stretch of its own kind.
+-- ends where the path does: at a flight, a boat, a teleport, a loading screen or logging
+-- out. The way back from the graveyard is a stretch of its own kind.
 --
 -- Only the points are kept that are needed to tell where someone was at any moment to
 -- within a few yards. A straight way and a long stand take two.
@@ -17,11 +17,16 @@ local OFF_RAID = 25   -- and in a raid, which can be 39 others
 local MOST = 40       -- looks between two kept points, so that comparing them stays quick
 local LONG = 200      -- points in one stretch; a longer one goes on in the next
 local LOST = 30       -- seconds without a position that end a stretch
-local HEARTHSTONE = 8690
+local HOME = { [8690] = true, [556] = true } -- Hearthstone and Astral Recall
+local TELEPORT, PORTAL = 3561, 10059 -- to Stormwind; all others are named alike
+local MOUNTED = 14    -- yards a second, when the game does not tell your speed
+local SLIP = 12       -- yards you may be further than your speed explains
+local ABOARD = 100    -- yards around you in which the others are on your boat
 
 local recorders = {}  -- owner -> the stretch being made; an owner is c<character> or p<player>
 local begins = "L"    -- how your next stretch begins, see README.txt
-local hearthAt = -math.huge
+local magic = { at = -math.huge } -- what may take you elsewhere: how, and when it was cast
+local lastSpell       -- the last spell you cast, for /pj status
 
 -- Finding out where someone is ---------------------------------------------------
 
@@ -40,9 +45,25 @@ local function WhereIs(unit)
 	return continent, x, y, "map"
 end
 
--- w on foot or riding, g as a ghost, f on a flight path.
-local function KindOf(unit)
-	return Plain(UnitIsGhost(unit)) and "g" or Plain(UnitOnTaxi(unit)) and "f" or "w"
+-- Whether something carries you: a boat or a zeppelin. You are faster then than you move.
+-- The game has no function for it.
+local carried, swift, speedBefore = false, false, 0
+local function UpdateCarried(r, continent, x, y, now)
+	local speed = Plain(GetUnitSpeed("player")) or MOUNTED
+	local fastest = math.max(speed, speedBefore)
+	speedBefore = speed
+	-- After a loading screen you are where you were before it, on the boat or not.
+	if not r or r.continent ~= continent then return end
+	local last = r.between[#r.between] or r.kept
+	local dx, dy, reach = x - last[1], y - last[2], fastest * (now - last[3]) + SLIP
+	local fast = not Plain(UnitOnTaxi("player")) and dx * dx + dy * dy > reach * reach
+	-- Once can be a leap.
+	carried, swift = fast and swift, fast
+end
+
+-- w on foot or riding, g as a ghost, f on a flight path, s on a boat or a zeppelin.
+local function KindOf(unit, aboard)
+	return Plain(UnitIsGhost(unit)) and "g" or Plain(UnitOnTaxi(unit)) and "f" or aboard and "s" or "w"
 end
 
 -- Writing stretches -----------------------------------------------------------------
@@ -61,7 +82,7 @@ end
 local function Begin(owner, kind, how, continent, x, y, now)
 	local mine = owner:sub(1, 1) == "c"
 	local r = {
-		owner = owner, kind = kind, continent = continent,
+		owner = owner, kind = kind, how = how, continent = continent,
 		off = mine and OFF or IsInRaid() and OFF_RAID or OFF_PARTY,
 		leap = mine and 40 or 400,
 		startedAt = now, x = Round(x), y = Round(y), t = 0,
@@ -73,14 +94,16 @@ end
 
 local function Latest(r) return r.between[#r.between] or r.kept end
 
--- A single look is nothing to draw and is dropped.
+-- Returns how a stretch that goes on from here begins. A single look is nothing to draw
+-- and is dropped; the next stretch then begins as that one did.
 local function Finish(r)
 	recorders[r.owner] = nil
 	if #r.between > 0 then Keep(r, Latest(r)) end
-	if #r.steps == 0 then return end
+	if #r.steps == 0 then return r.how end
 	local paths = ns.db.paths
 	paths[r.owner] = paths[r.owner] or {}
 	table.insert(paths[r.owner], r.head .. table.concat(r.steps, " "))
+	return "C"
 end
 
 -- Whether every look since the last kept point is close to where someone would have been
@@ -115,18 +138,39 @@ local function Jumped(r, x, y, now)
 	return dx * dx + dy * dy > reach * reach
 end
 
-local function Look(owner, unit)
+-- How you came to be elsewhere all at once.
+local function HowMoved()
+	local how = GetTime() - magic.at < LOST and magic.how or carried and "B" or "J"
+	magic.at = -math.huge -- it works once
+	return how
+end
+
+local function Look(owner, unit, mine)
 	local continent, x, y = WhereIs(unit)
 	if not continent then return end
-	local now, kind, r = GetTime(), KindOf(unit), recorders[owner]
-	local how = "J"
+	local now, r = GetTime(), recorders[owner]
+	local aboard
+	if mine then
+		UpdateCarried(r, continent, x, y, now)
+		aboard = carried
+	elseif carried then
+		local you = recorders["c" .. ns.charId]
+		local at = you and you.continent == continent and Latest(you)
+		aboard = at and (at[1] - x) ^ 2 + (at[2] - y) ^ 2 < ABOARD * ABOARD
+	end
+	local kind, how = KindOf(unit, aboard), "J"
 	if r then
 		local jumped = r.continent ~= continent or Jumped(r, x, y, now)
 		if not jumped and r.kind == kind and #r.steps < LONG then return Add(r, x, y, now) end
-		Finish(r)
-		if not jumped then how = "C" elseif unit == "player" and now - hearthAt < LOST then how = "H" end
-	elseif unit == "player" then
-		how = begins
+		local goesOn = Finish(r)
+		if not jumped then
+			how = goesOn
+		elseif mine then
+			how = HowMoved()
+			ns.lastMove = { how = how, spell = lastSpell }
+		end
+	elseif mine then
+		how, begins = begins, "N"
 	end
 	Begin(owner, kind, how, continent, x, y, now)
 end
@@ -139,7 +183,7 @@ local function LookAround()
 		if now - Latest(r)[3] > LOST then Finish(r) end
 	end
 	if not ns.db.settings.paths or IsInInstance() then return end
-	Look("c" .. ns.charId, "player")
+	Look("c" .. ns.charId, "player", true)
 	for unit in ns.GroupUnits() do
 		local id = ns.FindPlayer(nil, Plain(UnitGUID(unit)))
 		if id then Look("p" .. id, unit) end
@@ -150,7 +194,7 @@ local function FinishAll()
 	for _, r in pairs(recorders) do Finish(r) end
 end
 
-local wasInside = false
+local wasInside, leaving = false, "J"
 
 ns.On("PLAYER_ENTERING_WORLD", function(_, login, reload)
 	FinishAll()
@@ -158,18 +202,38 @@ ns.On("PLAYER_ENTERING_WORLD", function(_, login, reload)
 		begins = "L"
 	elseif reload then
 		begins = "C"
-	elseif GetTime() - hearthAt < LOST then
-		begins = "H"
 	else
-		begins = wasInside and "D" or "J"
+		begins = leaving == "J" and wasInside and "D" or leaving
+		ns.lastMove = { how = begins, spell = lastSpell }
 	end
 	wasInside = IsInInstance()
+	if wasInside then carried = false end
 end)
-ns.On("PLAYER_LEAVING_WORLD", FinishAll) -- also when you log out
+ns.On("PLAYER_LEAVING_WORLD", function() -- also when you log out
+	FinishAll()
+	leaving = HowMoved()
+end)
 ns.On("PLAYER_LOGIN", function() C_Timer.NewTicker(EVERY, LookAround) end)
+
+-- The part of a spell's name that all of its kind share: "Teleport" of "Teleport: Stormwind".
+local function Family(spell) return (C_Spell.GetSpellName(spell) or ""):match("^([^:]+):") end
+
+local function HowCasts(spell)
+	if HOME[spell] then return "H" end
+	local name = C_Spell.GetSpellName(spell) or ""
+	local teleport, portal = Family(TELEPORT), Family(PORTAL)
+	if teleport and name:find(teleport, 1, true) == 1 then return "T" end
+	return portal and name:find(portal, 1, true) == 1 and "P" or nil
+end
+
 ns.OnMine("UNIT_SPELLCAST_SUCCEEDED", function(_, _, _, spell)
-	if Plain(spell) == HEARTHSTONE then hearthAt = GetTime() end
+	spell = Plain(spell)
+	if not spell then return end
+	lastSpell = spell
+	local how = HowCasts(spell)
+	if how then magic = { how = how, at = GetTime() } end
 end)
+hooksecurefunc(C_SummonInfo, "ConfirmSummon", function() magic = { how = "S", at = GetTime() } end)
 
 -- For the rest of the addon ---------------------------------------------------------------
 

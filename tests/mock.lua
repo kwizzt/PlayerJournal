@@ -171,6 +171,7 @@ C_Map = {GetBestMapForUnit = function() return 37 end, GetPlayerMapPosition = fu
  GetWorldPosFromMapPos = function(_, p) local x, y = p:GetXY() return W.at.player and W.at.player[3] or 0, XY(x * 10000, y * 10000) end}
 -- Told in raids too. W.noPosition: this function does not work.
 UnitPosition = function(u) local a = W.at[u] if W.noPosition or not a or W.inst[2] ~= "none" then return nil end if a == "hidden" then return Secret(), Secret(), Secret(), Secret() end return a[1], a[2], 0, a[3] end
+GetUnitSpeed = function(u) return W.speed or 14 end C_SummonInfo = {ConfirmSummon = function() end}
 UnitIsGhost = function(u) return W.ghost[u] or false end UnitOnTaxi = function(u) return W.taxi[u] or false end
 IsInInstance = function() return W.inst[2] ~= "none", W.inst[2] end
 GetInstanceInfo = function() return unpack(W.inst) end

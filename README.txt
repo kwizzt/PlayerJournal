@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.10.0-test4, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.0-test5, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -113,6 +113,8 @@ JOURNEY
   where you killed a player, a gate for a dungeon, raid or battleground. Playback
   pauses briefly at the most important ones. Several visits to one place are one sign.
   When you die the map turns gray and blue, and dots show the way from the graveyard.
+  A hearthstone, a swirl, a boat or a zeppelin shows how you traveled. The way on a boat
+  is dotted. When the journal can't tell a portal from a teleport, it says so.
   Point at a sign or a companion for more, and click to open the entry or the run.
   Drag the slider to any moment. Turn the mouse wheel to zoom and drag to move the
   map; "Follow the way" goes back. The menu at the bottom right picks a shorter time.
@@ -209,10 +211,12 @@ SAVED DATA (for a later backup, sync or website tool)
     at an even pace, to within 6 yards for you, 12 for a party and 25 for a raid. 0,0 is standing still.
     x and y are yards on the continent, as UnitPosition gives them.
     C_Map.GetMapPosFromWorldPos turns them into a place on a map.
-    kind: w on foot or riding, g as a ghost, f on a flight path
-    how it began: C went on from the stretch before, L logged in, H hearthstone,
-          D came out of a dungeon or battleground, J anything else that is a break: a
-          portal, a boat or other loading screen, the release to the graveyard, someone
-          joining the group or their position coming back
+    kind: w on foot or riding, g as a ghost, f on a flight path, s on a boat or zeppelin
+    how it began: C went on from the stretch before, L logged in, H hearthstone or
+          Astral Recall, T a teleport spell, P a portal, S accepted a summoning, B the
+          loading screen of a boat or zeppelin, D came out of a dungeon or battleground,
+          N your position came back after the game had not told it, J anything else that
+          is a break: a loading screen of unknown cause, the release to the graveyard,
+          someone joining the group or their position coming back
     You died where the stretch before a ghost's ends, and came back to life where the
     ghost's ends. The entrance of a dungeon is where the stretch before it ends.
