@@ -57,6 +57,14 @@ CurseForge needs a one-time setup: save a [CurseForge API token](https://authors
 
 Until it is there, a new version only makes the GitHub release.
 
+### Send a test build to CurseForge as an Alpha
+
+A test build is named after the next version, such as `0.10.0-test2`. It never goes out by itself: merging or tagging one publishes nothing.
+
+To send one, open [Actions > Alpha](https://github.com/kwizzt/PlayerJournal/actions/workflows/alpha.yml), choose "Run workflow" on `main`, and give the version and the branch or commit that has it. With "Upload to CurseForge" off it is a dry run: it tests and packages the build, shows the release type, and sends nothing.
+
+An Alpha gets no tag and no GitHub release, so the download link above stays on the newest published version.
+
 ## License
 
 [MIT](LICENSE)
