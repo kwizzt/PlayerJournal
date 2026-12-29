@@ -32,7 +32,8 @@ The files load in the order of `PlayerJournal.toc`. They share one table, `ns`.
 | `People`, `SearchPage`, `RunsPage`, `Guild`, `Stats` | One tab each. `Recap` has "Who was there" and the box after a run |
 | `Window` | The window itself, its options, commands and keys |
 | `API` | What other addons can use |
-| `Path` | Where you and your group went, for a map later |
+| `Path` | Saves where you and your group went |
+| `Journey`, `JourneyMap`, `JourneyPage` | The Journey tab: the film made from the paths, the map with its lines, and the page that plays it. The pictures are in `journey/` |
 | `Alerts`, `Tooltip`, `Chat`, `GroupFinder` | Outside the window: group warning, hover info, names in chat, known people in the group finder |
 | `Buffs`, `Thanks` | Buffs and revives between you and strangers, and the thank-you box |
 
@@ -76,6 +77,7 @@ Class, race, `raceKey`, gender, faction, guild and level are nil while not known
 pip install lupa
 python tests/run.py   # checks, in a simulated game
 python tests/b.py     # speed
+python tests/drawjourney.py OUT MAP.jpg  # pictures of the Journey tab, with any picture as the map
 ```
 
 GitHub runs the checks on every push.

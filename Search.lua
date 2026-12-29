@@ -164,7 +164,8 @@ function ns.Search(q, slot, done)
 	Step()
 end
 
--- Reads the whole log a little per frame: each(time, player, kind, place, character).
+-- Reads the whole log a little per frame: each(time, player, kind, place, character,
+-- entry), with the entry as it is saved.
 -- Calls done() at the end, unless a newer call with the same `slot` came between.
 function ns.ReadLog(slot, each, done)
 	local token = {}
@@ -172,7 +173,7 @@ function ns.ReadLog(slot, each, done)
 	local db, i = ns.db, 1
 	local function Row(row)
 		local t, p, k, z, c = row:match("^(%d+);p(%d+);([^;]*);%d*;z(%d*);r%d*;c(%d*)")
-		if t then each(tonumber(t), tonumber(p), k, tonumber(z), tonumber(c)) end
+		if t then each(tonumber(t), tonumber(p), k, tonumber(z), tonumber(c), row) end
 	end
 	local function Step()
 		if current[slot] ~= token then return end

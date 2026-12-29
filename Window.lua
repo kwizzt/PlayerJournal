@@ -30,6 +30,7 @@ local TABS = {
 	[ns.TAB.search] = { label = "Search", build = ns.BuildSearch, refresh = ns.RefreshSearch },
 	[ns.TAB.runs] = { label = "Shared runs", build = ns.BuildRuns, refresh = ns.RefreshRuns, marked = function() ui.runs.who:Refresh() end },
 	[ns.TAB.guilds] = { label = "Guilds", build = ns.BuildGuilds, refresh = ns.RefreshGuilds, marked = ns.RefreshGuilds },
+	[ns.TAB.journey] = { label = "Journey", build = ns.BuildJourney, refresh = ns.RefreshJourney },
 	[ns.TAB.stats] = { label = "Stats", build = ns.BuildStats, refresh = ns.RefreshStats },
 }
 

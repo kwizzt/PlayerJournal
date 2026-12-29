@@ -1,0 +1,101 @@
+-- The Journey tab: the film made from the paths, and the page that plays it.
+local n = 0
+local function eq(a, b, what)
+	n = n + 1
+	if a ~= b then error(("FAIL %s: got %s, want %s"):format(what, tostring(a), tostring(b)), 2) end
+end
+local function near(a, b, off, what) n = n + 1 if not a or math.abs(a - b) > off then error(("FAIL %s: got %s, want %s"):format(what, tostring(a), tostring(b)), 2) end end
+local function has(text, part, what) n = n + 1 if not tostring(text):find(part, 1, true) then error(("FAIL %s: %q not in %q"):format(what, part, tostring(text)), 2) end end
+local function plain(t) return (tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|[AT].-|[at]", "*")) end
+W.units.player = {"Hero", "Bright", "Player-1-ME", "PRIEST", "Human", "Alliance", 24}
+W.at.player = {0, 0, 0}
+Load("", FILES, SRC) Fire("PLAYER_LOGIN") Fire("PLAYER_ENTERING_WORLD", true, false)
+local function Enter() Fire("PLAYER_LEAVING_WORLD") Fire("PLAYER_ENTERING_WORLD", false, false) end
+local function Walk(dx, dy, looks, who) for _ = 1, looks do for _, u in ipairs(who or {"player"}) do local a = W.at[u] a[1], a[2] = a[1] + dx, a[2] + dy end Advance(2) end end
+local function Click(b) b.__scripts.OnClick(b) end
+local J = NS.Journey
+
+-- Nothing walked yet.
+PlayerJournal_Toggle() NS.OpenTab(NS.TAB.journey) Advance(1)
+local page = NS.ui.journey
+has(page.hint.__text, "Your journey starts here", "says what to do") eq(page.map:IsShown(), false, "no map") eq(page.controls:IsShown(), false, "no slider")
+local update = NS.ui.pages[NS.TAB.journey].__scripts.OnUpdate
+local function Play(seconds) for _ = 1, seconds * 20 do update(nil, 0.05) Advance(0.0001) end end
+NS.ui.frame:Hide()
+
+-- A walk, a meeting, a party, a dungeon twice, a death with the walk back, a kill.
+local start = W.now
+Walk(14, 0, 60)
+W.units.target = {"Roland", "Ironvale", "Player-1-A", "WARRIOR", "Human", "Alliance", 23} Chat("SAY", "Need a hand?", "Roland Ironvale", "Player-1-A") W.units.target = nil
+local roland = NS.FindPlayer("Roland Ironvale") local met = NS.db.players[roland].first
+Walk(0, -14, 30)
+W.units.party1, W.at.party1 = {"Roland", "Ironvale", "Player-1-A", "WARRIOR", "Human", "Alliance", 23}, {W.at.player[1] + 20, W.at.player[2], 0}
+W.group, W.members = true, 2 Fire("GROUP_ROSTER_UPDATE") Walk(14, 0, 60, {"player", "party1"}) Fire("PLAYER_LEVEL_UP", 25)
+local function Dungeon() local door = {W.at.player[1], W.at.player[2]}
+	Fire("PLAYER_LEAVING_WORLD") W.inst = {"The Deadmines", "party", 1, "Normal", 5, 0, false, 36} Fire("PLAYER_ENTERING_WORLD", false, false) Fire("GROUP_ROSTER_UPDATE") Advance(1800)
+	Fire("PLAYER_LEAVING_WORLD") W.inst = {"Westfall", "none", 0, "", 0, 0, false, 0} Fire("PLAYER_ENTERING_WORLD", false, false) Advance(4) return door end
+local door = Dungeon() Advance(7200) Walk(14, 0, 20, {"player", "party1"}) Walk(-14, 0, 20, {"player", "party1"}) Dungeon()
+W.group, W.members, W.units.party1 = false, 0, nil Fire("GROUP_ROSTER_UPDATE") Walk(0, 14, 60)
+local grave = {W.at.player[1], W.at.player[2]}
+W.cvar, W.recap = true, {{timestamp = W.clock, sourceGUID = "Player-1-V", sourceName = "Vexa Gravewhisper", spellName = "Ambush", amount = 500}}
+W.units.target = {"Vexa", "Gravewhisper", "Player-1-V", "ROGUE", "Undead", "Horde", 27} Fire("PLAYER_TARGET_CHANGED") W.dead = true Fire("PLAYER_DEAD") Advance(20) W.units.target = nil
+W.at.player[1] = W.at.player[1] + 900 W.ghost.player = true Advance(2) Walk(-20, 0, 44) W.ghost.player, W.dead = false, false Walk(14, 14, 60)
+Fire("PARTY_KILL", "Player-1-ME", "Player-1-V") Walk(14, 0, 30) Enter()
+local vexa = NS.FindPlayer("Vexa Gravewhisper")
+
+-- The film.
+local film J.Make(1, 0, function(f) film = f end) Advance(1)
+assert(film, "made")
+local kinds, by = {}, {} for _, e in ipairs(film.events) do kinds[#kinds + 1] = e.kind by[e.kind] = by[e.kind] or e end
+eq(table.concat(kinds, " "), "met run run v k", "what happened, in order")
+eq(#film.signs, 4, "the dungeon is one sign") eq(#by.run.visits, 2, "with two visits")
+local x, y, t = J.At(film, 0) near(x, 456, 0.1, "starts in the middle") near(y, 5400 / (20000 * 490 / 912) * 490, 0.7, "of the map") near(t, start, 3, "at the time")
+near(by.met.x, 456, 0.5, "met there") near(by.met.y, (5400 - 840) / 20000 * 912, 1.5, "after 840 yards") near(by.met.t, met, 1, "then")
+near(by.run.x, (10000 - door[2]) / 20000 * 912, 1, "the dungeon is at its door") near(by.run.y, (5400 - door[1]) / 20000 * 912, 1, "exactly")
+near(by.v.x, (10000 - grave[2]) / 20000 * 912, 1, "killed where the body was") near(by.v.y, (5400 - grave[1]) / 20000 * 912, 1, "and not at the graveyard")
+local last = 0 for i, f in ipairs(film.way.f) do assert(f >= last, "moments never go back") last = f assert(i == 1 or film.way.t[i] >= film.way.t[i - 1], "nor times") end
+for _, e in ipairs(film.events) do local a = {J.At(film, e.f + 0.01)} near(a[1], e.x, 0.6, e.kind .. " stops there") local b = {J.At(film, e.f + film.hold - 0.01)} near(b[1], a[1], 0.01, "and holds") end
+local ghost for _, s in ipairs(film.stretches) do if s.kind == "g" then ghost = s end end
+near(ghost.fEnd - ghost.f, 2.4, 0.1, "the walk back can be watched") eq(ghost.f >= by.v.f + film.hold - 0.001, true, "after the death")
+for _, level in ipairs(film.mine) do for i = 1, level.n do assert(level.from[i].kind == "w", "no solid line for a ghost") assert(i == 1 or level.f[i] >= level.f[i - 1]) end end
+for _, level in ipairs(film.mine) do for i = 1, level.n do local x, y, _, s = J.At(film, level.f[i]) if s == level.from[i] then near(x, level.x2[i], 0.3, "each piece is there when you are") end end end
+eq(film.mine[1].n <= film.mine[3].n, true, "fewer lines from far")
+local list = film.others[roland] eq(#list >= 1, true, "Roland's way") eq(list[1].full, true, "as a line") eq(J.CountAt(film, list[1].t + 5), 1, "one companion") eq(J.CountAt(film, start + 10), 0, "none before")
+eq(film.levels[1].level, 25, "level") eq(J.LevelAt(film, start), 24, "before it") eq(J.LevelAt(film, film.levels[1].t + 1), 25, "and after")
+eq(J.PartyAt(film, by.run.run.start + 60).name, "The Deadmines", "who was in the dungeon")
+J.Make(1, W.now + 5, function(f) film = f end) Advance(1) eq(film, nil, "nothing in the future")
+J.Make(1, by.v.t - 5, function(f) film = f end) Advance(1) eq(film.events[1].kind == "met" or film.events[1].kind == "v", true, "a shorter time begins later")
+
+-- The page.
+PlayerJournal_Toggle() Advance(1) film = page.film eq(page.map:IsShown(), true, "map") eq(page.playing, true, "plays by itself")
+Play(0.1) has(page.day.__text, "level 24", "level in the title") has(page.day.__text, date("%B", start), "and the day") eq(plain(page.people.__text), "", "alone")
+-- `signs` are the buttons on the map that are shown.
+local function Signs() local out = {} for _, f in ipairs(W.frames) do if rawget(f, "event") and f.__kind == "Button" and f.__shown and f.__parent ~= page.bar then out[#out + 1] = f end end return out end
+eq(#Signs(), 0, "no sign yet")
+page.Seek(by.met.f - 0.1) Play(0.2) eq(#Signs(), 1, "a sign where you met") eq(plain(page.card.title.__text), "You met Roland Ironvale", "and a card") eq(page.card:IsShown(), true, "shown")
+Play(film.hold + 0.8) eq(page.card:IsShown(), false, "and gone")
+page.Seek(J.MomentOf(film, list[1].t + 40)) Play(0.05) eq(plain(page.people.__text), "With you\nRoland Ironvale *", "with you") eq(#page.here, 1, "his dot")
+page.Seek(by.run.f - 0.05) Play(0.3) has(plain(page.title.__text), "The Deadmines", "in the dungeon") has(plain(page.card.sub.__text), "30 min, with Roland Ironvale", "how long and who") has(plain(page.people.__text), "Roland", "he is inside too")
+page.Seek(ghost.f + 1) Play(0.05) has(plain(page.day.__text), "Walking back from the graveyard", "ghost") local tombs = 0 for _, f in ipairs(W.frames) do if tostring(rawget(f, "__atlas")):find("tomb") and f.__shown then tombs = tombs + 1 end end eq(tombs, 1, "grave") eq(page.you.arrow.__alpha, 0, "a light, not the arrow")
+page.Seek(film.length - 0.3) page.SetPlaying(true) Play(1) eq(page.playing, false, "stops at the end") eq(page.f, film.length, "exactly")
+local run for _, s in ipairs(Signs()) do if s.event.kind == "run" then run = s end end
+eq(run.count.__text, "x2", "two visits") eq(plain(run.name.__text), "", "no room for its name") for _, s in ipairs(Signs()) do if s.event.kind == "met" then eq(plain(s.name.__text), "Roland", "others are named at the end") end end run.__scripts.OnEnter(run)
+has(plain(table.concat(GameTooltip.lines, "\n")), "2 visits, the latest first", "tooltip") has(plain(table.concat(GameTooltip.lines, "\n")), "Click for who was there", "what a click does")
+-- Zoom, pan and back.
+local view for _, f in ipairs(W.frames) do if f.__scripts.OnMouseWheel then view = f end end
+W.cursor = {456, 245} view.__scripts.OnMouseWheel(view, 1) Play(0.05) eq(page.followButton:IsShown(), true, "the view is free") Click(page.followButton) Play(0.05) eq(page.followButton:IsShown(), false, "and follows again")
+view.__scripts.OnMouseDown(view) W.cursor = {400, 200} Play(0.05) view.__scripts.OnMouseUp(view) eq(page.follow, false, "dragged") Click(page.followButton)
+-- The slider, the signs on it, speed.
+page.bar.__scripts.OnMouseDown(page.bar) W.cursor = {280, 0} Play(0.05) page.bar.__scripts.OnMouseUp(page.bar) near(page.f, film.length / 2, 0.01, "slid to the middle")
+local icon = page.bar.icons.all[1] Click(icon) near(page.f, icon.event.f, 0.001, "to a sign") Click(page.speedButton) eq(page.speedButton.text.__text, "2x", "faster")
+Click(page.play) eq(page.playing, true, "plays") Click(page.play) eq(page.playing, false, "and stops")
+-- Pointing at a companion.
+page.Seek(J.MomentOf(film, list[1].t + 80)) Play(0.05) W.over = {[view] = true} W.cursor = {page.here[1].x + 2, page.here[1].y} Play(0.05) page.SetPlaying(true)
+eq(page.hovered, roland, "points at Roland") has(plain(table.concat(GameTooltip.lines, "\n")), "Roland Ironvale", "says so") local f = page.f Play(0.5) eq(page.f, f, "and the film waits")
+view.__scripts.OnMouseDown(view) view.__scripts.OnMouseUp(view) eq(NS.ui.tab, NS.TAB.people, "a click opens the entry") eq(NS.ui.personId, roland, "his") W.over = nil
+NS.OpenTab(NS.TAB.journey) Advance(1) Play(0.05) near(page.f, f, 0.2, "comes back where it was")
+-- Other times, and a deleted person.
+page.menu:Menu()["Last day played"]() Advance(1) eq(page.map:IsShown(), true, "today") page.menu:Menu()["Whole journey"]() Advance(1)
+NS.OpenTab(NS.TAB.people) NS.DeletePlayer(roland) NS.OpenTab(NS.TAB.journey) Advance(1) page.Seek(0) page.SetPlaying(true) Play(page.film.length + 1) eq(page.film.others[roland], nil, "his way is gone") eq(page.playing, false, "and it still plays through")
+NS.db.settings.paths = false
+print(n .. " checks passed (journey)")

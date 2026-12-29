@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.10.0-test2, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.0-test3, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -104,11 +104,23 @@ BUFFS, REVIVES AND THANKS
   dungeon while it waits, the answer is not known and the buff is not counted.
   "Options" turns the counting and the box off separately.
 
-PATHS
-  The journal saves where you go in the open world, and where the people in your
-  party or raid go, to draw it on a map in a later version. Nothing shows it yet. In
-  dungeons, raid instances and battlegrounds the game gives no positions. "Options" turns this off.
-  Your level-ups and deaths are saved as well: Search, "Your level-ups and deaths".
+JOURNEY
+  The Journey tab plays back where you went, from the paths the journal saves in the
+  open world. Your way is the golden line. Friends and the rest of your party have
+  lines in the colors of their classes. In a raid, people you marked as a friend or
+  favorite, or were together with three times, have a line and the others a dot.
+  Signs: a class icon where you met someone, a skull where you died, crossed swords
+  where you killed a player, a gate for a dungeon, raid or battleground. Playback
+  pauses briefly at the most important ones. Several visits to one place are one sign.
+  When you die the map turns gray and blue, and dots show the way from the graveyard.
+  Point at a sign or a companion for more, and click to open the entry or the run.
+  Drag the slider to any moment. Turn the mouse wheel to zoom and drag to move the
+  map; "Follow the way" goes back. The menu at the bottom right picks a shorter time.
+  Time you were away is left out and long stands are shortened, so the days on the
+  slider are not evenly spaced. The map is sharp only in the parts of a zone you explored.
+  In dungeons, raid instances and battlegrounds the game gives no positions.
+  "Options" turns saving paths off. Your level-ups and deaths are saved as well:
+  Search, "Your level-ups and deaths".
 
 AFTER A RUN
   When a battleground ends or you leave a dungeon or raid, a small box offers to

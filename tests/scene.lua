@@ -96,7 +96,7 @@ function Scene(n)
  if n > 17 then P[5] = P[5] or {"Tobin", "Harrow", "Player-1-T", "WARRIOR", "Night Elf", "Alliance", 21} if n < 20 then See(5) end if n == 20 then NS.db.players[id("Roland Ironvale")].note = nil end return Tooltip(({[18] = 5, [19] = 5, [20] = 1, [21] = 2})[n] or 1, n ~= 18) end
  if n == 9 then NS.OpenPerson(id("Vexa Gravewhisper")) NS.ToggleTag(id("Vexa Gravewhisper"), "kos") NS.PersonChanged() elseif n == 10 then NS.OpenPerson(id("Roland Ironvale")) Advance(1) NS.ui.labelRow.add.__scripts.OnClick()
  elseif n == 11 then NS.OpenRun(Run("dungeon"), "who") elseif n == 12 then NS.OpenRun(Run("bg"), "who") elseif n == 13 then local w = NS.ui.runs.who.foes.list.__rows[1] w.more.__scripts.OnClick()
- elseif n == 15 then NS.OpenGuild("Night Harvest") elseif n == 16 then NS.OpenGuild("Knights of the Vale") elseif n == 17 then NS.db.chars[2] = {name = "Alt Bright", guid = "x"} NS.ui.frame.Tabs[5].__scripts.OnClick()
+ elseif n == 15 then NS.OpenGuild("Night Harvest") elseif n == 16 then NS.OpenGuild("Knights of the Vale") elseif n == 17 then NS.db.chars[2] = {name = "Alt Bright", guid = "x"} NS.ui.frame.Tabs[6].__scripts.OnClick()
  elseif n == 14 then NS.RunLeft(Run("dungeon")) Advance(4) return end
  if n == 1 then SlashCmdList.PLAYERJOURNAL("roland") elseif n == 2 then SlashCmdList.PLAYERJOURNAL("grom")
  elseif n == 3 then SlashCmdList.PLAYERJOURNAL("roland") Advance(1) NS.ui.note:SetFocus()

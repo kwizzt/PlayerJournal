@@ -8,7 +8,9 @@
 - The hover info now also shows in Total RP 3's tooltip.
 - New filter "Buffs and revives" for messages, and two new orders for the People list.
 - The group finder, the buff counts and the thank-you button each have a switch under Options.
-- The journal now saves where you go in the open world, and where the people in your party or raid go, for drawing it on a map in a later version. There is nothing to see yet. The walk back from the graveyard, flights and hearthstones are kept apart. It takes about 1 to 2 KB for an hour of play, stays on your computer, and a companion's path goes when you delete their profile. "Save where I go, and where my party or raid goes" under Options turns it off.
+- The journal now saves where you go in the open world, and where the people in your party or raid go. The new Journey tab plays it back on the game's map: your way as a golden line, your companions in the colors of their classes, and signs where you met someone, died, killed another player or entered a dungeon. When you die, the map turns gray and blue until you are back at your body.
+- On that map, point at a sign or a companion to see who or what it was, and click it to open the profile or the run. Drag the slider to any moment, or drag and zoom the map yourself. In a raid, people you know have a line and the others are dots.
+- Paths are kept from this version on, so the map starts empty. An hour of play takes about 1 to 2 KB, and about 56 KB in an open world raid of 40. Paths stay on your computer, and a companion's path goes when you delete their profile. "Save where I go, and where my party or raid goes" under Options turns it off.
 - Your level-ups and your deaths to monsters are now saved too. Find them on the Search tab under "Your level-ups and deaths".
 - The journal now saves whether someone's character is male or female, when the game shows it. Nothing in the window changes. People you already have get it when you see or hear from them again, or open their profile while the game still knows them. `/pj status` says for how many it is known.
 - Other addons can now read the people in your journal and add a tab to its window.

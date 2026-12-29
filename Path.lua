@@ -1,4 +1,4 @@
--- Where you went, and where the people in your party or raid went, for drawing it on a map later.
+-- Where you went, and where the people in your party or raid went, for the Journey tab.
 --
 -- A path is saved in stretches, a line of text each. README.txt has the format. Positions
 -- are in yards on the continent, so a path goes on over the borders of zones. A stretch
@@ -172,6 +172,25 @@ ns.OnMine("UNIT_SPELLCAST_SUCCEEDED", function(_, _, _, spell)
 end)
 
 -- For the rest of the addon ---------------------------------------------------------------
+
+-- All paths by owner, those being made too: they are finished as if they ended now, and go on.
+function ns.AllPaths()
+	local all = {}
+	for owner, stretches in pairs(ns.db.paths) do all[owner] = stretches end
+	for owner, r in pairs(recorders) do
+		local steps, last = { unpack(r.steps) }, Latest(r)
+		if #r.between > 0 then
+			steps[#steps + 1] = Round(last[1]) - r.x .. "," .. Round(last[2]) - r.y .. "," .. Round(last[3] - r.startedAt) - r.t
+		end
+		if #steps > 0 then
+			local stretches = {}
+			for i, stretch in ipairs(all[owner] or {}) do stretches[i] = stretch end
+			stretches[#stretches + 1] = r.head .. table.concat(steps, " ")
+			all[owner] = stretches
+		end
+	end
+	return all
+end
 
 -- Forgets where a player went.
 function ns.ForgetPath(id)

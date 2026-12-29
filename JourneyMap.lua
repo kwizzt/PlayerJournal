@@ -1,0 +1,525 @@
+-- The map of the Journey tab: the game's own map of the continent, sharp where you have
+-- explored, and the glowing lines on it.
+--
+-- Places are in map units, see Journey.lua. The map and the lines are on `canvas`, which
+-- is scaled as a whole when the view comes closer; everything that keeps its size on the
+-- screen is on `over`, see JourneyPage.lua.
+local _, ns = ...
+local Journey, Look = ns.Journey, ns.Look
+local Find = Journey.Find
+
+local FILES = "Interface\\AddOns\\PlayerJournal\\journey\\"
+Journey.FILES = FILES
+
+local SHARP = 1.7        -- how close the view must be for the explored parts of the zones
+local FADES = 3.2        -- seconds in which a line loses most of its glow
+local YOUNG = 9          -- and after which it has none left
+local OLD = 0.12         -- the light that stays
+local MINE, THEIRS = 1200, 700 -- lines drawn at once, the newest first
+local CELL = 3           -- pixels: a way walked again this close to a newer one is not drawn twice
+local GLOW = 5           -- how much wider than its line the glow is
+local GLOWS = 500        -- so many lines glow, the newest
+local TURNS = 4          -- the glow of a line is brought up to date every so many frames
+local MARGIN = 0.6       -- lines are drawn this far around the view, in views
+local GHOSTS, DOT_GAP = 12, 5.5 -- walks from the graveyard drawn at once, pixels between two dots
+local GOLD = "ffd45e"
+local DOT, TOMB = 9, 18  -- pixels
+
+local function Mix(a, b, part) return a + (b - a) * part end
+
+local inks = {} -- "rrggbb" -> { r, g, b }
+local function Ink(hex)
+	inks[hex] = inks[hex] or { Look.RGB(hex) }
+	return inks[hex]
+end
+Journey.Ink = Ink
+
+-- Hands out things made by `make`, and takes them all back at once.
+local function Pool(make)
+	local pool = { all = {}, used = 0 }
+	function pool:Take()
+		self.used = self.used + 1
+		local thing = self.all[self.used]
+		if not thing then
+			thing = make()
+			self.all[self.used] = thing
+		end
+		thing:Show()
+		return thing
+	end
+	function pool:Clear()
+		for i = 1, self.used do self.all[i]:Hide() end
+		self.used = 0
+	end
+	return pool
+end
+Journey.Pool = Pool
+
+-- Art of the map ----------------------------------------------------------------------
+
+-- Fills `frame` with the pieces of a picture that the game keeps cut up.
+local function Tiles(frame, files, width, height, tileWidth, tileHeight, x, y, all)
+	local columns = math.ceil(width / tileWidth)
+	for i, file in ipairs(files) do
+		local column, row = (i - 1) % columns, math.floor((i - 1) / columns)
+		local w, h = math.min(tileWidth, width - column * tileWidth), math.min(tileHeight, height - row * tileHeight)
+		-- The file of a smaller piece at the end is a power of two large.
+		local fileWidth, fileHeight = tileWidth, tileHeight
+		if all.cut then fileWidth, fileHeight = 16, 16 while fileWidth < w do fileWidth = fileWidth * 2 end while fileHeight < h do fileHeight = fileHeight * 2 end end
+		local tile = frame:CreateTexture(nil, "BACKGROUND")
+		tile:SetTexture(file, nil, nil, "TRILINEAR")
+		tile:SetTexCoord(0, w / fileWidth, 0, h / fileHeight)
+		tile:SetSize(w, h)
+		tile:SetPoint("TOPLEFT", x + column * tileWidth, -(y + row * tileHeight))
+		all[#all + 1] = tile
+	end
+end
+
+-- The zones of a continent: { map, name, x, y, width, height } in map units.
+local function ZonesOf(land)
+	local zones = {}
+	for _, info in ipairs(C_Map.GetMapChildrenInfo(land.map, Enum.UIMapType.Zone, true) or {}) do
+		local left, right, top, bottom = C_Map.GetMapRectOnMap(info.mapID, land.map)
+		if left and right > left then
+			zones[#zones + 1] = {
+				map = info.mapID, name = info.name, x = left * Journey.WIDTH, y = top * land.height,
+				width = (right - left) * Journey.WIDTH, height = (bottom - top) * land.height,
+			}
+		end
+	end
+	return zones
+end
+
+-- The parts of a zone you have explored. They have see-through edges, so those of
+-- neighbors fit together.
+local function DrawZone(parent, zone)
+	local frame = CreateFrame("Frame", nil, parent)
+	local layers = C_Map.GetMapArtLayers(zone.map)
+	local parts = C_MapExplorationInfo.GetExploredMapTextures(zone.map)
+	local tiles = { cut = true }
+	if layers and layers[1] and parts then
+		local layer = layers[1]
+		local scale = zone.width / layer.layerWidth
+		frame:SetScale(scale)
+		frame:SetSize(layer.layerWidth, layer.layerHeight)
+		frame:SetPoint("TOPLEFT", zone.x / scale, -zone.y / scale)
+		for _, part in ipairs(parts) do
+			if not part.isShownByMouseOver then
+				Tiles(frame, part.fileDataIDs, part.textureWidth, part.textureHeight, layer.tileWidth, layer.tileHeight, part.offsetX, part.offsetY, tiles)
+			end
+		end
+	end
+	frame.tiles = tiles
+	return frame
+end
+
+local function DrawLand(canvas, land)
+	local art = CreateFrame("Frame", nil, canvas)
+	art:SetAllPoints()
+	local base = CreateFrame("Frame", nil, art)
+	local layer = land.art
+	base:SetScale(Journey.WIDTH / layer.layerWidth)
+	base:SetSize(layer.layerWidth, layer.layerHeight)
+	base:SetPoint("TOPLEFT")
+	art.tiles = {}
+	Tiles(base, C_Map.GetMapArtLayerTextures(land.map, land.layer), layer.layerWidth, layer.layerHeight, layer.tileWidth, layer.tileHeight, 0, 0, art.tiles)
+	art.sharp = CreateFrame("Frame", nil, art)
+	art.sharp:SetAllPoints()
+	art.zones = ZonesOf(land)
+	return art
+end
+
+-- The map ------------------------------------------------------------------------------------
+
+function Journey.CreateMap(parent, width, height)
+	local view = CreateFrame("Frame", nil, parent)
+	view:SetSize(width, height)
+	view:SetClipsChildren(true)
+	Look.Fill(view, "10171a")
+	local canvas = CreateFrame("Frame", nil, view)
+	local lines = CreateFrame("Frame", nil, canvas)
+	lines:SetAllPoints()
+	local dim = CreateFrame("Frame", nil, view)
+	dim:SetAllPoints()
+	Look.Fill(dim, "08060a", 0.3)
+	local front = CreateFrame("Frame", nil, canvas) -- the way of the person you point at
+	front:SetAllPoints()
+	local over = CreateFrame("Frame", nil, view)
+	over:SetAllPoints()
+	-- From below: the map, the shade on it, the lines, and what is on the lines.
+	local level = view:GetFrameLevel()
+	canvas:SetFrameLevel(level + 1)
+	dim:SetFrameLevel(level + 10)
+	lines:SetFrameLevel(level + 11)
+	front:SetFrameLevel(level + 12)
+	over:SetFrameLevel(level + 20)
+
+	local map = { view = view, over = over, x = 0, y = 0, zoom = 1, spirit = 0, lit = 0, dimmed = 1 }
+	local arts, art = {}, nil
+	local film, land
+	local level_, window, now = 1, nil, 0
+
+	-- Camera --------------------------------------------------------------
+
+	function map:Least() return math.max(width / Journey.WIDTH, height / land.height) end
+	function map:Most() return math.max(self:Least(), width / (4200 * land.perYard)) end
+
+	function map:ToScreen(x, y) return (x - self.x) * self.zoom + width / 2, (y - self.y) * self.zoom + height / 2 end
+	function map:FromScreen(x, y) return (x - width / 2) / self.zoom + self.x, (y - height / 2) / self.zoom + self.y end
+
+	local function ShowSharp()
+		local close = map.zoom >= SHARP * map:Least()
+		art.sharp:SetShown(close)
+		if not close then return end
+		local left, top = map:FromScreen(0, 0)
+		local right, bottom = map:FromScreen(width, height)
+		for _, zone in ipairs(art.zones) do
+			if not zone.frame and zone.x < right and zone.x + zone.width > left and zone.y < bottom and zone.y + zone.height > top then
+				zone.frame = DrawZone(art.sharp, zone)
+				for _, tile in ipairs(zone.frame.tiles) do art.tiles[#art.tiles + 1] = tile end
+				map:PaintSpirit(true)
+			end
+		end
+	end
+
+	-- Points the view at a place, as far as the map reaches.
+	function map:Look(x, y, zoom)
+		zoom = math.max(self:Least(), math.min(self:Most(), zoom))
+		local halfWidth, halfHeight = width / 2 / zoom, height / 2 / zoom
+		self.x = math.max(halfWidth, math.min(Journey.WIDTH - halfWidth, x))
+		self.y = math.max(halfHeight, math.min(land.height - halfHeight, y))
+		self.zoom = zoom
+		canvas:SetScale(zoom)
+		canvas:ClearAllPoints()
+		canvas:SetPoint("TOPLEFT", width / 2 / zoom - self.x, self.y - height / 2 / zoom)
+		ShowSharp()
+	end
+
+	function map:SetLand(to)
+		if land == to then return end
+		if art then art:Hide() end
+		land = to
+		canvas:SetSize(Journey.WIDTH, land.height)
+		art = arts[land]
+		if not art then
+			art = DrawLand(canvas, land)
+			arts[land] = art
+		end
+		art:Show()
+		window = nil
+		self:PaintSpirit(true)
+	end
+	function map:Land() return land end
+	function map:Zones() return art.zones end
+
+	-- The world of the dead: gray and blue, by `spirit` from 0 to 1.
+	local painted = 0
+	function map:PaintSpirit(again)
+		if not again and math.abs(painted - self.spirit) < 0.02 then return end
+		painted = self.spirit
+		local s = painted
+		for _, tile in ipairs(art.tiles) do
+			tile:SetDesaturation(s)
+			tile:SetVertexColor(1 - 0.42 * s, 1 - 0.32 * s, 1 - 0.14 * s)
+		end
+	end
+
+	-- Lines ---------------------------------------------------------------
+
+	local function Strokes(file, sub, blend, on)
+		return Pool(function()
+			local line = (on or lines):CreateLine(nil, "ARTWORK", nil, sub)
+			line:SetTexture(FILES .. file)
+			line:SetBlendMode(blend)
+			return line
+		end)
+	end
+	local edges, glows = Strokes("line.tga", 0, "BLEND"), Strokes("soft.tga", 1, "ADD")
+	local cores, hots = Strokes("line.tga", 2, "BLEND"), Strokes("line.tga", 3, "BLEND")
+	-- What moves is drawn anew in every frame: the ends of the lines, and the tails of dots.
+	local moving, movingGlow = Strokes("line.tga", 4, "BLEND"), Strokes("soft.tga", 1, "ADD")
+	local dots = Pool(function()
+		local dot = lines:CreateTexture(nil, "ARTWORK", nil, 5)
+		dot:SetTexture(FILES .. "glow.tga")
+		dot:SetBlendMode("ADD")
+		dot:SetVertexColor(0.62, 0.82, 1)
+		return dot
+	end)
+	local tombs = Pool(function()
+		local tomb = lines:CreateTexture(nil, "ARTWORK", nil, 6)
+		tomb:SetTexture(FILES .. "tomb.tga")
+		return tomb
+	end)
+	local pointed, pointedGlow = Strokes("line.tga", 1, "BLEND", front), Strokes("soft.tga", 0, "ADD", front)
+
+	-- A line a little longer than it is, so that there is no gap in a bend.
+	local function Place(line, x1, y1, x2, y2, size, grow)
+		local dx, dy = x2 - x1, y2 - y1
+		local length = math.sqrt(dx * dx + dy * dy)
+		if length < 0.001 then line:Hide() return end
+		local more = (grow or 0) / map.zoom / length
+		line:SetStartPoint("TOPLEFT", canvas, x1 - dx * more, dy * more - y1)
+		line:SetEndPoint("TOPLEFT", canvas, x2 + dx * more, -y2 - dy * more)
+		line:SetThickness(size / map.zoom)
+	end
+
+	local pieces, young = {}, {} -- the lines drawn, and those of them that still lose light
+
+	local function PaintPiece(p, light)
+		local ink, dark = p.ink, Mix(0.62, 1, light)
+		p.core:SetVertexColor(ink[1] * dark, ink[2] * dark, ink[3] * dark, p.flight and 0.55 or 1)
+		if p.glow then
+			p.glow:SetVertexColor(ink[1], ink[2], ink[3], 0.5 * light)
+			p.hot:SetVertexColor(1, 0.98, 0.88, 0.85 * light)
+		end
+	end
+
+	local function LightOf(p)
+		return math.max(OLD + (1 - OLD) * math.exp(-math.max(0, now - p.f) / FADES), 0.8 * map.lit)
+	end
+
+	local function AddPiece(set, i, ink, size, glowing)
+		local s = set.from[i]
+		local p = { f = set.f[i], ink = ink, flight = s.kind == "f", x1 = set.x1[i], y1 = set.y1[i], x2 = set.x2[i], y2 = set.y2[i] }
+		p.size = p.flight and 1.4 or size
+		p.core = cores:Take()
+		if not p.flight then p.edge = edges:Take() end
+		if glowing and not p.flight and (now - p.f < YOUNG or map.lit > 0) then p.glow, p.hot = glows:Take(), hots:Take() end
+		pieces[#pieces + 1] = p
+		return p
+	end
+
+	local function PlacePiece(p)
+		Place(p.core, p.x1, p.y1, p.x2, p.y2, p.size, 1)
+		if p.edge then
+			Place(p.edge, p.x1, p.y1, p.x2, p.y2, p.size + 2.6)
+			p.edge:SetVertexColor(0.08, 0.05, 0.01, 0.55)
+		end
+		if p.glow then
+			Place(p.glow, p.x1, p.y1, p.x2, p.y2, p.size * GLOW, 0.3)
+			Place(p.hot, p.x1, p.y1, p.x2, p.y2, p.size * 0.42, 0.3)
+		end
+		PaintPiece(p, LightOf(p))
+		if p.glow then young[#young + 1] = p end
+	end
+
+	local function InWindow(set, i)
+		local w = window
+		local x1, y1, x2, y2 = set.x1[i], set.y1[i], set.x2[i], set.y2[i]
+		return math.max(x1, x2) > w.left and math.min(x1, x2) < w.right and math.max(y1, y2) > w.top and math.min(y1, y2) < w.bottom
+	end
+
+	-- Whether any of a stretch can be in the window.
+	local function Reaches(s)
+		local w = window
+		return s.land == land and s.right > w.left and s.left < w.right and s.bottom > w.top and s.top < w.bottom
+	end
+
+	local ends = {} -- player id -> the last point drawn of their line: { stretch, x, y }
+
+	-- Draws the lines from the newest back, at most `most`.
+	local function DrawBack(set, last, most, size, mine)
+		local drawn, seen, reaches = 0, {}, {}
+		local cell = map.zoom / CELL
+		for i = last, 1, -1 do
+			local s = set.from[i]
+			if not mine and not ends[s.id] then ends[s.id] = { s, set.x2[i], set.y2[i] } end
+			if reaches[s] == nil then reaches[s] = Reaches(s) end
+			if reaches[s] and InWindow(set, i) then
+				local a = math.floor(set.x1[i] * cell) * 65536 + math.floor(set.y1[i] * cell)
+				local b = math.floor(set.x2[i] * cell) * 65536 + math.floor(set.y2[i] * cell)
+				if not (mine and seen[a] and seen[b]) then
+					seen[a], seen[b] = true, true
+					PlacePiece(AddPiece(set, i, mine and Ink(GOLD) or Ink(ns.ClassColor(ns.db.players[s.id])), size, drawn < GLOWS))
+					drawn = drawn + 1
+					if drawn >= most then return end
+				end
+			end
+		end
+	end
+
+	local ghosts, ghostAt = {}, 0 -- the dots of the walks back from the graveyard, by moment
+
+	local function PlanGhosts()
+		ghosts, ghostAt = {}, 0
+		local n = 0
+		for i = #film.stretches, 1, -1 do
+			local s = film.stretches[i]
+			if s.kind == "g" and s.land == land and s.f <= now + 30 and n < GHOSTS then
+				n = n + 1
+				if s.how ~= "C" then ghosts[#ghosts + 1] = { x = s.x[1], y = s.y[1], f = s.f, tomb = true } end
+				local gap, left = DOT_GAP / map.zoom, 0
+				for k = 2, s.n do
+					local dx, dy = s.x[k] - s.x[k - 1], s.y[k] - s.y[k - 1]
+					local length = math.sqrt(dx * dx + dy * dy)
+					while left < length do
+						local part = left / length
+						ghosts[#ghosts + 1] = { x = s.x[k - 1] + dx * part, y = s.y[k - 1] + dy * part, f = Journey.MomentOf(film, Mix(s.at[k - 1], s.at[k], part)) }
+						left = left + gap
+					end
+					left = left - length
+				end
+			end
+		end
+		table.sort(ghosts, function(a, b) return a.f < b.f end)
+	end
+
+	local function DrawGhosts()
+		while ghosts[ghostAt + 1] and ghosts[ghostAt + 1].f <= now do
+			ghostAt = ghostAt + 1
+			local g = ghosts[ghostAt]
+			local mark = (g.tomb and tombs or dots):Take()
+			local size = (g.tomb and TOMB or DOT) / map.zoom
+			mark:SetSize(size, size)
+			mark:SetPoint("CENTER", canvas, "TOPLEFT", g.x, -g.y)
+		end
+	end
+
+	local mineAt, theirsAt, sizedFor = 0, 0, 1
+
+	local function DrawAll()
+		level_ = Journey.LevelFor(map.zoom)
+		local reach = MARGIN + 0.5
+		window = {
+			left = map.x - width / map.zoom * reach, right = map.x + width / map.zoom * reach,
+			top = map.y - height / map.zoom * reach, bottom = map.y + height / map.zoom * reach,
+		}
+		for _, pool in ipairs({ edges, glows, cores, hots, dots, tombs }) do pool:Clear() end
+		pieces, young, ends = {}, {}, {}
+		local mine, theirs = film.mine[level_], film.theirs[level_]
+		mineAt, theirsAt = Find(mine.f, now, mine.n), Find(theirs.f, now, theirs.n)
+		DrawBack(theirs, theirsAt, THEIRS, 2.5, false)
+		DrawBack(mine, mineAt, MINE, 3.9, true)
+		PlanGhosts()
+		DrawGhosts()
+		sizedFor = map.zoom
+	end
+
+	-- Draws what came since the last frame.
+	local function DrawNew(set, at, size, mine)
+		while at < set.n and set.f[at + 1] <= now do
+			at = at + 1
+			local s = set.from[at]
+			if not mine then ends[s.id] = { s, set.x2[at], set.y2[at] } end
+			if Reaches(s) and InWindow(set, at) then PlacePiece(AddPiece(set, at, mine and Ink(GOLD) or Ink(ns.ClassColor(ns.db.players[s.id])), size, true)) end
+		end
+		return at
+	end
+
+	local function Outside()
+		local w = window
+		return map.x - width / 2 / map.zoom < w.left or map.x + width / 2 / map.zoom > w.right
+			or map.y - height / 2 / map.zoom < w.top or map.y + height / 2 / map.zoom > w.bottom
+	end
+
+	local function Resize()
+		if math.abs(map.zoom / sizedFor - 1) < 0.04 then return end
+		sizedFor = map.zoom
+		for _, p in ipairs(pieces) do
+			local size = p.size / map.zoom
+			p.core:SetThickness(size)
+			if p.edge then p.edge:SetThickness((p.size + 2.6) / map.zoom) end
+			if p.glow then
+				p.glow:SetThickness(size * GLOW)
+				p.hot:SetThickness(size * 0.42)
+			end
+		end
+		for i = 1, dots.used do dots.all[i]:SetSize(DOT / map.zoom, DOT / map.zoom) end
+		for i = 1, tombs.used do tombs.all[i]:SetSize(TOMB / map.zoom, TOMB / map.zoom) end
+	end
+
+	-- Draws the lines up to a moment. `again` draws everything anew.
+	local litAt, turn = 0, 0
+	function map:DrawLines(f, again)
+		local back = f < now
+		now = f
+		local mine = film.mine[level_]
+		local leap = mine.f[mineAt + 150] and mine.f[mineAt + 150] <= f
+		-- Lines drawn before the end get their glow back for the finale.
+		local lights = self.lit > 0 and litAt == 0 or self.lit == 0 and litAt > 0
+		if again or back or leap or lights or #pieces > 1.4 * (MINE + THEIRS) or not window or Journey.LevelFor(self.zoom) ~= level_ or Outside() then
+			DrawAll()
+		else
+			mineAt = DrawNew(mine, mineAt, 3.9, true)
+			theirsAt = DrawNew(film.theirs[level_], theirsAt, 2.5, false)
+			DrawGhosts()
+			Resize()
+			turn = turn % TURNS + 1
+			local kept = {}
+			for i, p in ipairs(young) do
+				if now - p.f < YOUNG or self.lit > 0 then
+					if i % TURNS + 1 == turn then PaintPiece(p, LightOf(p)) end
+					kept[#kept + 1] = p
+				else
+					p.glow:Hide()
+					p.hot:Hide()
+					PaintPiece(p, OLD)
+				end
+			end
+			young = kept
+		end
+		litAt = self.lit
+		lines:SetAlpha((1 - 0.35 * self.spirit) * self.dimmed)
+		moving:Clear()
+		movingGlow:Clear()
+	end
+
+	-- The end of a line, from the last point drawn to where someone is now.
+	function map:DrawEnd(s, x, y, ink, size)
+		local fromX, fromY = s.x[1], s.y[1]
+		if s.id then
+			local last = ends[s.id]
+			if last and last[1].t == s.t then fromX, fromY = last[2], last[3] end
+		else
+			local mine = film.mine[level_]
+			if mineAt > 0 and mine.from[mineAt] == s then fromX, fromY = mine.x2[mineAt], mine.y2[mineAt] end
+		end
+		if s.kind == "f" then size = 1.4 end
+		local glow, core, hot = movingGlow:Take(), moving:Take(), moving:Take()
+		Place(core, fromX, fromY, x, y, size, 1)
+		core:SetVertexColor(ink[1], ink[2], ink[3], 1)
+		Place(glow, fromX, fromY, x, y, size * GLOW, 1.2)
+		glow:SetVertexColor(ink[1], ink[2], ink[3], 0.5)
+		Place(hot, fromX, fromY, x, y, size * 0.42, 1)
+		hot:SetVertexColor(1, 0.98, 0.88, 0.85)
+	end
+
+	-- A part of the tail behind a dot.
+	function map:DrawTail(x1, y1, x2, y2, ink, light)
+		local line = movingGlow:Take()
+		Place(line, x1, y1, x2, y2, 3 + 5 * light)
+		line:SetVertexColor(ink[1], ink[2], ink[3], light)
+	end
+
+	-- The full way of the person you point at: a list of stretches, or nil for nobody.
+	function map:DrawPointed(ways, t, ink)
+		pointed:Clear()
+		pointedGlow:Clear()
+		self.dimmed = ways and 0.55 or 1
+		if not ways then return end
+		for _, s in ipairs(ways) do
+			local x, y = s.x[1], s.y[1]
+			for i = 2, s.n do
+				local over_ = s.at[i] > t
+				local toX, toY = s.x[i], s.y[i]
+				if over_ then toX, toY = Journey.PlaceAt(s, t) end
+				local dx, dy = toX - x, toY - y
+				if pointed.used < 600 and (dx * dx + dy * dy) * self.zoom * self.zoom > 4 or over_ then
+					local line, glow = pointed:Take(), pointedGlow:Take()
+					Place(line, x, y, toX, toY, 3.4, 1)
+					line:SetVertexColor(Mix(ink[1], 1, 0.35), Mix(ink[2], 1, 0.35), Mix(ink[3], 1, 0.35), 1)
+					Place(glow, x, y, toX, toY, 18)
+					glow:SetVertexColor(ink[1], ink[2], ink[3], 0.6)
+					x, y = toX, toY
+				end
+				if over_ then break end
+			end
+		end
+	end
+
+	function map:SetFilm(to)
+		film, window, now = to, nil, 0
+	end
+
+	return map
+end

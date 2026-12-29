@@ -1,0 +1,935 @@
+-- The Journey tab: plays the film of your way over the map, with the signs of what
+-- happened, the people with you, and the slider below. Journey.lua makes the film and
+-- JourneyMap.lua draws the map and the lines.
+local _, ns = ...
+local Journey, Look, ui = ns.Journey, ns.Look, ns.ui
+local Color, Ink = Look.Color, Journey.Ink
+local FILES, PARTY = Journey.FILES, Journey.PARTY
+
+local WIDTH, HEIGHT = Journey.WIDTH, 490
+local SPEEDS = { 0.5, 1, 2, 4 }
+local BAR = 560          -- width of the slider
+local HILLS = 80         -- columns of the hill that shows how many were with you
+local CROWDED = 24       -- pixels between two signs on the map, and SLIDER_GAP on the slider
+local SLIDER_GAP = 17
+local REACH = 9          -- pixels around a dot in which you point at it
+local NAMES = 6          -- names shown for a raid
+local LINGER = 0.5       -- seconds a card stays after the film went on
+local WAY_BACK = 4 * 3600 -- seconds of someone's way shown when you point at them
+local SPIRIT = { 0.62, 0.82, 1 }
+
+local ICON = { v = "skull", D = "skull", k = "swords", run = "gate" }
+local SIZE = { v = 24, k = 26, run = 26, met = 24, D = 15 }
+
+local RANGES = {
+	{ "all", "Whole journey" }, { 30, "Last 30 days" }, { 7, "Last 7 days" }, { "day", "Last day played" },
+}
+
+local journey, film, map -- the page, the film it plays and its map
+
+local function Near(from, to, rate, elapsed) return to + (from - to) * math.exp(-rate * elapsed) end
+local function Clamp(n, least, most) return math.max(least, math.min(most, n)) end
+
+local function Picture(parent, layer, file, size, sub)
+	local texture = parent:CreateTexture(nil, layer, nil, sub)
+	if file then texture:SetTexture(FILES .. file .. ".tga") end
+	if size then texture:SetSize(size, size) end
+	return texture
+end
+
+local function Place(region, x, y) region:SetPoint("CENTER", map.view, "TOPLEFT", x, -y) end
+
+local function CursorOn(frame)
+	local x, y = GetCursorPosition()
+	local scale = frame:GetEffectiveScale()
+	return x / scale - frame:GetLeft(), frame:GetTop() - y / scale
+end
+
+-- "5 January", for a time.
+local function DayName(t) return (date("%d %B", t):gsub("^0", "")) end
+
+-- Words -----------------------------------------------------------------------------------
+
+-- "with Roland Ironvale, Anna Lake and 3 others", or nil.
+local function WithText(run)
+	local n = #run.players
+	if n == 0 then return nil end
+	local names = {}
+	for i = 1, math.min(n, n == 3 and 3 or 2) do names[i] = ns.ColorName(run.players[i]) end
+	local left = n - #names
+	if left > 0 then return "with " .. table.concat(names, ", ") .. " and " .. ns.Count(left, "other") end
+	local last = table.remove(names)
+	return "with " .. (#names > 0 and table.concat(names, ", ") .. " and " .. last or last)
+end
+
+local function RunFacts(run) return table.concat({ ns.Duration(run), WithText(run) }, ", ") end
+
+-- The two lines of a sign's card.
+local function CardText(e)
+	local place = ns.PlaceText(e.place)
+	if e.kind == "run" then return ns.RunTitle(e.run), RunFacts(e.run) end
+	if e.kind == "D" then return Color(Look.AGAINST, e.text or "You died"), place end
+	if e.kind == "v" then return ns.ColorName(e.id) .. Color(Look.AGAINST, " killed you"), place end
+	if e.kind == "k" then return Color(Look.GOLD, "You killed ") .. ns.ColorName(e.id), place end
+	local p = ns.db.players[e.id]
+	return Color(Look.GOLD, "You met ") .. ns.ColorName(e.id), ns.WhoText(p)
+end
+
+local function AddPerson(id)
+	GameTooltip:AddLine(ns.ColorName(id))
+	GameTooltip:AddLine(ns.WhoText(ns.db.players[id]), 1, 1, 1)
+	local with = ns.Together(id)
+	if with then GameTooltip:AddLine(Color(Look.GRAY, "Together: " .. with)) end
+end
+
+local function AddRun(e)
+	GameTooltip:AddLine(ns.RunTitle(e.run))
+	local visits = e.visits
+	if #visits > 1 then GameTooltip:AddLine(ns.Count(#visits, "visit") .. ", the latest first", 1, 1, 1) end
+	for i = #visits, math.max(1, #visits - 4), -1 do
+		local run = visits[i].run
+		GameTooltip:AddLine(Color("ffffff", ns.When(run.start) .. ", " .. RunFacts(run)))
+		if #run.bosses > 0 then GameTooltip:AddLine(Color(Look.GRAY, "Defeated: " .. table.concat(run.bosses, ", ")), 1, 1, 1, true) end
+	end
+end
+
+local function ShowSign(sign)
+	local e = sign.event
+	GameTooltip:SetOwner(sign, "ANCHOR_RIGHT")
+	if e.kind == "run" then
+		AddRun(e)
+	else
+		local title, sub = CardText(e)
+		if e.kind == "met" then AddPerson(e.id) else GameTooltip:AddLine(title) end
+		if sub and e.kind ~= "met" then GameTooltip:AddLine(sub, 1, 1, 1) end
+		local place = e.kind == "met" and ns.PlaceText(e.place)
+		GameTooltip:AddLine(Color(Look.GRAY, (e.kind == "met" and "First met " or "") .. ns.When(e.t) .. (place and ", " .. place or "")))
+	end
+	if e.kind ~= "D" then GameTooltip:AddLine(Color(Look.GRAY, e.kind == "run" and "Click for who was there" or "Click for their entry")) end
+	GameTooltip:Show()
+end
+
+local function OpenSign(sign)
+	local e = sign.event
+	if e.kind == "run" then
+		ns.OpenRun(e.visits[#e.visits].runId, "who")
+	elseif e.kind ~= "D" then
+		ns.OpenPerson(e.id)
+	end
+end
+
+-- Signs on the map ---------------------------------------------------------------------------
+
+-- A class icon is cut round; its ring is on top.
+local function RoundIcon(frame, size)
+	local icon = Picture(frame, "ARTWORK", nil, size)
+	icon:SetPoint("CENTER")
+	local mask = frame:CreateMaskTexture()
+	mask:SetTexture(FILES .. "dot.tga", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	mask:SetAllPoints(icon)
+	return icon, mask
+end
+
+local function MakeSign()
+	local sign = CreateFrame("Button", nil, map.over)
+	sign.icon = Picture(sign, "ARTWORK")
+	sign.icon:SetPoint("CENTER")
+	sign.round, sign.mask = RoundIcon(sign, 19)
+	sign.round:AddMaskTexture(sign.mask)
+	sign.face = Picture(sign, "OVERLAY", "face")
+	sign.face:SetPoint("CENTER")
+	sign.count = sign:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	sign.count:SetPoint("BOTTOMLEFT", sign, "BOTTOMRIGHT", -8, -2)
+	sign.name = sign:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	sign.name:SetPoint("RIGHT", sign, "LEFT", -1, 0)
+	sign:SetScript("OnEnter", ShowSign)
+	sign:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	sign:SetScript("OnClick", OpenSign)
+	return sign
+end
+
+local function FillSign(sign, e)
+	sign.event = e
+	local size, met = SIZE[e.kind], e.kind == "met"
+	sign:SetSize(size, size)
+	sign.face:SetSize(size, size)
+	sign.icon:SetSize(size, size)
+	sign.icon:SetShown(not met)
+	sign.round:SetShown(met)
+	sign.face:SetShown(met)
+	if met then
+		Look.SetClassIcon(sign.round, ns.db.players[e.id])
+	else
+		sign.icon:SetTexture(FILES .. ICON[e.kind] .. ".tga")
+	end
+end
+
+-- What a sign is called when the whole journey is lit up.
+local function SignName(e)
+	if e.kind == "run" then return Color(Look.PLACE.ink, e.run.name) end
+	if e.kind == "D" then return "" end
+	return Color(ns.ClassColor(ns.db.players[e.id]), ns.db.players[e.id].name:match("^%S+"))
+end
+
+local signs -- the pool of signs, see Journey.Pool
+
+-- Takes the place at x, y in pixels, unless something is there already.
+local function TakeSpot(taken, x, y, gapX, gapY)
+	local column, row = math.floor(x / gapX), math.floor(y / gapY)
+	for i = column - 1, column + 1 do
+		for k = row - 1, row + 1 do
+			local other = taken[i * 1000 + k]
+			if other and math.abs(other[1] - x) < gapX and math.abs(other[2] - y) < gapY then return false end
+		end
+	end
+	taken[column * 1000 + row] = { x, y }
+	return true
+end
+
+-- Chooses the signs that have room, the most important first.
+local function ChooseSigns()
+	signs:Clear()
+	local taken, named, zoom = {}, {}, map.zoom
+	for _, e in ipairs(film.ranked) do
+		if e.f <= journey.f and e.land == map:Land() and TakeSpot(taken, e.x * zoom, e.y * zoom, CROWDED, CROWDED) then
+			local sign = signs:Take()
+			FillSign(sign, e)
+			local visits = 0
+			for _, visit in ipairs(e.visits or {}) do if visit.f <= journey.f then visits = visits + 1 end end
+			sign.count:SetText(visits > 1 and "x" .. visits or "")
+			sign.name:SetText(map.lit > 0 and TakeSpot(named, e.x * zoom, e.y * zoom, 96, 20) and SignName(e) or "")
+		end
+	end
+	journey.signsAt = { next = journey.nextEvent, zoom = zoom, land = map:Land(), lit = map.lit > 0 }
+end
+
+local function PlaceSigns(current)
+	local at = journey.signsAt
+	if not at or at.next ~= journey.nextEvent or at.land ~= map:Land() or at.lit ~= (map.lit > 0) or math.abs(map.zoom / at.zoom - 1) > 0.05 then
+		ChooseSigns()
+	end
+	for i = 1, signs.used do
+		local sign = signs.all[i]
+		local e = sign.event
+		Place(sign, map:ToScreen(e.x, e.y))
+		-- One that just appeared starts large.
+		local age = journey.clock - (e.shownAt or -9)
+		local size = SIZE[e.kind] * (e == current and 1.25 or 1) * (1 + 0.8 * math.max(0, 1 - age / 0.35))
+		sign:SetSize(size, size)
+		sign.icon:SetSize(size, size)
+		sign.round:SetSize(size * 0.8, size * 0.8)
+		sign.face:SetSize(size, size)
+	end
+end
+
+-- Rings and words that rise from a place and fade, in journey.pops ----------------------------------------------
+
+local function Pop(x, y, land, ink, text)
+	local free
+	for _, pop in ipairs(journey.pops) do if not pop.age then free = pop break end end
+	if not free then
+		free = { ring = Picture(map.over, "OVERLAY", "ring"), text = map.over:CreateFontString(nil, "OVERLAY", "GameFontHighlight") }
+		free.ring:SetBlendMode("ADD")
+		journey.pops[#journey.pops + 1] = free
+	end
+	free.x, free.y, free.land, free.age = x, y, land, 0
+	free.ring:SetVertexColor(ink[1], ink[2], ink[3])
+	free.text:SetText(text or "")
+	free.ring:Show()
+	free.text:Show()
+end
+
+local function DrawPops(elapsed)
+	for _, pop in ipairs(journey.pops) do
+		if pop.age then
+			pop.age = pop.age + elapsed
+			if pop.age > 1.8 or pop.land ~= map:Land() then
+				pop.age = nil
+				pop.ring:Hide()
+				pop.text:Hide()
+			else
+				local x, y = map:ToScreen(pop.x, pop.y)
+				local size = 14 + 46 * math.min(1, pop.age / 0.8)
+				pop.ring:SetSize(size, size)
+				pop.ring:SetAlpha(math.max(0, 1 - pop.age / 0.8))
+				Place(pop.ring, x, y)
+				Place(pop.text, x, y + 24 - pop.age * 6)
+				pop.text:SetAlpha(math.min(1, (1.8 - pop.age) * 2))
+			end
+		end
+	end
+end
+
+local function DropPops()
+	for _, pop in ipairs(journey.pops) do
+		pop.age = nil
+		pop.ring:Hide()
+		pop.text:Hide()
+	end
+end
+
+-- People with you --------------------------------------------------------------------------------
+
+local function MakeDot()
+	local dot = { glow = Picture(map.over, "BACKGROUND", "glow"), rim = Picture(map.over, "BORDER", "dot"), core = Picture(map.over, "ARTWORK", "dot") }
+	dot.glow:SetBlendMode("ADD")
+	dot.rim:SetVertexColor(0.05, 0.03, 0.02)
+	function dot:SetShown(shown)
+		self.glow:SetShown(shown)
+		self.rim:SetShown(shown)
+		self.core:SetShown(shown)
+	end
+	function dot:Show() self:SetShown(true) end
+	function dot:Hide() self:SetShown(false) end
+	return dot
+end
+
+local dots, skulls
+
+local function DrawDot(x, y, ink, size, light, ghost)
+	local dot = dots:Take()
+	for part, wide in pairs({ glow = size * 4, rim = size + 3, core = size }) do
+		dot[part]:SetSize(wide, wide)
+		Place(dot[part], x, y)
+	end
+	if ghost then ink = SPIRIT end
+	dot.glow:SetVertexColor(ink[1], ink[2], ink[3], 0.55 * light)
+	dot.rim:SetAlpha((ghost and 0.3 or 0.9) * light)
+	dot.core:SetVertexColor(ink[1], ink[2], ink[3], (ghost and 0.6 or 1) * light)
+end
+
+-- Draws everyone the game told the place of at the time, and notes them in journey.here:
+-- { id, x, y (on the screen), full }.
+local function DrawOthers(t)
+	dots:Clear()
+	skulls:Clear()
+	local here = {}
+	journey.here = here
+	local tail = math.min(20, film.rate * 0.15)
+	for id in pairs(film.others) do
+		local s, o, before = Journey.OtherAt(film, id, t)
+		if s and s.land == map:Land() then
+			local mapX, mapY = Journey.PlaceAt(s, t)
+			local x, y = map:ToScreen(mapX, mapY)
+			local ink, ghost = Ink(ns.ClassColor(ns.db.players[id])), s.kind == "g"
+			local light = journey.hovered and journey.hovered ~= id and 0.45 or 1
+			here[#here + 1] = { id = id, x = x, y = y, full = o.full, mapX = mapX, mapY = mapY }
+			if o.full and not ghost then
+				map:DrawEnd(s, mapX, mapY, ink, 2.5)
+			elseif not ghost then
+				local toX, toY = mapX, mapY
+				for k = 1, 4 do
+					local fromX, fromY = Journey.PlaceAt(s, t - k * tail)
+					map:DrawTail(fromX, fromY, toX, toY, ink, (0.6 - 0.13 * k) * light)
+					toX, toY = fromX, fromY
+				end
+			end
+			DrawDot(x, y, ink, (o.full or id == journey.hovered) and 7 or 5, light, ghost)
+			if ghost and s.how ~= "C" and before and before.stretch then
+				local skull = skulls:Take()
+				Place(skull, map:ToScreen(before.stretch.x[before.stretch.n], before.stretch.y[before.stretch.n]))
+			end
+		end
+	end
+end
+
+-- Says who left your party when their line ends before yours does.
+local function NoteLeavers(s, t)
+	local now = {}
+	for _, h in ipairs(journey.here) do if h.full then now[h.id] = h end end
+	if #journey.here <= PARTY and s.stop - t > 60 then
+		for id, h in pairs(journey.was) do
+			if not now[id] then
+				Pop(h.mapX, h.mapY, map:Land(), Ink(ns.ClassColor(ns.db.players[id])), "You and " .. ns.ColorName(id) .. " part ways")
+			end
+		end
+	end
+	journey.was = now
+end
+
+-- The names at the top right.
+local function ListPeople(t)
+	local ids, known = {}, {}
+	for _, h in ipairs(journey.here) do
+		ids[#ids + 1] = h.id
+		if h.full then known[#known + 1] = h.id end
+	end
+	local party = Journey.PartyAt(film, t)
+	-- In a dungeon, or where the game told no places, the shared run knows who was there.
+	if #ids == 0 and party then ids, known = party.players, #party.players <= PARTY and party.players or {} end
+	local function ByName(a, b) return ns.db.players[a].name < ns.db.players[b].name end
+	known = { unpack(known) }
+	table.sort(known, ByName)
+	local raid = #ids > PARTY
+	local out = { #ids > 0 and Color(Look.GOLD, raid and "Raid: " .. #ids + 1 .. " people" or "With you") or nil }
+	for i = 1, math.min(NAMES, #known) do
+		out[#out + 1] = ns.ColorName(known[i]) .. " " .. Look.Icon(ns.db.players[known[i]].class or "unknown", 14)
+	end
+	local others = #ids - math.min(NAMES, #known)
+	if raid and #known > 0 and others > 0 then out[#out + 1] = Color(Look.GRAY, "and " .. ns.Count(others, "other")) end
+	journey.people:SetText(table.concat(out, "\n"))
+end
+
+-- Pointing at a dot: the film waits, and shows who it is and the whole of their way.
+local function PointAt(t)
+	local found
+	if map.view:IsMouseOver() and not journey.pan and #journey.here > 0 then
+		local x, y = CursorOn(map.view)
+		local best = REACH * REACH
+		for _, h in ipairs(journey.here) do
+			local dx, dy = h.x - x, h.y - y
+			if dx * dx + dy * dy < best then best, found = dx * dx + dy * dy, h end
+		end
+	end
+	local id = found and found.id
+	if id == journey.hovered and (not id or journey.hoveredZoom == map.zoom) then return end
+	if id ~= journey.hovered then
+		if id then
+			GameTooltip:SetOwner(map.view, "ANCHOR_CURSOR")
+			AddPerson(id)
+			GameTooltip:Show()
+		else
+			GameTooltip:Hide()
+		end
+	end
+	journey.hovered, journey.hoveredZoom, journey.stale = id, map.zoom, true
+	map:DrawPointed(id and Journey.WayOf(film, id, t - WAY_BACK, t, map:Land()), t, id and Ink(ns.ClassColor(ns.db.players[id])))
+end
+
+-- You -----------------------------------------------------------------------------------------------
+
+-- While the film stops at a sign, the sign stands for you.
+local function DrawYou(x, y, s, atSign)
+	local screenX, screenY = map:ToScreen(x, y)
+	local spirit, clock = map.spirit, journey.clock
+	local aheadX, aheadY, _, ahead = Journey.At(film, journey.f + 0.06)
+	local dx, dy = aheadX - x, aheadY - y
+	if ahead == s and dx * dx + dy * dy > 0.0001 then journey.heading = math.atan2(-dx, -dy) end
+	local you = journey.you
+	you.arrow:SetRotation(journey.heading)
+	you.arrow:SetAlpha(atSign and 0 or 1 - spirit)
+	local size = Near(34, 58, 1, spirit) + 5 * math.sin(clock * 3)
+	you.glow:SetSize(size * 1.5, size * 1.5)
+	you.light:SetSize(size * 0.55, size * 0.55)
+	you.light:SetAlpha(spirit)
+	you.glow:SetVertexColor(1 - 0.38 * spirit, 0.83 - 0.01 * spirit, 0.37 + 0.63 * spirit, 0.5 + 0.4 * spirit)
+	for _, part in ipairs({ you.arrow, you.glow, you.light }) do Place(part, screenX, screenY) end
+	if s.kind ~= "g" then map:DrawEnd(s, x, y, Ink("ffd45e"), 3.9) end
+end
+
+-- Camera ------------------------------------------------------------------------------------------------
+
+-- What the view should show: the way a little back and ahead, or all of it at the end.
+local function Aim(x, y)
+	local left, right, top, bottom = x, x, y, y
+	local function Include(atX, atY)
+		left, right, top, bottom = math.min(left, atX), math.max(right, atX), math.min(top, atY), math.max(bottom, atY)
+	end
+	local land = map:Land()
+	if journey.f > film.walked then
+		local bounds = film.bounds[land]
+		Include(bounds.left, bounds.top)
+		Include(bounds.right, bounds.bottom)
+	else
+		for step = -2, 6 do
+			local atX, atY, _, s = Journey.At(film, Clamp(journey.f + step * 0.5, 0, film.walked))
+			if s.land == land then Include(atX, atY) end
+		end
+	end
+	return (left + right) / 2, (top + bottom) / 2, math.min(WIDTH * 0.62 / math.max(1, right - left), HEIGHT * 0.55 / math.max(1, bottom - top))
+end
+
+local function MoveCamera(x, y, elapsed, snap)
+	if not journey.follow then return map:Look(map.x, map.y, map.zoom) end
+	local toX, toY, zoom = Aim(x, y)
+	zoom = Clamp(zoom, map:Least(), map:Most())
+	if not snap then
+		toX, toY = Near(map.x, toX, 2.2, elapsed), Near(map.y, toY, 2.2, elapsed)
+		zoom = math.exp(Near(math.log(map.zoom), math.log(zoom), 1.6, elapsed))
+	end
+	map:Look(toX, toY, zoom)
+end
+
+local function StopFollowing()
+	journey.follow = false
+	journey.stale = true
+	journey.followButton:Show()
+end
+
+-- Title and names of the zones ----------------------------------------------------------------------------
+
+local function NameZones()
+	local names = journey.zones
+	names:Clear()
+	for _, zone in ipairs(map:Zones()) do
+		local x, y = map:ToScreen(zone.x + zone.width / 2, zone.y + zone.height / 2)
+		local underTitle = y < 74 and math.abs(x - WIDTH / 2) < 190
+		if zone.width * map.zoom > 90 and x > -60 and x < WIDTH + 60 and y > 0 and y < HEIGHT and not underTitle then
+			local name = names:Take()
+			if name.said ~= zone.name then
+				name.said = zone.name
+				name:SetText(zone.name)
+			end
+			Place(name, x, y)
+		end
+	end
+end
+
+local function WriteTitle(x, y, t, s, current)
+	local land = map:Land()
+	local info = C_Map.GetMapInfoAtPosition(land.map, x / WIDTH, y / land.height)
+	local place = current and current.kind == "run" and current.run.name or info and info.name or ""
+	local ghost = s.kind == "g"
+	journey.title:SetText(ghost and Color("cfe6ff", place) or place)
+	local level = Journey.LevelAt(film, t)
+	journey.day:SetText(ghost and Color("a9d0ff", "Walking back from the graveyard") or DayName(t) .. (level and ", level " .. level or ""))
+end
+
+local function DrawCard(current, elapsed)
+	local card = journey.card
+	if current and current ~= card.event then
+		card.event, card.age = current, 0
+		local title, sub = CardText(current)
+		card.title:SetText(title)
+		card.sub:SetText(sub or "")
+		card:SetSize(math.max(card.title:GetStringWidth(), card.sub:GetStringWidth()) + 22, sub and 42 or 26)
+	elseif not current then
+		card.event = nil
+	end
+	card:SetShown(current ~= nil)
+	if not current then return end
+	card.age = card.age + elapsed
+	card:SetAlpha(math.min(1, card.age * 6))
+	local x, y = map:ToScreen(current.x, current.y)
+	local right = x + 22 + card:GetWidth() < WIDTH - 8
+	card:ClearAllPoints()
+	card:SetPoint(right and "LEFT" or "RIGHT", map.view, "TOPLEFT", x + (right and 22 or -22), -Clamp(y, 80, HEIGHT - 30))
+end
+
+-- Slider -----------------------------------------------------------------------------------------------------
+
+local function SliderX(f) return f / film.length * BAR end
+
+-- What stays the same while the film plays: dates, signs and the hill.
+local function FillSlider()
+	local bar = journey.bar
+	bar.icons:Clear()
+	local taken = {}
+	for _, e in ipairs(film.ranked) do
+		for _, visit in ipairs(e.visits or { e }) do
+			local x = SliderX(visit.f)
+			if visit.stops and TakeSpot(taken, x, 0, SLIDER_GAP, 1) then
+				local icon = bar.icons:Take()
+				icon.event = visit
+				FillSign(icon, visit)
+				icon:SetSize(15, 15)
+				icon.icon:SetSize(15, 15)
+				icon.round:SetSize(12, 12)
+				icon.face:SetSize(15, 15)
+				icon:SetPoint("CENTER", bar, "LEFT", x, 19)
+			end
+		end
+	end
+	local way = film.way
+	local oneDay = DayName(way.t[1]) == DayName(way.t[#way.t])
+	local last
+	for i, label in ipairs(bar.labels) do
+		local _, _, t = Journey.At(film, film.walked * (i - 1) / (#bar.labels - 1))
+		local text = oneDay and date("%H:%M", t) or (date("%d %b", t):gsub("^0", ""))
+		label:SetText(text ~= last and Color(Look.GRAY, text) or "")
+		last = text
+	end
+	for i, hill in ipairs(bar.hills) do
+		local x, y, t, s = Journey.At(film, (i - 0.5) / HILLS * film.length)
+		local n = Journey.CountAt(film, t)
+		hill:SetShown(n > 0 or s.kind == "g")
+		hill:SetHeight(n > 0 and 2 + 1.6 * math.log(1 + n) or 2)
+		Look.Paint(hill, s.kind == "g" and "8fc4ff" or n > PARTY and "ffb347" or "9fd873", 0.85)
+	end
+end
+
+local function DrawSlider(ghost)
+	local bar = journey.bar
+	local x = SliderX(journey.f)
+	bar.fill:SetWidth(math.max(1, x))
+	bar.knob:SetPoint("CENTER", bar, "LEFT", x, 0)
+	bar.knob:SetVertexColor(ghost and 0.6 or 1, ghost and 0.82 or 0.84, ghost and 1 or 0.4)
+	for i = 1, bar.icons.used do
+		local icon = bar.icons.all[i]
+		icon:SetAlpha(icon.event.f <= journey.f and 1 or 0.45)
+	end
+end
+
+-- Playing ---------------------------------------------------------------------------------------------------------
+
+local function SetPlaying(playing)
+	journey.playing = playing
+	journey.play.icon:SetTexture(FILES .. (playing and "pause" or "play") .. ".tga")
+end
+
+local function Seek(f)
+	journey.f = Clamp(f, 0, film.length)
+	journey.nextEvent = nil
+	journey.snap, journey.stale = true, true
+	journey.was = {}
+	DropPops()
+end
+
+-- What has begun since the last frame: a ring for each, and a word for a new level.
+local function NoteEvents(events, next_, f, ring)
+	while events[next_] and events[next_].f <= f do
+		ring(events[next_])
+		next_ = next_ + 1
+	end
+	return next_
+end
+
+local function RingEvent(e)
+	e.shownAt = journey.clock
+	Pop(e.x, e.y, e.land, Ink((e.kind == "v" or e.kind == "D") and "ff5a40" or e.kind == "k" and "ffffff" or e.kind == "run" and "7fb4ff" or ns.ClassColor(ns.db.players[e.id])))
+end
+
+local function RingLevel(l)
+	if l.land then Pop(l.x, l.y, l.land, Ink(Look.GOLD), Color(Look.GOLD, "Level " .. l.level)) end
+end
+
+local function Catch(f)
+	local function Skip() end
+	if journey.nextEvent then
+		journey.nextEvent = NoteEvents(film.events, journey.nextEvent, f, RingEvent)
+		journey.nextLevel = NoteEvents(film.levels, journey.nextLevel, f, RingLevel)
+	else -- after a leap nothing rings
+		journey.nextEvent = NoteEvents(film.events, 1, f, Skip)
+		journey.nextLevel = NoteEvents(film.levels, 1, f, Skip)
+	end
+end
+
+-- The event the film stops for, or just did.
+local function Current(f)
+	for i = journey.nextEvent - 1, math.max(1, journey.nextEvent - 5), -1 do
+		local e = film.events[i]
+		if e.stops then return f <= math.min(film.walked, e.f + film.hold + LINGER) and e.land == map:Land() and e or nil end
+	end
+end
+
+local function Draw(elapsed)
+	local snap = journey.snap
+	journey.snap = false
+	local f = journey.f
+	local x, y, t, s = Journey.At(film, f)
+	if s.land ~= map:Land() then
+		map:SetLand(s.land)
+		snap = true
+		journey.was = {}
+	end
+	Catch(f)
+	local lit = Clamp((f - film.walked) / 1.1, 0, 1)
+	map.lit = lit
+	local spirit = s.kind == "g" and f < film.walked and 1 or 0
+	map.spirit = snap and spirit or Near(map.spirit, spirit, 5, elapsed)
+	if math.abs(map.spirit - spirit) < 0.01 then map.spirit = spirit end
+	map:PaintSpirit()
+	MoveCamera(x, y, elapsed, snap)
+	map:DrawLines(f, snap)
+	DrawOthers(t)
+	NoteLeavers(s, t)
+	local current = Current(f)
+	DrawYou(x, y, s, current and f < current.f + film.hold)
+	PlaceSigns(current)
+	DrawCard(current, elapsed)
+	NameZones()
+	DrawSlider(s.kind == "g")
+	journey.wrote = journey.wrote + elapsed
+	if snap or journey.wrote > 0.15 then
+		journey.wrote = 0
+		WriteTitle(x, y, t, s, current)
+		ListPeople(t)
+	end
+	journey.t = t
+end
+
+local function DragMap()
+	local pan = journey.pan
+	local x, y = CursorOn(map.view)
+	if not pan.moved and math.abs(x - pan.x) + math.abs(y - pan.y) < 4 then return end
+	pan.moved = true
+	StopFollowing()
+	map:Look(map.x - (x - pan.x) / map.zoom, map.y - (y - pan.y) / map.zoom, map.zoom)
+	pan.x, pan.y = x, y
+end
+
+local function OnUpdate(_, elapsed)
+	if not film then return end
+	elapsed = math.min(elapsed, 0.1)
+	journey.clock = journey.clock + elapsed
+	if journey.pan then DragMap() end
+	if journey.sliding then
+		local f = CursorOn(journey.bar) / BAR * film.length
+		if f ~= journey.f then Seek(f) end
+	elseif journey.playing and not journey.hovered then
+		journey.f = math.min(film.length, journey.f + elapsed * SPEEDS[journey.speed])
+		if journey.f >= film.length then SetPlaying(false) end
+		journey.stale = true
+	end
+	-- A still picture is not drawn again.
+	if journey.stale then
+		journey.stale = false
+		Draw(elapsed)
+	end
+	DrawPops(elapsed)
+	PointAt(journey.t)
+end
+
+-- The film --------------------------------------------------------------------------------------------------------------
+
+-- The time the chosen range begins.
+local function RangeStart(paths)
+	local range = journey.range
+	if range == "all" then return 0 end
+	if range ~= "day" then return time() - range * 86400 end
+	local last = date("*t", tonumber(paths[#paths]:match("^%d+")))
+	return time({ year = last.year, month = last.month, day = last.day, hour = 0 })
+end
+
+-- What the page needs of a new film: the signs by importance, and how far the way goes on
+-- each continent.
+local function Prepare(new)
+	new.ranked = {}
+	for i, e in ipairs(new.signs) do new.ranked[i] = e end
+	table.sort(new.ranked, function(a, b)
+		if a.weight ~= b.weight then return a.weight > b.weight end
+		return a.f > b.f
+	end)
+	new.bounds = {}
+	local way = new.way
+	for i, s in ipairs(way.from) do
+		local b = new.bounds[s.land]
+		local x, y = way.x[i], way.y[i]
+		if b then
+			b.left, b.right, b.top, b.bottom = math.min(b.left, x), math.max(b.right, x), math.min(b.top, y), math.max(b.bottom, y)
+		else
+			new.bounds[s.land] = { left = x, right = x, top = y, bottom = y }
+		end
+	end
+end
+
+local function ShowHint(text)
+	journey.hint:SetText(text or "")
+	journey.map:SetShown(text == nil)
+	journey.controls:SetShown(text == nil)
+end
+
+-- Makes the film anew. It goes on at the time it was at, or starts from the beginning.
+local function Load(keep)
+	local at = keep and journey.t or nil
+	local playing = not at or journey.playing
+	film, journey.hovered = nil, nil
+	map:DrawPointed(nil)
+	local paths = ns.AllPaths()["c" .. journey.char]
+	if not paths then
+		return ShowHint(ns.db.settings.paths and "Your journey starts here.\n\nWalk around in the open world for a while, then come back to watch it."
+			or "Your ways are not being saved.\n\nTurn on \"Save where I go\" under Options, the gear at the top right.")
+	end
+	ShowHint("Loading...")
+	Journey.Make(journey.char, RangeStart(paths), function(new)
+		if not new then return ShowHint("You did not walk anywhere in this time.") end
+		Prepare(new)
+		film = new
+		journey.film = new
+		map:SetFilm(new)
+		ShowHint(nil)
+		FillSlider()
+		Seek(at and Journey.MomentOf(new, at) or 0)
+		SetPlaying(playing)
+	end)
+end
+
+function ns.RefreshJourney() Load(true) end
+
+-- Building --------------------------------------------------------------------------------------------------------------------
+
+local function RangeMenu(root)
+	local function GetRange() return journey.range end
+	for _, range in ipairs(RANGES) do
+		ns.AddChoice(root, range[2], range[1], GetRange, function(value)
+			journey.range = value
+			Load()
+		end)
+	end
+	if #ns.db.chars < 2 then return end
+	for id, char in ipairs(ns.db.chars) do
+		ns.AddChoice(root, char.name, id, function() return journey.char end, function(value)
+			journey.char = value
+			Load()
+		end)
+	end
+end
+
+local function BuildMap(page)
+	local box = CreateFrame("Frame", nil, page)
+	box:SetPoint("TOPLEFT")
+	box:SetSize(WIDTH, HEIGHT)
+	journey.map = box
+	map = Journey.CreateMap(box, WIDTH, HEIGHT)
+	map.view:SetPoint("TOPLEFT")
+	local shade = Picture(map.over, "BACKGROUND", "shade", nil, -8)
+	shade:SetAllPoints()
+	Look.Border(box, 0, 1):Paint("6d5a34")
+
+	local view = map.view
+	view:EnableMouse(true)
+	view:EnableMouseWheel(true)
+	view:SetScript("OnMouseWheel", function(_, delta)
+		if not film then return end
+		local x, y = CursorOn(view)
+		local mapX, mapY = map:FromScreen(x, y)
+		local zoom = Clamp(map.zoom * 1.25 ^ delta, map:Least(), map:Most())
+		StopFollowing()
+		-- The place under the mouse stays where it is.
+		map:Look(mapX - (x - WIDTH / 2) / zoom, mapY - (y - HEIGHT / 2) / zoom, zoom)
+	end)
+	view:SetScript("OnMouseDown", function()
+		if not film then return end
+		local x, y = CursorOn(view)
+		journey.pan = { x = x, y = y }
+	end)
+	view:SetScript("OnMouseUp", function()
+		local pan = journey.pan
+		journey.pan = nil
+		if pan and not pan.moved and journey.hovered then ns.OpenPerson(journey.hovered) end
+	end)
+
+	-- Words and buttons are above all signs.
+	local top = CreateFrame("Frame", nil, map.view)
+	top:SetAllPoints()
+	top:SetFrameLevel(map.over:GetFrameLevel() + 10)
+	journey.title = top:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
+	journey.title:SetPoint("TOP", 0, -10)
+	journey.day = top:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	journey.day:SetPoint("TOP", 0, -34)
+	journey.people = top:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	journey.people:SetPoint("TOPRIGHT", -14, -12)
+	journey.people:SetJustifyH("RIGHT")
+	journey.people:SetSpacing(4)
+	journey.followButton = Look.Button(top, 110, 24, "Follow the way", function()
+		journey.follow, journey.stale = true, true
+		journey.followButton:Hide()
+	end)
+	journey.followButton:SetPoint("BOTTOMRIGHT", -10, 10)
+	journey.followButton:Hide()
+
+	local card = CreateFrame("Frame", nil, top)
+	Look.Fill(card, "0c0a0a", 0.92)
+	Look.Border(card, 0, 1):Paint("a8894c")
+	card.title = card:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	card.title:SetPoint("TOPLEFT", 11, -7)
+	card.sub = card:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	card.sub:SetPoint("TOPLEFT", 11, -24)
+	card:Hide()
+	journey.card = card
+
+	signs, dots = Journey.Pool(MakeSign), Journey.Pool(MakeDot)
+	skulls = Journey.Pool(function() return Picture(map.over, "ARTWORK", "skull", 13) end)
+	journey.zones = Journey.Pool(function()
+		local name = map.over:CreateFontString(nil, "BACKGROUND", "GameFontNormalLarge")
+		name:SetAlpha(0.45)
+		return name
+	end)
+	journey.pops = {}
+	journey.you = {
+		glow = Picture(map.over, "BORDER", "glow"), light = Picture(map.over, "ARTWORK", "glow", nil, 1), arrow = Picture(top, "ARTWORK", "arrow", 26),
+	}
+	journey.you.glow:SetBlendMode("ADD")
+	journey.you.light:SetBlendMode("ADD")
+end
+
+local function BuildBar(controls)
+	local bar = CreateFrame("Frame", nil, controls)
+	bar:SetSize(BAR, 22)
+	bar:SetPoint("LEFT", 62, -2)
+	bar:EnableMouse(true)
+	bar:SetScript("OnMouseDown", function() journey.sliding = true end)
+	bar:SetScript("OnMouseUp", function() journey.sliding = false end)
+	local track = CreateFrame("Frame", nil, bar)
+	track:SetPoint("LEFT")
+	track:SetSize(BAR, 7)
+	Look.Fill(track, "15100a")
+	Look.Border(track, 1, 1):Paint("8a6f3c")
+	bar.fill = track:CreateTexture(nil, "ARTWORK")
+	bar.fill:SetPoint("LEFT")
+	bar.fill:SetHeight(7)
+	bar.fill:SetColorTexture(1, 1, 1)
+	bar.fill:SetGradient("HORIZONTAL", CreateColor(0.55, 0.33, 0.06, 1), CreateColor(1, 0.83, 0.37, 1))
+	bar.hills = {}
+	for i = 1, HILLS do
+		local hill = bar:CreateTexture(nil, "BACKGROUND")
+		hill:SetPoint("BOTTOMLEFT", bar, "LEFT", (i - 1) * BAR / HILLS, 5)
+		hill:SetWidth(BAR / HILLS)
+		bar.hills[i] = hill
+	end
+	bar.labels = {}
+	for i = 1, 6 do
+		bar.labels[i] = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+		bar.labels[i]:SetPoint("CENTER", bar, "LEFT", (i - 1) * BAR / 5, -17)
+	end
+	bar.icons = Journey.Pool(function()
+		local icon = MakeSign()
+		icon:SetParent(bar)
+		icon:SetScript("OnClick", function() Seek(icon.event.f) end)
+		return icon
+	end)
+	bar.knob = Picture(track, "OVERLAY", "knob")
+	bar.knob:SetSize(12, 24)
+	journey.bar = bar
+end
+
+local function BuildControls(page)
+	local controls = CreateFrame("Frame", nil, page)
+	controls:SetPoint("TOPLEFT", 0, -HEIGHT)
+	controls:SetSize(WIDTH, 66)
+	journey.controls = controls
+	local play = CreateFrame("Button", nil, controls)
+	play:SetSize(42, 42)
+	play:SetPoint("LEFT", 4, -2)
+	local fill = Picture(play, "BACKGROUND", "dot")
+	fill:SetPoint("CENTER")
+	fill:SetSize(38, 38)
+	fill:SetVertexColor(0.36, 0.06, 0.05)
+	Picture(play, "BORDER", "face"):SetAllPoints()
+	play.icon = Picture(play, "ARTWORK", "play", 26)
+	play.icon:SetPoint("CENTER")
+	play:SetScript("OnClick", function()
+		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+		if journey.f >= film.length then Seek(0) end
+		SetPlaying(not journey.playing)
+	end)
+	journey.play = play
+	BuildBar(controls)
+
+	journey.speed = 2
+	local speed
+	speed = Look.Button(controls, 44, 25, "1x", function()
+		journey.speed = journey.speed % #SPEEDS + 1
+		speed.text:SetText(SPEEDS[journey.speed] .. "x")
+	end)
+	speed:SetPoint("LEFT", journey.bar, "RIGHT", 26, 0)
+	Look.Tip(speed, "How fast it plays")
+	journey.speedButton = speed
+	journey.menu = ns.CreateDropdown(controls, 200, RangeMenu)
+	journey.menu:SetPoint("LEFT", speed, "RIGHT", 10, 0)
+end
+
+function ns.BuildJourney(page)
+	journey = { range = "all", char = ns.charId, follow = true, clock = 0, wrote = 0, f = 0, heading = 0, here = {}, was = {} }
+	ui.journey = journey
+	BuildMap(page)
+	BuildControls(page)
+	journey.hint = ns.CreateHint(page, page, "")
+	journey.Seek, journey.SetPlaying = Seek, SetPlaying
+	page:SetScript("OnUpdate", OnUpdate)
+	page:SetScript("OnHide", function() -- a long film takes much memory
+		film, journey.film, journey.pan, journey.sliding = nil, nil, nil, nil
+		map:SetFilm(nil)
+		GameTooltip:Hide()
+	end)
+end

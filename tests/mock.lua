@@ -252,3 +252,38 @@ function Chat(e, text, name, guid, zone, base)
  Fire("CHAT_MSG_" .. e, text, name, "", base or "", "", "", zone or 0, 0, base or "", 0, LINE, guid, 0)
 end
 function Load(dir, files, src) local ns = {} for i, f in ipairs(files) do assert(loadstring(src[i], "@" .. f))("PlayerJournal", ns) end NS = ns Fire("ADDON_LOADED", "PlayerJournal") return ns end
+-- The Journey tab: scaled frames, lines and masks. Each region counts how often it is set, for the benches.
+for w in ([[SetFrameLevel AddMaskTexture SetBlendMode EnableMouseWheel SetDesaturation SetClipsChildren]]):gmatch("%S+") do KNOWN[w] = nil end
+function M:SetFrameLevel(n) self.__level = n end function M:GetFrameLevel() return rawget(self, "__level") or self.__parent and self.__parent:GetFrameLevel() + 1 or 1 end
+function M:SetScale(s) assert(s > 0) self.__scale = s end function M:SetClipsChildren() self.__clips = true end function M:SetParent(p) self.__parent = p table.insert(p.__kids, self) for i, k in ipairs(p.__kids) do if k == self and i < #p.__kids then table.remove(p.__kids, i) end end end
+function M:GetEffectiveScale() return 1 end function M:GetLeft() return 0 end function M:GetTop() return 0 end
+function M:EnableMouseWheel() end
+function M:CreateLine(_, layer, _, sub) assert(self.__kind == "Frame") local t = New("Line", nil, self) t.__layer, t.__sub = layer, sub return t end
+function M:CreateMaskTexture() local t = New("Mask", nil, self) return t end function M:AddMaskTexture(m) assert(m.__kind == "Mask") self.__mask = m end
+local texture = M.CreateTexture function M:CreateTexture(n, layer, tpl, sub) local t = texture(self, n, layer) t.__sub = sub return t end
+function M:SetStartPoint(p, to, x, y) assert(p == "TOPLEFT" and to and x == x and y == y) self.__from = {to, x, y} end
+function M:SetEndPoint(p, to, x, y) assert(p == "TOPLEFT" and to and x == x and y == y) self.__to = {to, x, y} end
+function M:SetThickness(t) assert(t > 0) self.__thick = t end
+function M:SetVertexColor(r, g, b, a) assert(r and g and b) self.__tint = {r, g, b, a or 1} end
+function M:SetBlendMode(b) assert(b == "ADD" or b == "BLEND") self.__blend = b end
+function M:SetRotation(r) self.__turn = r end function M:SetDesaturation(d) self.__dull = d end
+function M:SetAlpha(a) assert(type(a) == "number") self.__alpha = a end
+function M:SetTexCoord(a, b, c, d) self.__coord = {a, b, c, d} end
+function M:SetTexture(a) assert(type(a) == "string" or type(a) == "number") self.__atlas = a end
+W.cursor = {0, 0} function GetCursorPosition() return W.cursor[1], -W.cursor[2] end
+function CreateVector2D(x, y) return {GetXY = function() return x, y end} end
+Enum.UIMapType = {Cosmic = 0, World = 1, Continent = 2, Zone = 3}
+-- Two continents (maps 1000 and 1001), 20,000 yards wide, with the zones of W.zones: {map, name, left, right, top, bottom}, as parts of the continent's map.
+W.wide, W.high, W.west, W.north = 20000, 20000 * 490 / 912, 10000, 5400
+W.zones = {{1010, "Elwynn Forest", 0.3, 0.6, 0.2, 0.5}, {1011, "Westfall", 0.05, 0.35, 0.35, 0.7}, {1012, "Duskwood", 0.45, 0.8, 0.5, 0.75}, {1013, "Stranglethorn Vale", 0.4, 0.75, 0.72, 1}, {1014, "Redridge Mountains", 0.6, 0.95, 0.1, 0.35}}
+local function ZoneOf(x, y) for _, z in ipairs(W.zones) do if x >= z[3] and x <= z[4] and y >= z[5] and y <= z[6] then return z end end end
+C_Map.GetMapPosFromWorldPos = function(c, p) local x, y = p:GetXY() if c > 1 then return nil end local z = ZoneOf((W.west - y) / W.wide, (W.north - x) / W.high) return z and z[1] or 1000 + c, p end
+C_Map.GetMapInfo = function(m) if m == 1000 or m == 1001 then return {mapID = m, mapType = 2, parentMapID = 947, name = "Eastern Kingdoms"} end for _, z in ipairs(W.zones) do if z[1] == m then return {mapID = m, mapType = 3, parentMapID = 1000, name = z[2]} end end end
+local before = C_Map.GetWorldPosFromMapPos
+C_Map.GetWorldPosFromMapPos = function(m, p) if m ~= 1000 and m ~= 1001 then return before(m, p) end local x, y = p:GetXY() return m - 1000, CreateVector2D(W.north - y * W.high, W.west - x * W.wide) end
+C_Map.GetMapArtLayers = function(m) if m < 1010 then return {{layerWidth = 912, layerHeight = 490, tileWidth = 256, tileHeight = 256}} end return {{layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256}} end
+C_Map.GetMapArtLayerTextures = function(m) local t = {} for i = 1, 8 do t[i] = m * 100 + i end return t end
+C_Map.GetMapChildrenInfo = function(m, kind) assert(kind == 3) local out = {} if m == 1000 then for i, z in ipairs(W.zones) do out[i] = {mapID = z[1], name = z[2]} end end return out end
+C_Map.GetMapRectOnMap = function(z) for _, a in ipairs(W.zones) do if a[1] == z then return a[3], a[4], a[5], a[6] end end end
+C_Map.GetMapInfoAtPosition = function(m, x, y) local z = m == 1000 and ZoneOf(x, y) return z and C_Map.GetMapInfo(z[1]) or C_Map.GetMapInfo(m) end
+C_MapExplorationInfo = {GetExploredMapTextures = function(m) return {{textureWidth = 300, textureHeight = 200, offsetX = 100, offsetY = 50, fileDataIDs = {m * 100 + 1, m * 100 + 2}}, {textureWidth = 100, textureHeight = 100, offsetX = 0, offsetY = 0, fileDataIDs = {1}, isShownByMouseOver = true}} end}

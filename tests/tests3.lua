@@ -12,7 +12,7 @@ W.now = os.time({year = 2026, month = 12, day = 2, hour = 12}) Boot() -- a Wedne
 local function See(u) W.units.target = u Fire("PLAYER_TARGET_CHANGED") Advance(10) W.units.target = nil end
 local function Say(u, t) Chat("SAY", t or "hi", u[1] .. " Test", u[3]) Advance(10) end
 -- an empty journal
-PlayerJournal_Toggle() Advance(1) local ui = NS.ui Click(ui.frame.Tabs[5]) eq(ui.stats.stats.people, 0, "nobody yet") eq(ui.stats.ran.empty:IsShown(), true, "says so") has(ui.stats.since.__text, "Nothing recorded yet", "no date") eq(ui.stats.mine:IsShown(), false, "one character, no switch")
+PlayerJournal_Toggle() Advance(1) local ui = NS.ui Click(ui.frame.Tabs[6]) eq(ui.stats.stats.people, 0, "nobody yet") eq(ui.stats.ran.empty:IsShown(), true, "says so") has(ui.stats.since.__text, "Nothing recorded yet", "no date") eq(ui.stats.mine:IsShown(), false, "one character, no switch")
 Click(ui.frame.Tabs[4]) eq(ui.guilds.page:IsShown(), false, "no guild page") eq(ui.guilds.none:IsShown(), true, "says so") eq(ui.guilds.count.__text, "0 guilds", "none") ui.frame:Hide()
 local grom, zul, nev, ally, mate = Unit("Grom", "Bloodied Axe", "Horde"), Unit("Zul", "Bloodied Axe", "Horde"), Unit("Never", "Bloodied Axe", "Horde"), Unit("Ally", "Knights"), Unit("Mate", "Knights")
 W.zone = "Westfall" Fire("ZONE_CHANGED_NEW_AREA") Advance(3) for _, u in ipairs{grom, zul, nev} do See(u) end W.zone = "Duskwood" Fire("ZONE_CHANGED_NEW_AREA") Advance(3) See(ally) See(mate) for i = 1, 3 do Say(ally) end Say(mate) Say(grom, "FEEL MY HAMMER")
@@ -50,17 +50,17 @@ NS.OpenPerson(gid) Advance(1) has(ui.personFacts.__text, "\nAgainst you: 1 battl
 do local z = NS.db.players[P("Zul Test")] local d = z.deaths z.deaths = nil NS.OpenGuild("Bloodied Axe") for _, r in ipairs(g.members.__rows) do if r.data.id == P("Zul Test") then has(r.between.__text, "Against you: 1 battleground", "member") end end z.deaths = d end
 
 -- stats
-Click(ui.frame.Tabs[5]) local s = ui.stats.stats eq(s.people, 5, "people") eq(s.messages, 5, "messages") eq(s.runs, 4, "runs") eq(s.kills, 2, "kills") eq(s.deaths, 1, "deaths")
+Click(ui.frame.Tabs[6]) local s = ui.stats.stats eq(s.people, 5, "people") eq(s.messages, 5, "messages") eq(s.runs, 4, "runs") eq(s.kills, 2, "kills") eq(s.deaths, 1, "deaths")
 eq(NS.db.players[s.ran[1].key].name, "Ally Test", "ran with most") eq(s.ran[1].n, 3, "group and dungeon once") eq(s.ran[1].n, NS.TimesTogether(P("Ally Test")), "same as the recap says") eq(#s.ran, 2, "no opponents") eq(s.talked[1].n, 3, "talked most") eq(s.places[1].key, "Westfall", "place") eq(s.places[1].n, 3, "met there") eq(s.guilds[1].key, "Bloodied Axe", "guild") eq(s.opponents[1].you .. "/" .. s.opponents[1].they, "2/0", "opponent")
 eq(s.weeks[8].n, 5, "this week") eq(date("%m-%d %H", s.weeks[8].t), "11-30 00", "from Monday") eq(date("%m-%d %H", s.weeks[1].t), "10-12 00", "eight weeks, across the clock change") eq(s.nextPeople, 10, "next") eq(s.milestones[1].text, "First battleground", "latest first") eq(s.milestones[2].text, "First dungeon", "then this")
-Click(ui.stats.guilds.rows[1]) eq(g.guild, "Bloodied Axe", "guild row opens it") Click(ui.frame.Tabs[5]) Click(ui.stats.ran.rows[1]) eq(NS.db.players[ui.personId].name, "Ally Test", "person row opens it")
+Click(ui.stats.guilds.rows[1]) eq(g.guild, "Bloodied Axe", "guild row opens it") Click(ui.frame.Tabs[6]) Click(ui.stats.ran.rows[1]) eq(NS.db.players[ui.personId].name, "Ally Test", "person row opens it")
 -- a second character
-W.now = W.now + 9 * 86400 W.units.player = {"Alt", "Bright", "Player-1-ALT", "MAGE", "Human", "Alliance", 10} Boot() W.zone = "Loch Modan" Fire("ZONE_CHANGED_NEW_AREA") Advance(3) Say(ally, "you again") See(Unit("Fresh", "Knights")) PlayerJournal_Toggle() Advance(1) ui = NS.ui Click(ui.frame.Tabs[5])
+W.now = W.now + 9 * 86400 W.units.player = {"Alt", "Bright", "Player-1-ALT", "MAGE", "Human", "Alliance", 10} Boot() W.zone = "Loch Modan" Fire("ZONE_CHANGED_NEW_AREA") Advance(3) Say(ally, "you again") See(Unit("Fresh", "Knights")) PlayerJournal_Toggle() Advance(1) ui = NS.ui Click(ui.frame.Tabs[6])
 eq(ui.stats.mine:IsShown(), true, "switch") eq(ui.stats.stats.people, 6, "all") eq(ui.stats.stats.weeks[7].n + ui.stats.stats.weeks[8].n, 6, "weeks add up") Click(ui.stats.mine) s = ui.stats.stats eq(s.people, 2, "this one") eq(s.messages, 1, "its messages") eq(s.runs, 0, "no runs") eq(s.kills, 0, "no kills") eq(s.places[1].key, "Loch Modan", "place") eq(s.places[1].n, 2, "met there by this one") Click(ui.stats.all) eq(ui.stats.stats.people, 6, "back")
 -- adding up the characters one by one gives the whole
 local sum = {messages = 0, kills = 0, deaths = 0, runs = 0} for c = 1, 2 do NS.CountStats(c, function(x) for k in pairs(sum) do sum[k] = sum[k] + x[k] end end) Advance(1) end NS.CountStats(nil, function(x) for k in pairs(sum) do eq(sum[k], x[k], "sum of " .. k) end end)
 -- milestones, with many people
 for i = 1, 230 do W.now = W.now + 60 NS.GetPlayer("Crowd" .. i .. " Test", nil, "chat") end NS.CountStats(nil, function(x) s = x end) eq(s.people, 236, "crowd") eq(s.milestones[1].text, "200th person met", "200th") eq(s.nextPeople, 300, "300 next") eq(#s.ran <= 5, true, "five at most")
 for _, x in ipairs{{0, "0"}, {999, "999"}, {1000, "1,000"}, {12345, "12,345"}, {1234567, "1,234,567"}} do eq(NS.Number(x[1]), x[2], "number") end
-Click(ui.frame.Tabs[5]) NS.DeletePlayer(P("Ally Test")) Click(ui.frame.Tabs[1]) Click(ui.frame.Tabs[5]) eq(ui.stats.stats.people, 235, "after deleting someone")
+Click(ui.frame.Tabs[6]) NS.DeletePlayer(P("Ally Test")) Click(ui.frame.Tabs[1]) Click(ui.frame.Tabs[6]) eq(ui.stats.stats.people, 235, "after deleting someone")
 print(n .. " checks passed (guilds and stats)")
