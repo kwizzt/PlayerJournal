@@ -153,6 +153,8 @@ NS.ReadLog = page.old for _, id in ipairs(crowd) do NS.db.players[id] = nil end 
 -- A short walk is shown from closer than a long one, and ends with the name of its zone.
 NS.db.paths.c1 = {} NS.db.paths.c2 = NS.db.paths.c1 at = W.now - 90000 Way("w", "L", 0, 0, 0, 20, 0, 60) page.menu:Menu()["Whole journey"]() Advance(1) eq(page.film.closest, 1, "as close as can be") page.Seek(page.film.length) Play(0.1) eq(page.title.__text, C_Map.GetMapInfoAtPosition(1000, page.film.way.x[1] / 912, page.film.way.y[1] / page.film.way.from[1].land.height).name, "one zone")
 Way("w", "C", 0, 200, 0, 5000, 0, 600) page.menu:Menu()["Whole journey"]() Advance(1) eq(page.film.closest < 0.7, true, "from further off")
+-- The end picture has its names also when you jump there or come back.
+page.Seek(0) page.SetPlaying(true) Play(0.5) page.Seek(page.film.length) Play(1) eq(page.zones.used > 0, true, "zones are named") NS.OpenTab(NS.TAB.people) NS.OpenTab(NS.TAB.journey) Advance(1) Play(1) eq(page.zones.used > 0, true, "also after coming back")
 -- A time without a walk leaves the choice of another.
 NS.db.paths.c1 = {} NS.db.paths.c2 = NS.db.paths.c1 at = W.now - 20 * 86400 Way("w", "L", 0, 0, 0, 300, 0, 60) page.char = 2 page.menu:Menu()["Last 7 days"]() Advance(1) has(page.hint.__text, "did not walk anywhere", "says so") eq(page.controls:IsShown(), false, "no slider") eq(page.menu.__parent ~= page.controls, true, "but the menu stays")
 -- Someone who died, or used a portal, did not leave you.

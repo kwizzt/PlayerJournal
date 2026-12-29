@@ -415,7 +415,7 @@ function Journey.CreateMap(parent, width, height)
 	end
 
 	local function LightOf(p)
-		return math.max(OLD + (1 - OLD) * math.exp(-math.max(0, now - p.f) / FADES), 0.8 * map.lit)
+		return math.max(OLD + (1 - OLD) * math.exp(-math.max(0, now - p.f) / FADES), 0.62 * map.lit)
 	end
 
 	local function AddPiece(set, i, ink, size, glowing)

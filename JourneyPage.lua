@@ -554,7 +554,7 @@ end
 local function NoteLeavers(s, t)
 	local now, party = {}, Journey.PartyAt(film, t)
 	for _, h in ipairs(journey.here) do if h.full then now[h.id] = h end end
-	if #journey.here <= PARTY and s.stop - t > 60 then
+	if #journey.here <= PARTY and s.stop - t > 60 and not (s.how == "L" and t - s.t < GONE) then
 		for id, h in pairs(journey.was) do
 			if not now[id] and not (party and tContains(party.players, id)) and not Journey.BackSoon(film, id, t, GONE) then
 				Pop(h.mapX, h.mapY, map:Land(), Ink(ns.ClassColor(ns.db.players[id])), "You and " .. ns.ColorName(id) .. " part ways")
@@ -936,7 +936,10 @@ local function Draw(elapsed)
 	map.spirit = snap and spirit or Near(map.spirit, spirit, 5, elapsed)
 	if math.abs(map.spirit - spirit) < 0.01 then map.spirit = spirit end
 	map:PaintSpirit()
-	if snap then for _, zone in ipairs(map:Zones()) do zone.light, zone.off = 0, nil end end
+	if snap then -- all signs and names find their places anew
+		journey.signsAt = nil
+		for _, zone in ipairs(map:Zones()) do zone.light, zone.off = 0, nil end
+	end
 	MoveCamera(x, y, elapsed, snap)
 	map:Blend(elapsed, snap)
 	map:DrawLines(f, snap)
@@ -949,7 +952,7 @@ local function Draw(elapsed)
 	PlaceSigns(current)
 	DrawCard(current, elapsed)
 	NameZones(snap and 9 or elapsed)
-	DrawSlider(s.kind == "g")
+	DrawSlider(s.kind == "g" and f < film.walked)
 	journey.wrote = journey.wrote + elapsed
 	if snap or journey.wrote > 0.15 then
 		journey.wrote = 0
@@ -1075,7 +1078,10 @@ local function Load(keep)
 	end
 	ShowHint("Loading...")
 	Journey.Make(journey.char, RangeStart(paths), function(new)
-		if not new then return ShowHint("You did not walk anywhere in this time.") end
+		if not new then
+			local last = tonumber(paths[#paths]:match("^%d+"))
+			return ShowHint(last < RangeStart(paths) and "You did not walk anywhere in this time." or "The game has no map of where you were in this time.")
+		end
 		Prepare(new)
 		film = new
 		journey.film = new
