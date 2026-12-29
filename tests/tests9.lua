@@ -122,6 +122,15 @@ page.Seek(film.stretches[2].f + 0.01) Play(0.05) has(page.day.__text, "on a flig
 -- An evening goes on after midnight; a day before is another.
 local day = date("*t", W.now) local midnight = time({year = day.year, month = day.month, day = day.day, hour = 0}) NS.db.paths.c1 = {} NS.db.paths.c2 = NS.db.paths.c1 at = midnight - 26 * 3600 Way("w", "L", 0, 0, 0, 300, 0, 60) at = midnight - 3000 Way("w", "L", 0, 0, 0, 300, 0, 60) at = midnight + 600 Way("w", "L", 0, 300, 0, 300, 0, 60)
 page.menu:Menu()["Last day played"]() Advance(1) eq(#page.film.stretches, 3, "both parts of the evening, and the way being made now")
+-- Many deaths: every walk back has its dots and tomb, also the first.
+NS.db.paths.c1 = {} NS.db.paths.c2 = NS.db.paths.c1 at = W.now - 90000 for i = 1, 40 do Way("w", i == 1 and "L" or "C", 0, 0, 0, 0, 200, 40) Way("g", "J", 0, 300, 0, -300, 200, 60, 10) end
+page.char = 2 page.menu:Menu()["Whole journey"]() Advance(1) film = page.film
+for _, i in ipairs({2, 40, 80}) do page.Seek(film.stretches[i].f + 0.05) page.SetPlaying(true) Play(0.3) local tombs = 0 for _, f in ipairs(W.frames) do if tostring(rawget(f, "__atlas")):find("tomb") and f.__shown then tombs = tombs + 1 end end eq(tombs > 0, true, "a tomb at walk " .. i / 2) end
+-- Someone who was with another of your characters is not in this one's film.
+local friend = NS.FindPlayer("Roland Ironvale") or next(NS.db.players) NS.db.paths["p" .. friend] = {film.stretches[1].t .. ";w;J;0;0;0;0,200,40", film.stretches[1].t - 5000 .. ";w;J;0;0;0;0,200,40"} table.sort(NS.db.paths["p" .. friend])
+page.menu:Menu()["Whole journey"]() Advance(1) eq(#page.film.others[friend], 1, "only the time with this character")
+-- After a look around, another choice or playing again follows the way.
+W.cursor = {456, 245} view.__scripts.OnMouseWheel(view, 1) eq(page.follow, false, "a look around") page.menu:Menu()["Whole journey"]() Advance(1) eq(page.follow, true, "another film") view.__scripts.OnMouseWheel(view, 1) page.Seek(page.film.length) page.SetPlaying(false) Click(page.play) eq(page.follow, true, "played again") eq(page.followButton:IsShown(), false, "no button for it")
 -- A time without a walk leaves the choice of another.
 NS.db.paths.c1 = {} NS.db.paths.c2 = NS.db.paths.c1 at = W.now - 20 * 86400 Way("w", "L", 0, 0, 0, 300, 0, 60) page.char = 2 page.menu:Menu()["Last 7 days"]() Advance(1) has(page.hint.__text, "did not walk anywhere", "says so") eq(page.controls:IsShown(), false, "no slider") eq(page.menu.__parent ~= page.controls, true, "but the menu stays")
 -- Someone who died, or used a portal, did not leave you.

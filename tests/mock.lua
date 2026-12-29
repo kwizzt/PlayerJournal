@@ -58,7 +58,7 @@ function M:SetPoint(p, a, b, c, d) local pt
  elseif type(a) == "string" then error("relative point without frame") else pt = {p, self.__parent, p, a or 0, b or 0} end
  self.__points = self.__points or {} self.__points[p] = pt end
 function M:SetFontObject(o) self.__fontobj = o end function M:GetFontObject() return self.__fontobj end
-function M:SetTextColor(r, g, b) assert(r and g and b) self.__rgb = {r, g, b} end
+function M:SetTextColor(r, g, b) assert(r and g and b) self.__rgb = {r, g, b} end function M:SetFont(f, z, how) assert(f and z > 0) self.__outline = how == "OUTLINE" end function M:GetFont() return "f", 16, "" end
 function M:SetGradient(o, a, b) assert(o == "HORIZONTAL" and a[1] and b[1]) self.__grad = {a, b} end
 function M:ClearAllPoints() self.__points = nil end
 function M:HasFocus() return self.__focus or false end

@@ -434,14 +434,15 @@ function Journey.CreateMap(parent, width, height)
 	end
 
 	local marks, markAt = {}, 0 -- the dots of those ways, and tombs, by moment
+	local planned = 0           -- up to this moment
 
 	local function PlanDots()
-		marks, markAt = {}, 0
+		marks, markAt, planned = {}, 0, now + 30
 		local n = 0
 		for i = #film.stretches, 1, -1 do
 			local s = film.stretches[i]
-			if Journey.Dotted(s) and s.land == land and s.f <= now + 30 and n < DOTTED then
-				n = n + 1
+			if Journey.Dotted(s) and s.land == land and s.f <= planned and n < DOTTED then
+				if s.f <= now then n = n + 1 end
 				if s.kind == "g" and s.how ~= "C" then marks[#marks + 1] = { x = s.x[1], y = s.y[1], f = s.f, tomb = true } end
 				local gap, left = DOT_GAP / map.zoom, 0
 				for k = 2, s.n do
@@ -533,7 +534,7 @@ function Journey.CreateMap(parent, width, height)
 		local leap = mine.f[mineAt + 150] and mine.f[mineAt + 150] <= f
 		-- Lines drawn before the end get their glow back for the finale.
 		local lights = self.lit > 0 and litAt == 0 or self.lit == 0 and litAt > 0
-		if again or back or leap or lights or #pieces > 1.4 * (MINE + THEIRS) or not window or Journey.LevelFor(self.zoom) ~= level_ or Outside() then
+		if again or back or leap or lights or #pieces > 1.4 * (MINE + THEIRS) or not window or f > planned or Journey.LevelFor(self.zoom) ~= level_ or Outside() then
 			DrawAll()
 		else
 			mineAt = DrawNew(mine, mineAt, 3.9, true)
@@ -560,13 +561,18 @@ function Journey.CreateMap(parent, width, height)
 		movingGlow:Clear()
 	end
 
-	-- How many of the lines drawn go through a box, in map units.
-	function map:Crossings(left, right, top, bottom)
-		local n = 0
+	-- Where lines are drawn: a grid of cells of `size` map units. `more` are places to add.
+	function map:Traffic(size, more)
+		local grid = {}
 		for _, p in ipairs(pieces) do
-			if math.max(p.x1, p.x2) > left and math.min(p.x1, p.x2) < right and math.max(p.y1, p.y2) > top and math.min(p.y1, p.y2) < bottom then n = n + 1 end
+			local steps = math.ceil(math.max(math.abs(p.x2 - p.x1), math.abs(p.y2 - p.y1)) / size)
+			for k = 0, steps do
+				local part = k / math.max(1, steps)
+				grid[math.floor(Mix(p.x1, p.x2, part) / size) * 65536 + math.floor(Mix(p.y1, p.y2, part) / size)] = true
+			end
 		end
-		return n
+		for _, at in ipairs(more) do grid[math.floor(at[1] / size) * 65536 + math.floor(at[2] / size)] = true end
+		return grid
 	end
 
 	-- The end of a line, from the last point drawn to where someone is now.

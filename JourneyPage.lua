@@ -254,6 +254,21 @@ end
 -- or nil when there is no room.
 local function PlaceZoneNames(boxes)
 	local zoom = map.zoom
+	local cell, ahead = 12 / zoom, {} -- away from where you go next, too
+	for step = 1, 24 do
+		local x, y, _, s = Journey.At(film, math.min(film.walked, journey.f + step * 0.25))
+		if s.land == map:Land() then ahead[#ahead + 1] = { x, y } end
+	end
+	local traffic = map:Traffic(cell, ahead)
+	local function Crossings(box)
+		local n = 0
+		for column = math.floor(box[1] / 12), math.floor(box[2] / 12) do
+			for row = math.floor(box[3] / 12), math.floor(box[4] / 12) do
+				if traffic[column * 65536 + row] then n = n + 1 end
+			end
+		end
+		return n
+	end
 	for _, zone in ipairs(map:Zones()) do
 		zone.off = nil
 		local width, height = zone.width * zoom, zone.height * zoom
@@ -261,13 +276,13 @@ local function PlaceZoneNames(boxes)
 			journey.ruler:SetText(zone.name)
 			local wide = journey.ruler:GetStringWidth()
 			local best, fewest
-			local reachX, reachY = math.max(12, (width - wide) / 2), math.max(20, height * 0.4)
+			local reachX, reachY = math.max(wide * 0.4, (width - wide) / 2), math.max(20, height * 0.4)
 			for step = 0, 26 do
 				-- Up and down in the middle, then the same further left and right.
 				local row, column = math.ceil(step % 9 / 2) * (step % 2 == 0 and 1 or -1), step < 9 and 0 or step < 18 and -1 or 1
 				local offX, offY = column * reachX, row * 14
 				local box = math.abs(offY) < reachY and FreeBox(boxes, (zone.x + zone.width / 2) * zoom + offX, (zone.y + zone.height / 2) * zoom + offY, wide, 16)
-				local crossings = box and map:Crossings(box[1] / zoom, box[2] / zoom, box[3] / zoom, box[4] / zoom)
+				local crossings = box and Crossings(box)
 				if box and (not fewest or crossings < fewest) then best, fewest, zone.off = box, crossings, { offX, offY } end
 				if fewest == 0 then break end
 			end
@@ -404,6 +419,7 @@ local function DrawPops(elapsed)
 				Place(pop.ring, x, y)
 				if pop.turn then DrawSwirl(pop, x, y) end
 				if pop.said then
+					pop.text:SetShown(not UnderTitle(x + pop.offX, y + pop.offY))
 					Place(pop.text, x + pop.offX, y + pop.offY - pop.age * 6)
 					pop.text:SetAlpha(math.min(1, (1.8 - pop.age) * 2))
 				end
@@ -483,11 +499,11 @@ end
 
 -- Says who left your party when their line ends before yours does, and does not go on soon.
 local function NoteLeavers(s, t)
-	local now = {}
+	local now, party = {}, Journey.PartyAt(film, t)
 	for _, h in ipairs(journey.here) do if h.full then now[h.id] = h end end
 	if #journey.here <= PARTY and s.stop - t > 60 then
 		for id, h in pairs(journey.was) do
-			if not now[id] and not Journey.BackSoon(film, id, t, GONE) then
+			if not now[id] and not (party and tContains(party.players, id)) and not Journey.BackSoon(film, id, t, GONE) then
 				Pop(h.mapX, h.mapY, map:Land(), Ink(ns.ClassColor(ns.db.players[id])), "You and " .. ns.ColorName(id) .. " part ways")
 			end
 		end
@@ -619,10 +635,9 @@ local function MoveCamera(x, y, elapsed, snap)
 	map:Look(toX, toY, zoom)
 end
 
-local function StopFollowing()
-	journey.follow = false
-	journey.stale = true
-	journey.followButton:Show()
+local function SetFollow(follow)
+	journey.follow, journey.stale = follow, true
+	journey.followButton:SetShown(not follow)
 end
 
 -- Title and names of the zones ----------------------------------------------------------------------------
@@ -644,7 +659,7 @@ local function NameZones(elapsed)
 				name.said = zone.name
 				name:SetText(zone.name)
 			end
-			name:SetAlpha(0.6 * zone.light)
+			name:SetAlpha(0.7 * zone.light)
 			Place(name, x, y)
 		end
 	end
@@ -725,12 +740,14 @@ local function FillSlider()
 		local _, _, t = Journey.At(film, film.walked * (i - 1) / (#bar.labels - 1))
 		local text = form == "%H:%M" and date(form, t) or (date(form, t):gsub("^0", ""))
 		label:SetText(text ~= last and Color(Look.GRAY, text) or "")
+		label:SetPoint("CENTER", bar, "LEFT", SliderX(film.walked * (i - 1) / (#bar.labels - 1)), -17)
 		last = text
 	end
 	for i, hill in ipairs(bar.hills) do
-		local x, y, t, s = Journey.At(film, (i - 0.5) / HILLS * film.length)
+		local f = (i - 0.5) / HILLS * film.length
+		local _, _, t, s = Journey.At(film, f)
 		local n = Journey.CountAt(film, t)
-		hill:SetShown(n > 0 or s.kind == "g")
+		hill:SetShown(f < film.walked and (n > 0 or s.kind == "g"))
 		hill:SetHeight(n > 0 and 2 + 1.6 * math.log(1 + n) or 2)
 		Look.Paint(hill, s.kind == "g" and "8fc4ff" or n > PARTY and "ffb347" or "9fd873", 0.85)
 	end
@@ -816,6 +833,7 @@ local function Draw(elapsed)
 	local land = Journey.LandAt(film, f, s)
 	if land ~= map:Land() then
 		map:SetLand(land)
+		if journey.playing then journey.veiled = 1 end
 		snap = true
 		journey.was = {}
 	end
@@ -831,6 +849,8 @@ local function Draw(elapsed)
 	DrawOthers(t)
 	NoteLeavers(s, t)
 	local current = Current(f)
+	journey.veiled = Near(journey.veiled, 0, 6, elapsed)
+	journey.veil:SetAlpha(journey.veiled)
 	DrawYou(x, y, s, current and f < current.f + film.hold)
 	PlaceSigns(current)
 	DrawCard(current, elapsed)
@@ -850,7 +870,7 @@ local function DragMap()
 	local x, y = CursorOn(map.view)
 	if not pan.moved and math.abs(x - pan.x) + math.abs(y - pan.y) < 4 then return end
 	pan.moved = true
-	StopFollowing()
+	SetFollow(false)
 	map:Look(map.x - (x - pan.x) / map.zoom, map.y - (y - pan.y) / map.zoom, map.zoom)
 	pan.x, pan.y = x, y
 end
@@ -905,8 +925,10 @@ end
 local function Prepare(new)
 	new.ranked = {}
 	for i, e in ipairs(new.signs) do new.ranked[i] = e end
+	-- A friend's sign does not hide a dungeon.
+	local function Rank(e) return e.run and 149 or e.kind == "met" and math.min(e.weight, 140) or e.weight end
 	table.sort(new.ranked, function(a, b)
-		if a.weight ~= b.weight then return a.weight > b.weight end
+		if Rank(a) ~= Rank(b) then return Rank(a) > Rank(b) end
 		return a.f > b.f
 	end)
 	local times = {}
@@ -941,6 +963,7 @@ local function Load(keep)
 	local at = keep and journey.t or nil
 	local playing, ended = not at or journey.playing, keep and journey.ended
 	film, journey.hovered = nil, nil
+	if not keep then SetFollow(true) end
 	map:DrawPointed(nil)
 	local paths = ns.AllPaths()["c" .. journey.char]
 	if not paths then
@@ -1001,7 +1024,7 @@ local function BuildMap(page)
 		local x, y = CursorOn(view)
 		local mapX, mapY = map:FromScreen(x, y)
 		local zoom = Clamp(map.zoom * 1.25 ^ delta, map:Least(), map:Most())
-		StopFollowing()
+		SetFollow(false)
 		-- The place under the mouse stays where it is.
 		map:Look(mapX - (x - WIDTH / 2) / zoom, mapY - (y - HEIGHT / 2) / zoom, zoom)
 	end)
@@ -1016,6 +1039,11 @@ local function BuildMap(page)
 		if pan and not pan.moved and journey.hovered then ns.OpenPerson(journey.hovered) end
 	end)
 
+	-- Another continent comes up out of the dark.
+	journey.veil = Picture(map.over, "OVERLAY", nil, nil, 7)
+	journey.veil:SetAllPoints()
+	journey.veil:SetColorTexture(0.03, 0.02, 0.02)
+
 	-- Words and buttons are above all signs.
 	local top = CreateFrame("Frame", nil, map.view)
 	top:SetAllPoints()
@@ -1028,10 +1056,7 @@ local function BuildMap(page)
 	journey.people:SetPoint("TOPRIGHT", -14, -12)
 	journey.people:SetJustifyH("RIGHT")
 	journey.people:SetSpacing(4)
-	journey.followButton = Look.Button(top, 110, 24, "Follow the way", function()
-		journey.follow, journey.stale = true, true
-		journey.followButton:Hide()
-	end)
+	journey.followButton = Look.Button(top, 110, 24, "Follow the way", function() SetFollow(true) end)
 	journey.followButton:SetPoint("BOTTOMRIGHT", -10, 10)
 	journey.followButton:Hide()
 
@@ -1048,7 +1073,11 @@ local function BuildMap(page)
 	signs, dots = Journey.Pool(MakeSign), Journey.Pool(MakeDot)
 	skulls = Journey.Pool(function() return Picture(map.over, "ARTWORK", "skull", 13) end)
 	journey.zones = Journey.Pool(function()
-		return map.under:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+		local name = map.under:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+		local font, size = name:GetFont()
+		name:SetFont(font, size, "OUTLINE")
+		name:SetTextColor(1, 0.94, 0.72)
+		return name
 	end)
 	journey.ruler = map.over:CreateFontString(nil, "BACKGROUND", "GameFontNormalLarge") -- only measures
 	journey.ruler:Hide()
@@ -1091,7 +1120,6 @@ local function BuildBar(controls)
 	bar.labels = {}
 	for i = 1, 6 do
 		bar.labels[i] = bar:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-		bar.labels[i]:SetPoint("CENTER", bar, "LEFT", (i - 1) * BAR / 5, -17)
 	end
 	bar.icons = Journey.Pool(function()
 		local icon = MakeSign()
@@ -1121,7 +1149,10 @@ local function BuildControls(page)
 	play.icon:SetPoint("CENTER")
 	play:SetScript("OnClick", function()
 		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-		if journey.f >= film.length then Seek(0) end
+		if journey.f >= film.length then
+			Seek(0)
+			SetFollow(true)
+		end
 		SetPlaying(not journey.playing)
 	end)
 	journey.play = play
@@ -1141,7 +1172,7 @@ local function BuildControls(page)
 end
 
 function ns.BuildJourney(page)
-	journey = { range = "all", char = ns.charId, follow = true, clock = 0, wrote = 0, slidAt = 0, boxes = {}, f = 0, heading = 0, here = {}, was = {} }
+	journey = { range = "all", char = ns.charId, follow = true, clock = 0, wrote = 0, slidAt = 0, veiled = 0, boxes = {}, f = 0, heading = 0, here = {}, was = {} }
 	ui.journey = journey
 	BuildMap(page)
 	BuildControls(page)

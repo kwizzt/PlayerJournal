@@ -10,12 +10,14 @@ local _, ns = ...
 local Journey = {}
 ns.Journey = Journey
 
-local LENGTH = 70        -- seconds the walking takes at most
+local LENGTH, LONGEST = 70, 150 -- seconds the walking takes at most: after a few hours of it, and after FULL
+local FULL = 100 * 3600
 local SLOWEST = 60       -- seconds of play in one of the film, at least
 local STAND = 3          -- seconds that count of a longer stand
 local HOLD, HOLDS = 1.1, 30    -- a stop for something that happened, and all of them together
 local GHOST, GHOSTS = 2.4, 25  -- a walk back from the graveyard takes at least this, and all of them
 local RIDE, RIDES = 1.6, 15     -- a stretch on a boat too, and all of them
+local FLY, FLIGHTS = 1.3, 30    -- and a flight
 local TRAVEL, TRAVELS = 0.9, 12 -- leaving and arriving by a teleport or the like, and all of them
 local FINALE = 2.6       -- when all of a continent lights up at the end
 local SHOWN = 40         -- so many of the things that happened stop the film
@@ -218,21 +220,25 @@ end
 -- Lays your stretches one after the other in the film, with a stop where something
 -- happened. Fills `way`: lists of x, y, time and moment, and the stretch each is from.
 local function LayOut(film, stretches, events)
-	local total, ghosts, rides, travels = 0, 0, 0, 0
+	local total, ghosts, rides, flights, travels = 0, 0, 0, 0, 0
 	for _, s in ipairs(stretches) do
 		s.counted = 0
 		for i = 2, s.n do s.counted = s.counted + Counted(s, i) end
 		if s.kind == "g" then ghosts = ghosts + 1 else total = total + s.counted end
 		if s.kind == "s" then rides = rides + 1 end
+		if s.kind == "f" then flights = flights + 1 end
 		if s.came then travels = travels + 1 end
 		Rest()
 	end
-	local rate = math.max(SLOWEST, total / LENGTH)
+	-- A long journey gets more time for everything.
+	local length = Between(LENGTH, LONGEST, math.min(1, total / FULL))
+	local rate, more = math.max(SLOWEST, total / length), length / LENGTH
 	local stops = 0
 	for _, e in ipairs(events) do if e.stops then stops = stops + 1 end end
-	local hold, ghost = math.min(HOLD, HOLDS / math.max(1, stops)), math.min(GHOST, GHOSTS / math.max(1, ghosts))
-	local ride = math.min(RIDE, RIDES / math.max(1, rides))
-	local pause = math.min(TRAVEL, TRAVELS / math.max(1, travels)) / 2
+	local hold, ghost = math.min(HOLD, more * HOLDS / math.max(1, stops)), math.min(GHOST, more * GHOSTS / math.max(1, ghosts))
+	local ride, fly = math.min(RIDE, more * RIDES / math.max(1, rides)), math.min(FLY, more * FLIGHTS / math.max(1, flights))
+	local pause = math.min(TRAVEL, more * TRAVELS / math.max(1, travels)) / 2
+	local least = { g = ghost, s = ride, f = fly }
 	film.hold, film.leaves = hold, {}
 
 	local way, f, next_ = { x = {}, y = {}, t = {}, f = {}, from = {} }, 0, 1
@@ -279,9 +285,7 @@ local function LayOut(film, stretches, events)
 			f = f + pause
 			Point(s, s.x[1], s.y[1], s.t)
 		end
-		local speed = 1 / rate
-		if s.kind == "g" then speed = math.max(speed, ghost / math.max(1, s.counted)) end
-		if s.kind == "s" then speed = math.max(speed, ride / math.max(1, s.counted)) end
+		local speed = math.max(1 / rate, (least[s.kind] or 0) / math.max(1, s.counted))
 		for i = 2, s.n do
 			local step, from, t0 = Counted(s, i) * speed, f, s.at[i - 1]
 			local held = 0
@@ -346,8 +350,14 @@ end
 
 -- Finds when each companion was there: film.others[id] is a list of { line, t, stop }, and
 -- `counts` how many there were, from each time on.
-local function ReadOthers(film, from)
-	local ends, others = {}, {}
+local function ReadOthers(film, stretches, from)
+	local ends, others, begins = {}, {}, {}
+	for i, s in ipairs(stretches) do begins[i] = s.t end
+	-- Someone may have been with another of your characters.
+	local function WithYou(t, stop)
+		local i = Find(begins, stop)
+		return i > 0 and stretches[i].stop >= t
+	end
 	for owner, lines in pairs(ns.AllPaths()) do
 		local id = tonumber(owner:match("^p(%d+)"))
 		if id and ns.db.players[id] then
@@ -358,9 +368,11 @@ local function ReadOthers(film, from)
 					-- A stretch that goes on in the next ends where that begins.
 					local following = lines[i + 1]
 					local stop = following and following:find("^%d+;%l;C") and tonumber(following:match("^%d+")) or EndOf(line)
-					list[#list + 1] = { line = line, t = t, stop = stop, id = id }
-					ends[#ends + 1] = { t = t, by = 1 }
-					ends[#ends + 1] = { t = stop, by = -1 }
+					if WithYou(t, stop) then
+						list[#list + 1] = { line = line, t = t, stop = stop, id = id }
+						ends[#ends + 1] = { t = t, by = 1 }
+						ends[#ends + 1] = { t = stop, by = -1 }
+					end
 				end
 				Rest()
 			end
@@ -574,7 +586,7 @@ function Journey.Make(char, from, done)
 			if #stretches == 0 then return done(nil) end
 			Journey.FindTravels(stretches)
 			LayOut(film, stretches, events)
-			ReadOthers(film, from)
+			ReadOthers(film, stretches, from)
 			ReadParties(film)
 			BuildLines(film, stretches)
 			JoinVisits(film)
