@@ -11,7 +11,7 @@ local Find = Journey.Find
 local FILES = "Interface\\AddOns\\PlayerJournal\\journey\\"
 Journey.FILES = FILES
 
-local SHARP = 1.7        -- how close the view must be for the explored parts of the zones
+local SHARP, SHARPER = 1.4, 1.9 -- how close the view must be for the maps of the zones to appear, and to hide what is below
 local FADES = 3.2        -- seconds in which a line loses most of its glow
 local YOUNG = 9          -- and after which it has none left
 local OLD = 0.12         -- the light that stays
@@ -116,7 +116,8 @@ end
 
 -- The addon OpenMap has all zones of the world sewn together, as squares of one large
 -- picture. Which squares there are: { row, first column, last column }.
-local OPENMAP = "Interface\\AddOns\\OpenMap\\Media\\Textures\\Forever\\MapZones\\"
+local OPENMAP = "Interface\\AddOns\\OpenMap\\Media\\Textures\\Forever\\"
+local WAVES = 40        -- map units after which the drawing on the sea repeats
 local WORLD = 947
 local SQUARE, EDGE = 510 / 16, 1 / 512 -- of the world map's own units, and the rim that repeats the neighbor
 local SQUARES = {
@@ -140,7 +141,7 @@ local function OpenMapOf(land)
 	for _, row in ipairs(SQUARES) do
 		for column = row[2], row[3] do
 			squares[#squares + 1] = {
-				file = OPENMAP .. column .. "_" .. row[1],
+				file = OPENMAP .. "MapZones\\" .. column .. "_" .. row[1],
 				x = (column * width - left) * across, y = (row[1] * height - top) * down,
 				width = width * across, height = height * down,
 			}
@@ -162,6 +163,23 @@ local function DrawSquare(parent, square)
 	return { tiles = { tile } }
 end
 
+-- The sea around OpenMap's squares: its color on this continent, with light and dark
+-- strokes. It hides the game's map, which is a blur from this close.
+local function DrawSea(parent, land)
+	local sea = {}
+	local function Layer(sub, file, across, down)
+		local layer = parent:CreateTexture(nil, "BACKGROUND", nil, sub)
+		if layer:SetTexture(OPENMAP .. file, "REPEAT", "REPEAT") == false then return layer:Hide() end
+		layer:SetTexCoord(0, across, 0, down)
+		layer:SetAllPoints()
+		sea[#sea + 1] = layer
+	end
+	Layer(-8, "MapSeaField\\" .. land.map, 1, 1)
+	Layer(-7, "MapSeaDark", Journey.WIDTH / WAVES, land.height / WAVES)
+	Layer(-6, "MapSeaLight", Journey.WIDTH / WAVES, land.height / WAVES)
+	return sea
+end
+
 local function DrawLand(canvas, land)
 	local art = CreateFrame("Frame", nil, canvas)
 	art:SetAllPoints()
@@ -175,11 +193,20 @@ local function DrawLand(canvas, land)
 	art.sharp = CreateFrame("Frame", nil, art)
 	art.sharp:SetAllPoints()
 	art.zones = ZonesOf(land)
-	art.parts = OpenMapOf(land) or art.zones
+	art.parts = OpenMapOf(land)
+	art.sea = art.parts and DrawSea(art.sharp, land) or {}
+	for _, layer in ipairs(art.sea) do art.tiles[#art.tiles + 1] = layer end
+	art.parts = art.parts or art.zones
 	return art
 end
 
 -- The map ------------------------------------------------------------------------------------
+
+-- As near to n as the edges of the map allow, or its middle when all of it is in view.
+local function Within(n, least, most)
+	if least > most then return (least + most) / 2 end
+	return math.max(least, math.min(most, n))
+end
 
 function Journey.CreateMap(parent, width, height)
 	local view = CreateFrame("Frame", nil, parent)
@@ -192,35 +219,41 @@ function Journey.CreateMap(parent, width, height)
 	local dim = CreateFrame("Frame", nil, view)
 	dim:SetAllPoints()
 	Look.Fill(dim, "08060a", 0.3)
+	local under = CreateFrame("Frame", nil, view) -- the names of the zones
+	under:SetAllPoints()
 	local front = CreateFrame("Frame", nil, canvas) -- the way of the person you point at
 	front:SetAllPoints()
 	local over = CreateFrame("Frame", nil, view)
 	over:SetAllPoints()
-	-- From below: the map, the shade on it, the lines, and what is on the lines.
+	-- From below: the map, the shade on it, the names of the zones, the lines, and what is on the lines.
 	local level = view:GetFrameLevel()
 	canvas:SetFrameLevel(level + 1)
 	dim:SetFrameLevel(level + 10)
-	lines:SetFrameLevel(level + 11)
-	front:SetFrameLevel(level + 12)
+	under:SetFrameLevel(level + 11)
+	lines:SetFrameLevel(level + 12)
+	front:SetFrameLevel(level + 13)
 	over:SetFrameLevel(level + 20)
 
-	local map = { view = view, over = over, x = 0, y = 0, zoom = 1, spirit = 0, lit = 0, dimmed = 1 }
+	local map = { view = view, over = over, under = under, x = 0, y = 0, zoom = 1, spirit = 0, lit = 0, dimmed = 1 }
 	local arts, art = {}, nil
 	local film, land
 	local level_, window, now = 1, nil, 0
 
 	-- Camera --------------------------------------------------------------
 
-	function map:Least() return math.max(width / Journey.WIDTH, height / land.height) end
-	function map:Most() return math.max(self:Least(), width / (4200 * land.perYard)) end
+	-- The zoom at which the whole continent is in view, and at which it fills the view.
+	function map:Least() return math.min(width / Journey.WIDTH, height / land.height) end
+	function map:Filled() return math.max(width / Journey.WIDTH, height / land.height) end
+	function map:Most() return math.max(self:Filled(), width / (4200 * land.perYard)) end
 
 	function map:ToScreen(x, y) return (x - self.x) * self.zoom + width / 2, (y - self.y) * self.zoom + height / 2 end
 	function map:FromScreen(x, y) return (x - width / 2) / self.zoom + self.x, (y - height / 2) / self.zoom + self.y end
 
 	local function ShowSharp()
-		local close = map.zoom >= SHARP * map:Least()
-		art.sharp:SetShown(close)
-		if not close then return end
+		local near = map.zoom / map:Filled()
+		art.sharp:SetShown(near > SHARP)
+		if near <= SHARP then return end
+		art.sharp:SetAlpha(math.min(1, (near - SHARP) / (SHARPER - SHARP)))
 		local left, top = map:FromScreen(0, 0)
 		local right, bottom = map:FromScreen(width, height)
 		for _, part in ipairs(art.parts) do
@@ -229,6 +262,7 @@ function Journey.CreateMap(parent, width, height)
 				part.drawn = Draw(art.sharp, part)
 				if not part.drawn then
 					art.parts = art.zones
+					for _, layer in ipairs(art.sea) do layer:Hide() end
 					return ShowSharp()
 				end
 				for _, tile in ipairs(part.drawn.tiles) do art.tiles[#art.tiles + 1] = tile end
@@ -241,8 +275,8 @@ function Journey.CreateMap(parent, width, height)
 	function map:Look(x, y, zoom)
 		zoom = math.max(self:Least(), math.min(self:Most(), zoom))
 		local halfWidth, halfHeight = width / 2 / zoom, height / 2 / zoom
-		self.x = math.max(halfWidth, math.min(Journey.WIDTH - halfWidth, x))
-		self.y = math.max(halfHeight, math.min(land.height - halfHeight, y))
+		self.x = Within(x, halfWidth, Journey.WIDTH - halfWidth)
+		self.y = Within(y, halfHeight, land.height - halfHeight)
 		self.zoom = zoom
 		canvas:SetScale(zoom)
 		canvas:ClearAllPoints()
@@ -517,6 +551,15 @@ function Journey.CreateMap(parent, width, height)
 		lines:SetAlpha((1 - 0.35 * self.spirit) * self.dimmed)
 		moving:Clear()
 		movingGlow:Clear()
+	end
+
+	-- How many of the lines drawn go through a box, in map units.
+	function map:Crossings(left, right, top, bottom)
+		local n = 0
+		for _, p in ipairs(pieces) do
+			if math.max(p.x1, p.x2) > left and math.min(p.x1, p.x2) < right and math.max(p.y1, p.y2) > top and math.min(p.y1, p.y2) < bottom then n = n + 1 end
+		end
+		return n
 	end
 
 	-- The end of a line, from the last point drawn to where someone is now.

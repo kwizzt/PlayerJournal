@@ -117,8 +117,8 @@ local function Pictures(name) local out = {} for _, f in ipairs(W.frames) do if 
 local land = {map = 1000, layer = 1, height = 490, perYard = 912 / W.wide, perYardDown = 490 / W.high, art = C_Map.GetMapArtLayers(1000)[1]}
 local function Close() local before = #W.frames local map = J.CreateMap(UIParent, 912, 490) map:SetLand(land) map:Look(456, 400, 1) local far = #Pictures("OpenMap") map:Look(456, 400, 3) return far, map, before end
 eq(Close(), 0, "without OpenMap") eq(#Pictures("OpenMap"), 0, "none of its pictures")
-W.addons = {OpenMap = true} local far, map = Close() eq(far, 0, "from afar the game's map") local squares = Pictures("OpenMap") eq(#squares > 0 and #squares < 40, true, "close, only the squares in view: " .. #squares)
+W.addons = {OpenMap = true} local far, map = Close() eq(far, 3, "from afar the game's map, with the sea ready") local squares = Pictures("MapZones") eq(#squares > 0 and #squares < 40, true, "close, only the squares in view: " .. #squares)
 for _, s in ipairs(squares) do local column, row = s.__atlas:match("MapZones\\(%d+)_(%d+)$") local at = s.__points.TOPLEFT near(at[4], (column * 510 / 16 / 1002 - 0.35) / 0.825 * 912, 0.01, "column " .. column) near(-at[5], (row * 510 / 16 / 668 - 0.064) / 0.826 * 490, 0.01, "row " .. row) near(s.__w, 510 / 16 / 1002 / 0.825 * 912, 0.01, "as wide as the next is far") end
-for _, s in ipairs(squares) do s:Hide() end W.missing = "OpenMap" Close() eq(#Pictures("OpenMap"), 0, "pictures not found: the game's map")
+for _, s in ipairs(Pictures("OpenMap")) do s:Hide() end W.missing = "OpenMap" Close() eq(#Pictures("OpenMap"), 0, "pictures not found: the game's map")
 W.missing = nil GetLocale = function() return "deDE" end Close() eq(#Pictures("OpenMap"), 0, "not in other languages") W.addons = nil
 print(n .. " checks passed (journey)")

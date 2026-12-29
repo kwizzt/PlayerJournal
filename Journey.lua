@@ -17,7 +17,7 @@ local HOLD, HOLDS = 1.1, 30    -- a stop for something that happened, and all of
 local GHOST, GHOSTS = 2.4, 25  -- a walk back from the graveyard takes at least this, and all of them
 local RIDE, RIDES = 1.6, 15     -- a stretch on a boat too, and all of them
 local TRAVEL, TRAVELS = 0.9, 12 -- leaving and arriving by a teleport or the like, and all of them
-local FINALE = 2.6       -- when all of it lights up at the end
+local FINALE = 2.6       -- when all of a continent lights up at the end
 local SHOWN = 40         -- so many of the things that happened stop the film
 local STOPS = 4          -- if they matter this much: someone met needs three times together
 local PEOPLE = 80        -- so many people get a sign where you met them
@@ -200,6 +200,19 @@ local function Counted(s, i)
 	return dx * dx + dy * dy < dt * dt * 0.25 and math.min(dt, STAND) or dt
 end
 
+-- The continents you were on, the one where you are now last.
+local function LandsOf(stretches)
+	local out, last, seen = {}, stretches[#stretches].land, {}
+	for _, s in ipairs(stretches) do
+		if s.land ~= last and not seen[s.land] then
+			seen[s.land] = true
+			out[#out + 1] = s.land
+		end
+	end
+	out[#out + 1] = last
+	return out
+end
+
 -- Lays your stretches one after the other in the film, with a stop where something
 -- happened. Fills `way`: lists of x, y, time and moment, and the stretch each is from.
 local function LayOut(film, stretches, events)
@@ -296,7 +309,15 @@ local function LayOut(film, stretches, events)
 		s.fEnd = f
 		Rest()
 	end
-	film.way, film.walked, film.length, film.rate = way, f, f + FINALE, rate
+	film.way, film.walked, film.rate = way, f, rate
+	film.lands = LandsOf(stretches)
+	film.length = f + FINALE * #film.lands
+end
+
+-- The continent to show at a moment: where you are, or at the end one after the other.
+function Journey.LandAt(film, f, s)
+	if f <= film.walked then return s.land end
+	return film.lands[math.min(#film.lands, 1 + math.floor((f - film.walked) / FINALE))]
 end
 
 -- The moment of the film at a real time; between stretches it is the end of the one before.

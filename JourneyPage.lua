@@ -17,12 +17,13 @@ local REACH = 9          -- pixels around a dot in which you point at it
 local NAMES = 6          -- names shown for a raid
 local LINGER = 0.5       -- seconds a card stays after the film went on
 local WAY_BACK = 4 * 3600 -- seconds of someone's way shown when you point at them
+local TITLE = 60         -- pixels at the top that the title needs
 local SPIRIT = { 0.62, 0.82, 1 }
 
 local ICON = { v = "skull", D = "skull", k = "swords", run = "gate", leap = "teleport" } -- others are named like their picture
 local SIZE = { v = 24, k = 26, run = 26, met = 24, D = 15, boat = 24, zeppelin = 24 }
 local SMALL = 22         -- pixels, for all other signs of travel
-local INKS = { hearth = "7fe0ff", teleport = "dcc8ff", portal = "dcc8ff", leap = "dcc8ff", summon = "f0b8ff", boat = "ffe6a0", zeppelin = "ffe6a0", tram = "ffe6a0" }
+local INKS = { flight = "ffe6a0", hearth = "7fe0ff", teleport = "dcc8ff", portal = "dcc8ff", leap = "dcc8ff", summon = "f0b8ff", boat = "ffe6a0", zeppelin = "ffe6a0", tram = "ffe6a0" }
 
 local RANGES = {
 	{ "all", "Whole journey" }, { 30, "Last 30 days" }, { 7, "Last 7 days" }, { "day", "Last day played" },
@@ -39,6 +40,8 @@ local function Picture(parent, layer, file, size, sub)
 	if size then texture:SetSize(size, size) end
 	return texture
 end
+
+local function UnderTitle(x, y) return y < TITLE + 14 and math.abs(x - WIDTH / 2) < 190 end
 
 local function Place(region, x, y) region:SetPoint("CENTER", map.view, "TOPLEFT", x, -y) end
 
@@ -205,14 +208,20 @@ local function AddBox(boxes, x, y, size, more)
 	boxes[#boxes + 1] = { x - size / 2, x + size / 2 + (more or 0), y - size / 2, y + size / 2 }
 end
 
--- Takes a box of pixels around x, y for a word, unless it would cover another.
-local function TakeBox(boxes, x, y, width, height)
+-- The box of pixels around x, y for a word, or nil when it would cover another.
+local function FreeBox(boxes, x, y, width, height)
 	local left, right, top, bottom = x - width / 2, x + width / 2, y - height / 2, y + height / 2
 	for _, b in ipairs(boxes) do
-		if left < b[2] and right > b[1] and top < b[4] and bottom > b[3] then return false end
+		if left < b[2] and right > b[1] and top < b[4] and bottom > b[3] then return nil end
 	end
-	boxes[#boxes + 1] = { left, right, top, bottom }
-	return true
+	return { left, right, top, bottom }
+end
+
+-- The same, and takes it.
+local function TakeBox(boxes, ...)
+	local box = FreeBox(boxes, ...)
+	boxes[#boxes + 1] = box
+	return box ~= nil
 end
 
 -- Writes the name of a sign where there is room: left of it, right, below or above.
@@ -235,8 +244,9 @@ local function NameSign(sign, boxes, x, y)
 	end
 end
 
--- Finds room for the names of the zones between the signs, as near to the middle as they
--- can be: zone.off is how many pixels lower, or nil when there is none.
+-- Finds room for the names of the zones between the signs, away from the lines, and as
+-- near to the middle as they can be: zone.off is how many pixels to the right and lower,
+-- or nil when there is no room.
 local function PlaceZoneNames(boxes)
 	local zoom = map.zoom
 	for _, zone in ipairs(map:Zones()) do
@@ -245,13 +255,18 @@ local function PlaceZoneNames(boxes)
 		if width > 90 then
 			journey.ruler:SetText(zone.name)
 			local wide = journey.ruler:GetStringWidth()
-			for step = 0, 8 do
-				local off = math.ceil(step / 2) * 14 * (step % 2 == 0 and 1 or -1)
-				if math.abs(off) < math.max(20, height * 0.4) and TakeBox(boxes, (zone.x + zone.width / 2) * zoom, (zone.y + zone.height / 2) * zoom + off, wide, 16) then
-					zone.off = off
-					break
-				end
+			local best, fewest
+			local reachX, reachY = math.max(12, (width - wide) / 2), math.max(20, height * 0.4)
+			for step = 0, 26 do
+				-- Up and down in the middle, then the same further left and right.
+				local row, column = math.ceil(step % 9 / 2) * (step % 2 == 0 and 1 or -1), step < 9 and 0 or step < 18 and -1 or 1
+				local offX, offY = column * reachX, row * 14
+				local box = math.abs(offY) < reachY and FreeBox(boxes, (zone.x + zone.width / 2) * zoom + offX, (zone.y + zone.height / 2) * zoom + offY, wide, 16)
+				local crossings = box and map:Crossings(box[1] / zoom, box[2] / zoom, box[3] / zoom, box[4] / zoom)
+				if box and (not fewest or crossings < fewest) then best, fewest, zone.off = box, crossings, { offX, offY } end
+				if fewest == 0 then break end
 			end
+			boxes[#boxes + 1] = best
 		end
 	end
 end
@@ -272,8 +287,8 @@ local function ChooseSigns()
 		end
 	end
 	if map.lit > 0 then
-		local x, y = Journey.At(film, film.length)
-		AddBox(boxes, x * zoom, y * zoom, 26) -- your arrow
+		local x, y, _, s = Journey.At(film, film.length)
+		if s.land == map:Land() then AddBox(boxes, x * zoom, y * zoom, 26) end -- your arrow
 		for i = 1, signs.used do
 			local e = signs.all[i].event
 			NameSign(signs.all[i], boxes, e.x * zoom, e.y * zoom)
@@ -291,7 +306,9 @@ local function PlaceSigns(current)
 	for i = 1, signs.used do
 		local sign = signs.all[i]
 		local e = sign.event
-		Place(sign, map:ToScreen(e.x, e.y))
+		local x, y = map:ToScreen(e.x, e.y)
+		Place(sign, x, y)
+		sign.name:SetAlpha(UnderTitle(x, y) and 0 or 1)
 		-- One that just appeared starts large.
 		local age = journey.clock - (e.shownAt or -9)
 		local size = (SIZE[e.kind] or SMALL) * (e == current and 1.25 or 1) * (1 + 0.8 * math.max(0, 1 - age / 0.35))
@@ -499,6 +516,15 @@ end
 
 -- You -----------------------------------------------------------------------------------------------
 
+-- Whether a sign is where the arrow is at the end.
+local function OnSign(x, y)
+	for i = 1, signs.used do
+		local e = signs.all[i].event
+		if math.abs(e.x - x) * map.zoom < 26 and math.abs(e.y - y) * map.zoom < 26 then return true end
+	end
+	return false
+end
+
 -- While the film stops at a sign, the sign stands for you.
 local function DrawYou(x, y, s, atSign)
 	local screenX, screenY = map:ToScreen(x, y)
@@ -506,12 +532,16 @@ local function DrawYou(x, y, s, atSign)
 	local aheadX, aheadY, _, ahead = Journey.At(film, journey.f + 0.06)
 	local dx, dy = aheadX - x, aheadY - y
 	if ahead == s and dx * dx + dy * dy > 0.0001 then journey.heading = math.atan2(-dx, -dy) end
-	local you = journey.you
+	local you, here = journey.you, s.land == map:Land()
+	for _, part in ipairs({ you.arrow, you.glow, you.light }) do part:SetShown(here) end
+	you.vessel:SetShown(here and s.vessel ~= nil)
+	if not here then return end
 	you.arrow:SetRotation(journey.heading)
-	you.arrow:SetAlpha((atSign or s.vessel) and 0 or 1 - spirit)
-	you.vessel:SetShown(s.vessel ~= nil)
+	local covers = map.lit > 0 and OnSign(x, y)
+	you.arrow:SetAlpha((atSign or s.vessel) and 0 or covers and 1 - map.lit or 1 - spirit)
 	if s.vessel then
 		you.vessel:SetTexture(FILES .. s.vessel .. ".tga")
+		you.vessel:SetRotation(s.vessel == "flight" and journey.heading or 0)
 		Place(you.vessel, screenX, screenY + 1.5 * math.sin(clock * 2.2))
 	end
 	local size = Near(34, 58, 1, spirit) + 5 * math.sin(clock * 3)
@@ -531,10 +561,11 @@ local function Aim(x, y)
 	local function Include(atX, atY)
 		left, right, top, bottom = math.min(left, atX), math.max(right, atX), math.min(top, atY), math.max(bottom, atY)
 	end
-	local land = map:Land()
+	local land, wide, high, least = map:Land(), 0.62, 0.55, map:Filled()
 	if journey.f > film.walked then
+		wide, high, least = 0.8, 0.86, map:Least()
 		local bounds = film.bounds[land]
-		Include(bounds.left, bounds.top)
+		Include(bounds.left, bounds.top - TITLE / map.zoom)
 		Include(bounds.right, bounds.bottom)
 	else
 		for step = -2, 6 do
@@ -542,13 +573,13 @@ local function Aim(x, y)
 			if s.land == land then Include(atX, atY) end
 		end
 	end
-	return (left + right) / 2, (top + bottom) / 2, math.min(WIDTH * 0.62 / math.max(1, right - left), HEIGHT * 0.55 / math.max(1, bottom - top))
+	local zoom = math.min(WIDTH * wide / math.max(1, right - left), HEIGHT * high / math.max(1, bottom - top))
+	return (left + right) / 2, (top + bottom) / 2, Clamp(zoom, least, map:Most())
 end
 
 local function MoveCamera(x, y, elapsed, snap)
 	if not journey.follow then return map:Look(map.x, map.y, map.zoom) end
 	local toX, toY, zoom = Aim(x, y)
-	zoom = Clamp(zoom, map:Least(), map:Most())
 	if not snap then
 		toX, toY = Near(map.x, toX, 2.2, elapsed), Near(map.y, toY, 2.2, elapsed)
 		zoom = math.exp(Near(math.log(map.zoom), math.log(zoom), 1.6, elapsed))
@@ -564,33 +595,48 @@ end
 
 -- Title and names of the zones ----------------------------------------------------------------------------
 
-local function NameZones()
+local function NameZones(elapsed)
 	local names = journey.zones
 	names:Clear()
 	for _, zone in ipairs(map:Zones()) do
 		local x, y = map:ToScreen(zone.x + zone.width / 2, zone.y + zone.height / 2)
-		y = y + (zone.off or 0)
-		local underTitle = y < 74 and math.abs(x - WIDTH / 2) < 190
-		if zone.off and x > -60 and x < WIDTH + 60 and y > 0 and y < HEIGHT and not underTitle then
+		-- A name glides to its new place, and fades when there is none.
+		local fresh = (zone.light or 0) < 0.02
+		zone.light = Near(zone.light or 0, zone.off and 1 or 0, 5, elapsed)
+		local off, at = zone.off or zone.at or { 0, 0 }, zone.at
+		zone.at = (fresh or not at) and off or { Near(at[1], off[1], 5, elapsed), Near(at[2], off[2], 5, elapsed) }
+		x, y = x + zone.at[1], y + zone.at[2]
+		if zone.light > 0.02 and x > -60 and x < WIDTH + 60 and y > 0 and y < HEIGHT and not UnderTitle(x, y) then
 			local name = names:Take()
 			if name.said ~= zone.name then
 				name.said = zone.name
 				name:SetText(zone.name)
 			end
+			name:SetAlpha(0.6 * zone.light)
 			Place(name, x, y)
 		end
 	end
 end
 
+-- "3 January to 30 June", or the day when it was only one.
+local function DaysOf(way)
+	local first, last = DayName(way.t[1]), DayName(way.t[#way.t])
+	return first == last and first or first .. " to " .. last
+end
+
 local function WriteTitle(x, y, t, s, current)
 	local land = map:Land()
+	if journey.f > film.walked then
+		journey.title:SetText(C_Map.GetMapInfo(land.map).name)
+		return journey.day:SetText(DaysOf(film.way))
+	end
 	local info = C_Map.GetMapInfoAtPosition(land.map, x / WIDTH, y / land.height)
 	local place = current and current.kind == "run" and current.run.name or info and info.name or ""
 	local ghost = s.kind == "g"
 	journey.title:SetText(ghost and Color("cfe6ff", place) or place)
 	local level = Journey.LevelAt(film, t)
 	journey.day:SetText(ghost and Color("a9d0ff", "Walking back from the graveyard")
-		or DayName(t) .. (level and ", level " .. level or "") .. (s.vessel and ", on a " .. s.vessel or ""))
+		or DayName(t) .. (level and ", level " .. level or "") .. (s.vessel and ", on a " .. (s.vessel == "flight" and "flight path" or s.vessel) or ""))
 end
 
 local function DrawCard(current, elapsed)
@@ -733,8 +779,9 @@ local function Draw(elapsed)
 	journey.snap = false
 	local f = journey.f
 	local x, y, t, s = Journey.At(film, f)
-	if s.land ~= map:Land() then
-		map:SetLand(s.land)
+	local land = Journey.LandAt(film, f, s)
+	if land ~= map:Land() then
+		map:SetLand(land)
 		snap = true
 		journey.was = {}
 	end
@@ -753,7 +800,7 @@ local function Draw(elapsed)
 	DrawYou(x, y, s, current and f < current.f + film.hold)
 	PlaceSigns(current)
 	DrawCard(current, elapsed)
-	NameZones()
+	NameZones(snap and 9 or elapsed)
 	DrawSlider(s.kind == "g")
 	journey.wrote = journey.wrote + elapsed
 	if snap or journey.wrote > 0.15 then
@@ -947,9 +994,7 @@ local function BuildMap(page)
 	signs, dots = Journey.Pool(MakeSign), Journey.Pool(MakeDot)
 	skulls = Journey.Pool(function() return Picture(map.over, "ARTWORK", "skull", 13) end)
 	journey.zones = Journey.Pool(function()
-		local name = map.over:CreateFontString(nil, "BACKGROUND", "GameFontNormalLarge")
-		name:SetAlpha(0.45)
-		return name
+		return map.under:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 	end)
 	journey.ruler = map.over:CreateFontString(nil, "BACKGROUND", "GameFontNormalLarge") -- only measures
 	journey.ruler:Hide()

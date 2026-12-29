@@ -1,5 +1,6 @@
 -- How you got from one place to the next on the Journey tab, other than on foot: by
--- hearthstone, teleport, portal or summoning, by boat, zeppelin or the Deeprun Tram.
+-- hearthstone, teleport, portal or summoning, by flight path, boat, zeppelin or the
+-- Deeprun Tram.
 --
 -- Path.lua saves how each stretch began, and which were on a boat or a zeppelin. What it
 -- could not know is found here, from where the stretches end and begin.
@@ -35,10 +36,10 @@ local MAGIC = { H = "hearth", T = "teleport", P = "portal", S = "summon" }
 
 local NAMES = {
 	hearth = "Hearthstone", teleport = "Teleport", portal = "Portal", summon = "Summoned", leap = "Portal or teleport",
-	boat = "Boat", zeppelin = "Zeppelin", tram = "Deeprun Tram",
+	flight = "Flight path", boat = "Boat", zeppelin = "Zeppelin", tram = "Deeprun Tram",
 }
 Journey.TRAVEL_NAMES = NAMES
-Journey.VESSELS = { boat = true, zeppelin = true, tram = true }
+Journey.VESSELS = { flight = true, boat = true, zeppelin = true, tram = true }
 
 local function Yards(place, continent, x, y)
 	if place.continent ~= continent then return math.huge end
@@ -81,13 +82,13 @@ end
 function Journey.FindTravels(stretches)
 	for i, s in ipairs(stretches) do
 		local before = stretches[i - 1]
-		if s.kind == "s" then
-			if before and before.kind == "s" then
+		if s.kind == "s" or s.kind == "f" then
+			if before and before.kind == s.kind and (s.how == "C" or s.how == "B") then
 				s.vessel = before.vessel
 			else
 				local ashore = i
-				while stretches[ashore + 1] and stretches[ashore].kind == "s" do ashore = ashore + 1 end
-				s.vessel = VesselAt(s.first)
+				while stretches[ashore + 1] and stretches[ashore].kind == s.kind do ashore = ashore + 1 end
+				s.vessel = s.kind == "f" and "flight" or VesselAt(s.first)
 				s.boards = { kind = s.vessel, from = s, to = stretches[ashore] }
 			end
 		end
@@ -104,6 +105,6 @@ end
 -- "from Westfall to Elwynn Forest"
 function Journey.TravelText(travel)
 	local from, to = travel.from, travel.to
-	local i, k = from == to and 1 or from.kind == "s" and 1 or from.n, to.kind == "s" and to.n or 1
+	local i, k = from == to and 1 or from.vessel and 1 or from.n, to.vessel and to.n or 1
 	return "from " .. ZoneAt(from.land, from.x[i], from.y[i]) .. " to " .. ZoneAt(to.land, to.x[k], to.y[k])
 end
