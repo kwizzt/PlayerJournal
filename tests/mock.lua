@@ -280,7 +280,7 @@ W.wide, W.high, W.west, W.north = 20000, 20000 * 490 / 912, 10000, 5400
 W.zones = {{1010, "Elwynn Forest", 0.3, 0.6, 0.2, 0.5}, {1011, "Westfall", 0.05, 0.35, 0.35, 0.7}, {1012, "Duskwood", 0.45, 0.8, 0.5, 0.75}, {1013, "Stranglethorn Vale", 0.4, 0.75, 0.72, 1}, {1014, "Redridge Mountains", 0.6, 0.95, 0.1, 0.35}}
 local function ZoneOf(x, y) for _, z in ipairs(W.zones) do if x >= z[3] and x <= z[4] and y >= z[5] and y <= z[6] then return z end end end
 C_Map.GetMapPosFromWorldPos = function(c, p) local x, y = p:GetXY() if c > 1 then return nil end local z = ZoneOf((W.west - y) / W.wide, (W.north - x) / W.high) return z and z[1] or 1000 + c, p end
-C_Map.GetMapInfo = function(m) if m == 1000 or m == 1001 then return {mapID = m, mapType = 2, parentMapID = 947, name = "Eastern Kingdoms"} end for _, z in ipairs(W.zones) do if z[1] == m then return {mapID = m, mapType = 3, parentMapID = 1000, name = z[2]} end end end
+C_Map.GetMapInfo = function(m) if m == 1000 or m == 1001 then return {mapID = m, mapType = 2, parentMapID = 947, name = m == 1000 and "Eastern Kingdoms" or "Kalimdor"} end for _, z in ipairs(W.zones) do if z[1] == m then return {mapID = m, mapType = 3, parentMapID = 1000, name = z[2]} end end end
 local before = C_Map.GetWorldPosFromMapPos
 C_Map.GetWorldPosFromMapPos = function(m, p) if m ~= 1000 and m ~= 1001 then return before(m, p) end local x, y = p:GetXY() return m - 1000, CreateVector2D(W.north - y * W.high, W.west - x * W.wide) end
 C_Map.GetMapArtLayers = function(m) if m == 947 then return {{layerWidth = 1002, layerHeight = 668}} end if m < 1010 then return {{layerWidth = 912, layerHeight = 490, tileWidth = 256, tileHeight = 256}} end return {{layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256}} end

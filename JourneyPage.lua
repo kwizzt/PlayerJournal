@@ -15,6 +15,9 @@ local SLIDER_GAP = 17
 local NAME_HEIGHT = 11   -- pixels of a name at a sign
 local REACH = 9          -- pixels around a dot in which you point at it
 local NAMES = 6          -- names shown for a raid
+local SAID = 3           -- times a way of travel is said in words; after that you know its sign
+local GONE = 180         -- seconds without someone until they left you
+local BREAK = 6 * 3600   -- seconds without a path between two days of play
 local LINGER = 0.5       -- seconds a card stays after the film went on
 local WAY_BACK = 4 * 3600 -- seconds of someone's way shown when you point at them
 local TITLE = 60         -- pixels at the top that the title needs
@@ -51,8 +54,10 @@ local function CursorOn(frame)
 	return x / scale - frame:GetLeft(), frame:GetTop() - y / scale
 end
 
--- "5 January", for a time.
-local function DayName(t) return (date("%d %B", t):gsub("^0", "")) end
+-- "5 January", for a time, with the year when that is another.
+local function DayName(t)
+	return (date(date("%Y", t) == date("%Y") and "%d %B" or "%d %B %Y", t):gsub("^0", ""))
+end
 
 -- Words -----------------------------------------------------------------------------------
 
@@ -271,6 +276,13 @@ local function PlaceZoneNames(boxes)
 	end
 end
 
+-- The words that rise from a place, see Pop.
+local function AddWord(boxes, pop)
+	local x, y = pop.x * map.zoom + pop.offX, pop.y * map.zoom + pop.offY
+	local half = pop.text:GetStringWidth() / 2
+	boxes[#boxes + 1] = { x - half, x + half, y - 12, y + 6 }
+end
+
 -- Chooses the signs that have room, the most important first, and then places the names.
 local function ChooseSigns()
 	signs:Clear()
@@ -286,6 +298,10 @@ local function ChooseSigns()
 			AddBox(boxes, e.x * zoom, e.y * zoom, sign:GetWidth(), visits > 1 and 8 or 0)
 		end
 	end
+	for _, pop in ipairs(journey.pops) do
+		if pop.age and pop.said and pop.land == map:Land() then AddWord(boxes, pop) end
+	end
+	journey.boxes = boxes
 	if map.lit > 0 then
 		local x, y, _, s = Journey.At(film, film.length)
 		if s.land == map:Land() then AddBox(boxes, x * zoom, y * zoom, 26) end -- your arrow
@@ -321,6 +337,22 @@ end
 
 -- Rings and words that rise from a place and fade, in journey.pops ----------------------------------------------
 
+-- Finds a place for the words of a pop, clear of signs, names and other words: below, above
+-- or beside it. Without one they are left out.
+local function FindRoom(pop)
+	local boxes, x, y = journey.boxes, pop.x * map.zoom, pop.y * map.zoom
+	local wide = pop.text:GetStringWidth()
+	local beside = wide / 2 + 20
+	for _, off in ipairs({ { 0, 24 }, { 0, -20 }, { beside, 0 }, { -beside, 0 }, { 0, 38 }, { 0, -34 } }) do
+		if FreeBox(boxes, x + off[1], y + off[2] - 3, wide, 16) then
+			pop.offX, pop.offY = off[1], off[2]
+			AddWord(boxes, pop)
+			return true
+		end
+	end
+	return false
+end
+
 -- `swirl` is 1 for light that turns outward, for someone who arrives, and -1 for inward.
 local function Pop(x, y, land, ink, text, swirl)
 	local free
@@ -332,18 +364,14 @@ local function Pop(x, y, land, ink, text, swirl)
 		free.swirl:SetBlendMode("ADD")
 		journey.pops[#journey.pops + 1] = free
 	end
-	-- Words that come up in the same place stand below each other.
-	local row = 0
-	for _, pop in ipairs(journey.pops) do
-		if text and pop.age and pop.said and pop.land == land and math.abs(pop.x - x) * map.zoom < 120 and math.abs(pop.y - y) * map.zoom < 20 then row = row + 1 end
-	end
-	free.x, free.y, free.land, free.age, free.said, free.row, free.turn = x, y, land, 0, text ~= nil, row, swirl
+	free.x, free.y, free.land, free.age, free.turn = x, y, land, 0, swirl
 	free.ring:SetVertexColor(ink[1], ink[2], ink[3])
 	free.swirl:SetVertexColor(ink[1], ink[2], ink[3])
 	free.text:SetText(text or "")
+	free.said = text and FindRoom(free) or false
+	free.text:SetShown(free.said)
 	free.ring:SetShown(not swirl)
 	free.swirl:SetShown(swirl ~= nil)
-	free.text:Show()
 end
 
 local function HidePop(pop)
@@ -375,8 +403,10 @@ local function DrawPops(elapsed)
 				pop.ring:SetAlpha(math.max(0, 1 - pop.age / 0.8))
 				Place(pop.ring, x, y)
 				if pop.turn then DrawSwirl(pop, x, y) end
-				Place(pop.text, x, y + 24 + 14 * pop.row - pop.age * 6)
-				pop.text:SetAlpha(math.min(1, (1.8 - pop.age) * 2))
+				if pop.said then
+					Place(pop.text, x + pop.offX, y + pop.offY - pop.age * 6)
+					pop.text:SetAlpha(math.min(1, (1.8 - pop.age) * 2))
+				end
 			end
 		end
 	end
@@ -451,13 +481,13 @@ local function DrawOthers(t)
 	end
 end
 
--- Says who left your party when their line ends before yours does.
+-- Says who left your party when their line ends before yours does, and does not go on soon.
 local function NoteLeavers(s, t)
 	local now = {}
 	for _, h in ipairs(journey.here) do if h.full then now[h.id] = h end end
 	if #journey.here <= PARTY and s.stop - t > 60 then
 		for id, h in pairs(journey.was) do
-			if not now[id] then
+			if not now[id] and not Journey.BackSoon(film, id, t, GONE) then
 				Pop(h.mapX, h.mapY, map:Land(), Ink(ns.ClassColor(ns.db.players[id])), "You and " .. ns.ColorName(id) .. " part ways")
 			end
 		end
@@ -467,6 +497,7 @@ end
 
 -- The names at the top right.
 local function ListPeople(t)
+	if journey.f > film.walked then return journey.people:SetText("") end
 	local ids, known = {}, {}
 	for _, h in ipairs(journey.here) do
 		ids[#ids + 1] = h.id
@@ -539,6 +570,7 @@ local function DrawYou(x, y, s, atSign)
 	you.arrow:SetRotation(journey.heading)
 	local covers = map.lit > 0 and OnSign(x, y)
 	you.arrow:SetAlpha((atSign or s.vessel) and 0 or covers and 1 - map.lit or 1 - spirit)
+	you.vessel:SetAlpha(atSign and 0 or 1)
 	if s.vessel then
 		you.vessel:SetTexture(FILES .. s.vessel .. ".tga")
 		you.vessel:SetRotation(s.vessel == "flight" and journey.heading or 0)
@@ -631,12 +663,13 @@ local function WriteTitle(x, y, t, s, current)
 		return journey.day:SetText(DaysOf(film.way))
 	end
 	local info = C_Map.GetMapInfoAtPosition(land.map, x / WIDTH, y / land.height)
-	local place = current and current.kind == "run" and current.run.name or info and info.name or ""
+	local run = current and current.kind == "run" and current.run
+	local place = run and run.name or info and info.name or ""
 	local ghost = s.kind == "g"
 	journey.title:SetText(ghost and Color("cfe6ff", place) or place)
 	local level = Journey.LevelAt(film, t)
 	journey.day:SetText(ghost and Color("a9d0ff", "Walking back from the graveyard")
-		or DayName(t) .. (level and ", level " .. level or "") .. (s.vessel and ", on a " .. (s.vessel == "flight" and "flight path" or s.vessel) or ""))
+		or DayName(t) .. (level and ", level " .. level or "") .. (s.vessel and not run and ", on a " .. (s.vessel == "flight" and "flight path" or s.vessel) or ""))
 end
 
 local function DrawCard(current, elapsed)
@@ -685,11 +718,12 @@ local function FillSlider()
 		end
 	end
 	local way = film.way
-	local oneDay = DayName(way.t[1]) == DayName(way.t[#way.t])
+	local first, latest = way.t[1], way.t[#way.t]
+	local form = latest - first < 86400 and "%H:%M" or latest - first < 300 * 86400 and "%d %b" or "%b %Y"
 	local last
 	for i, label in ipairs(bar.labels) do
 		local _, _, t = Journey.At(film, film.walked * (i - 1) / (#bar.labels - 1))
-		local text = oneDay and date("%H:%M", t) or (date("%d %b", t):gsub("^0", ""))
+		local text = form == "%H:%M" and date(form, t) or (date(form, t):gsub("^0", ""))
 		label:SetText(text ~= last and Color(Look.GRAY, text) or "")
 		last = text
 	end
@@ -742,7 +776,7 @@ local function RingEvent(e)
 	e.shownAt = journey.clock
 	if e.travel then
 		local magic = not Journey.VESSELS[e.kind]
-		return Pop(e.x, e.y, e.land, Ink(INKS[e.kind]), Color(INKS[e.kind], Journey.TRAVEL_NAMES[e.kind]), magic and 1 or nil)
+		return Pop(e.x, e.y, e.land, Ink(INKS[e.kind]), e.said and Color(INKS[e.kind], Journey.TRAVEL_NAMES[e.kind]), magic and 1 or nil)
 	end
 	Pop(e.x, e.y, e.land, Ink((e.kind == "v" or e.kind == "D") and "ff5a40" or e.kind == "k" and "ffffff" or e.kind == "run" and "7fb4ff" or ns.ClassColor(ns.db.players[e.id])))
 end
@@ -808,7 +842,7 @@ local function Draw(elapsed)
 		WriteTitle(x, y, t, s, current)
 		ListPeople(t)
 	end
-	journey.t = t
+	journey.t, journey.ended = t, f > film.walked
 end
 
 local function DragMap()
@@ -821,14 +855,20 @@ local function DragMap()
 	pan.x, pan.y = x, y
 end
 
+local function Slide()
+	local f = Clamp(CursorOn(journey.bar) / BAR * film.length, 0, film.length)
+	journey.slidAt = journey.clock
+	if f ~= journey.f then Seek(f) end
+end
+
 local function OnUpdate(_, elapsed)
 	if not film then return end
 	elapsed = math.min(elapsed, 0.1)
 	journey.clock = journey.clock + elapsed
 	if journey.pan then DragMap() end
 	if journey.sliding then
-		local f = CursorOn(journey.bar) / BAR * film.length
-		if f ~= journey.f then Seek(f) end
+		-- All lines are drawn anew for it, so not in every frame.
+		if journey.clock - journey.slidAt > 0.05 then Slide() end
 	elseif journey.playing and not journey.hovered then
 		journey.f = math.min(film.length, journey.f + elapsed * SPEEDS[journey.speed])
 		if journey.f >= film.length then SetPlaying(false) end
@@ -850,8 +890,14 @@ local function RangeStart(paths)
 	local range = journey.range
 	if range == "all" then return 0 end
 	if range ~= "day" then return time() - range * 86400 end
-	local last = date("*t", tonumber(paths[#paths]:match("^%d+")))
-	return time({ year = last.year, month = last.month, day = last.day, hour = 0 })
+	-- An evening may go on after midnight.
+	local first
+	for i = #paths, 1, -1 do
+		local t = tonumber(paths[i]:match("^%d+"))
+		if first and first - Journey.EndOf(paths[i]) > BREAK then break end
+		first = t
+	end
+	return first
 end
 
 -- What the page needs of a new film: the signs by importance, and how far the way goes on
@@ -863,6 +909,13 @@ local function Prepare(new)
 		if a.weight ~= b.weight then return a.weight > b.weight end
 		return a.f > b.f
 	end)
+	local times = {}
+	for _, e in ipairs(new.events) do
+		if e.travel then
+			times[e.kind] = (times[e.kind] or 0) + 1
+			e.said = times[e.kind] <= SAID
+		end
+	end
 	new.bounds = {}
 	local way = new.way
 	for i, s in ipairs(way.from) do
@@ -882,10 +935,11 @@ local function ShowHint(text)
 	journey.controls:SetShown(text == nil)
 end
 
--- Makes the film anew. It goes on at the time it was at, or starts from the beginning.
+-- Makes the film anew. It goes on at the time it was at, or at the end when that was seen,
+-- or starts from the beginning.
 local function Load(keep)
 	local at = keep and journey.t or nil
-	local playing = not at or journey.playing
+	local playing, ended = not at or journey.playing, keep and journey.ended
 	film, journey.hovered = nil, nil
 	map:DrawPointed(nil)
 	local paths = ns.AllPaths()["c" .. journey.char]
@@ -902,7 +956,7 @@ local function Load(keep)
 		map:SetFilm(new)
 		ShowHint(nil)
 		FillSlider()
-		Seek(at and Journey.MomentOf(new, at) or 0)
+		Seek(ended and new.length or at and Journey.MomentOf(new, at) or 0)
 		SetPlaying(playing)
 	end)
 end
@@ -1013,7 +1067,10 @@ local function BuildBar(controls)
 	bar:SetPoint("LEFT", 62, -2)
 	bar:EnableMouse(true)
 	bar:SetScript("OnMouseDown", function() journey.sliding = true end)
-	bar:SetScript("OnMouseUp", function() journey.sliding = false end)
+	bar:SetScript("OnMouseUp", function()
+		if journey.sliding then Slide() end
+		journey.sliding = false
+	end)
 	local track = CreateFrame("Frame", nil, bar)
 	track:SetPoint("LEFT")
 	track:SetSize(BAR, 7)
@@ -1079,12 +1136,12 @@ local function BuildControls(page)
 	speed:SetPoint("LEFT", journey.bar, "RIGHT", 26, 0)
 	Look.Tip(speed, "How fast it plays")
 	journey.speedButton = speed
-	journey.menu = ns.CreateDropdown(controls, 200, RangeMenu)
+	journey.menu = ns.CreateDropdown(page, 200, RangeMenu) -- stays when there is nothing to play
 	journey.menu:SetPoint("LEFT", speed, "RIGHT", 10, 0)
 end
 
 function ns.BuildJourney(page)
-	journey = { range = "all", char = ns.charId, follow = true, clock = 0, wrote = 0, f = 0, heading = 0, here = {}, was = {} }
+	journey = { range = "all", char = ns.charId, follow = true, clock = 0, wrote = 0, slidAt = 0, boxes = {}, f = 0, heading = 0, here = {}, was = {} }
 	ui.journey = journey
 	BuildMap(page)
 	BuildControls(page)

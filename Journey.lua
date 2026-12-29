@@ -49,6 +49,8 @@ local function EndOf(line)
 	return t
 end
 
+Journey.EndOf = EndOf
+
 -- Continents -------------------------------------------------------------------------
 
 local lands = {} -- continent -> its map and where the map's edges are
@@ -607,6 +609,14 @@ function Journey.OtherAt(film, id, t)
 		if o.stretch then o.stretch.id = id end
 	end
 	return o.stretch or nil, o, list[low - 1]
+end
+
+-- Whether someone is with you again within `seconds`, after a death or a teleport.
+function Journey.BackSoon(film, id, t, seconds)
+	for _, o in ipairs(film.others[id]) do
+		if o.stop > t and o.t <= t + seconds then return true end
+	end
+	return false
 end
 
 -- All of one person's way on a continent from `from` to `t`, for when you point at them.

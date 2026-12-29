@@ -118,6 +118,8 @@ end
 -- picture. Which squares there are: { row, first column, last column }.
 local OPENMAP = "Interface\\AddOns\\OpenMap\\Media\\Textures\\Forever\\"
 local WAVES = 40        -- map units after which the drawing on the sea repeats
+local SEA = { 0.76, 0.91, 1 } -- turns its olive sea into the blue-green of the coasts
+local WHITE = { 1, 1, 1 }
 local WORLD = 947
 local SQUARE, EDGE = 510 / 16, 1 / 512 -- of the world map's own units, and the rim that repeats the neighbor
 local SQUARES = {
@@ -167,14 +169,14 @@ end
 -- strokes. It hides the game's map, which is a blur from this close.
 local function DrawSea(parent, land)
 	local sea = {}
-	local function Layer(sub, file, across, down)
+	local function Layer(sub, file, across, down, tint)
 		local layer = parent:CreateTexture(nil, "BACKGROUND", nil, sub)
 		if layer:SetTexture(OPENMAP .. file, "REPEAT", "REPEAT") == false then return layer:Hide() end
 		layer:SetTexCoord(0, across, 0, down)
 		layer:SetAllPoints()
-		sea[#sea + 1] = layer
+		layer.tint, sea[#sea + 1] = tint, layer
 	end
-	Layer(-8, "MapSeaField\\" .. land.map, 1, 1)
+	Layer(-8, "MapSeaField\\" .. land.map, 1, 1, SEA)
 	Layer(-7, "MapSeaDark", Journey.WIDTH / WAVES, land.height / WAVES)
 	Layer(-6, "MapSeaLight", Journey.WIDTH / WAVES, land.height / WAVES)
 	return sea
@@ -192,6 +194,7 @@ local function DrawLand(canvas, land)
 	Tiles(base, C_Map.GetMapArtLayerTextures(land.map, land.layer), layer.layerWidth, layer.layerHeight, layer.tileWidth, layer.tileHeight, 0, 0, art.tiles)
 	art.sharp = CreateFrame("Frame", nil, art)
 	art.sharp:SetAllPoints()
+	art.sharp:SetFrameLevel(base:GetFrameLevel() + 1)
 	art.zones = ZonesOf(land)
 	art.parts = OpenMapOf(land)
 	art.sea = art.parts and DrawSea(art.sharp, land) or {}
@@ -309,7 +312,8 @@ function Journey.CreateMap(parent, width, height)
 		local s = painted
 		for _, tile in ipairs(art.tiles) do
 			tile:SetDesaturation(s)
-			tile:SetVertexColor(1 - 0.42 * s, 1 - 0.32 * s, 1 - 0.14 * s)
+			local tint = tile.tint or WHITE
+			tile:SetVertexColor((1 - 0.42 * s) * tint[1], (1 - 0.32 * s) * tint[2], (1 - 0.14 * s) * tint[3])
 		end
 	end
 
@@ -414,10 +418,13 @@ function Journey.CreateMap(parent, width, height)
 			if not mine and not ends[s.id] then ends[s.id] = { s, set.x2[i], set.y2[i] } end
 			if reaches[s] == nil then reaches[s] = Reaches(s) end
 			if reaches[s] and InWindow(set, i) then
+				-- A way you often went is drawn once: a line from one cell to another, either way.
 				local a = math.floor(set.x1[i] * cell) * 65536 + math.floor(set.y1[i] * cell)
 				local b = math.floor(set.x2[i] * cell) * 65536 + math.floor(set.y2[i] * cell)
-				if not (mine and seen[a] and seen[b]) then
-					seen[a], seen[b] = true, true
+				local from, to = math.min(a, b), math.max(a, b)
+				seen[from] = seen[from] or {}
+				if not (mine and seen[from][to]) then
+					seen[from][to] = true
 					PlacePiece(AddPiece(set, i, mine and Ink(GOLD) or Ink(ns.ClassColor(ns.db.players[s.id])), size, map.lit > 0 or drawn < GLOWS))
 					drawn = drawn + 1
 					if drawn >= most then return end
@@ -602,7 +609,7 @@ function Journey.CreateMap(parent, width, height)
 				local toX, toY = s.x[i], s.y[i]
 				if over_ then toX, toY = Journey.PlaceAt(s, t) end
 				local dx, dy = toX - x, toY - y
-				if pointed.used < 600 and (dx * dx + dy * dy) * self.zoom * self.zoom > 4 or over_ then
+				if pointed.used < 600 and (dx * dx + dy * dy) * self.zoom * self.zoom > 64 or over_ or i == s.n then
 					local line, glow = pointed:Take(), pointedGlow:Take()
 					Place(line, x, y, toX, toY, 3.4, 1)
 					line:SetVertexColor(Mix(ink[1], 1, 0.35), Mix(ink[2], 1, 0.35), Mix(ink[3], 1, 0.35), 1)

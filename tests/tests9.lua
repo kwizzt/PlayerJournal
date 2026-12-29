@@ -106,11 +106,26 @@ local trip J.Make(2, 0, function(f) trip = f end) Advance(1) local went = {} for
 eq(table.concat(went, " "), "boat hearth portal hearth leap boat", "how you traveled") eq(#trip.leaves, 4, "leaving in a swirl each time but for boats") eq(#trip.signs, 5, "two hearthstones to one inn are one sign")
 eq(trip.events[1].land == trip.stretches[1].land, true, "the boat's sign is where it left") eq(trip.stretches[2].vessel, "boat", "a boat") near(trip.events[2].x, 456, 0.1, "the hearthstone's where you arrived")
 for i, f in ipairs(trip.way.f) do assert(i == 1 or f >= trip.way.f[i - 1], "moments never go back") end for _, l in ipairs(trip.mine) do for i = 1, l.n do assert(l.from[i].kind == "w", "no line on a boat") end end
-has(J.TravelText(trip.events[2].travel), "from Eastern Kingdoms to ", "from where to where")
+has(J.TravelText(trip.events[2].travel), "from Kalimdor to ", "from where to where")
 NS.db.chars[2] = NS.db.chars[2] or {name = "Other"} NS.db.paths.c1 = NS.db.paths.c2 PlayerJournal_Toggle() PlayerJournal_Toggle() NS.OpenTab(NS.TAB.journey) Advance(1) film = page.film
 page.Seek(film.stretches[2].f + 0.01) Play(0.05) has(page.day.__text, "on a boat", "said in the title") eq(page.you.vessel.__shown, true, "a boat in place of the arrow") eq(page.you.arrow.__alpha, 0, "which is gone")
 page.Seek(film.leaves[1].f - 0.1) page.speed = 2 page.SetPlaying(true) Play(0.3) local swirls = 0 for _, pop in ipairs(page.pops) do if pop.age and pop.turn == -1 then swirls = swirls + 1 end end eq(swirls, 1, "a swirl where you leave") Play(0.4) local words = {} for _, pop in ipairs(page.pops) do if pop.age then words[#words + 1] = plain(pop.text.__text) end end has(table.concat(words, " "), "Hearthstone", "and a word where you arrive")
 page.Seek(film.stretches[8].f + 0.6) Play(0.05) local inn for _, s in ipairs(Signs()) do if s.event.kind == "hearth" then inn = s end end eq(inn.count.__text, "x2", "used twice") inn.__scripts.OnEnter(inn) has(plain(table.concat(GameTooltip.lines, "\n")), "2 times, the latest first", "in the tooltip") Click(inn) eq(NS.ui.tab, NS.TAB.journey, "a click does nothing")
+-- The end shows one continent after the other, and opening the page again comes back to it.
+eq(#film.lands, 2, "two continents") page.Seek(film.walked + 1) Play(0.05) eq(page.map:IsShown() and page.title.__text, "Kalimdor", "first where you were before") eq(page.you.arrow.__shown, false, "you are not there") eq(page.people.__text, "", "and nobody is named")
+page.Seek(film.length - 0.1) page.SetPlaying(true) Play(0.5) eq(page.title.__text, "Eastern Kingdoms", "last where you are") eq(page.you.arrow.__shown, true, "with your arrow") has(page.day.__text, " to ", "and all the days")
+PlayerJournal_Toggle() PlayerJournal_Toggle() NS.OpenTab(NS.TAB.journey) Advance(1) Play(0.05) eq(page.f, page.film.length, "still at the end") eq(page.title.__text, "Eastern Kingdoms", "all lit up")
+-- A flight has a sign where it began, and one in place of the arrow. Its name is said a few times only.
+NS.db.paths.c1, NS.db.paths.c2, at = {}, {}, W.now - 5000 for i = 1, 5 do Way("w", i == 1 and "L" or "C", 0, 0, i * 1000, 0, 300, 60) Way("f", "C", 0, 0, i * 1000 + 300, 0, 700, 30) end NS.db.paths.c1 = NS.db.paths.c2
+page.menu:Menu()["Whole journey"]() Advance(1) film = page.film local said, flights = 0, 0 for _, e in ipairs(film.events) do if e.kind == "flight" then flights = flights + 1 if e.said then said = said + 1 end end end eq(flights, 5, "five flights") eq(said, 3, "three times in words")
+page.Seek(film.stretches[2].f + 0.01) Play(0.05) has(page.day.__text, "on a flight path", "in the title") has(page.you.vessel.__atlas, "flight", "a bird in place of the arrow")
+-- An evening goes on after midnight; a day before is another.
+local day = date("*t", W.now) local midnight = time({year = day.year, month = day.month, day = day.day, hour = 0}) NS.db.paths.c1 = {} NS.db.paths.c2 = NS.db.paths.c1 at = midnight - 26 * 3600 Way("w", "L", 0, 0, 0, 300, 0, 60) at = midnight - 3000 Way("w", "L", 0, 0, 0, 300, 0, 60) at = midnight + 600 Way("w", "L", 0, 300, 0, 300, 0, 60)
+page.menu:Menu()["Last day played"]() Advance(1) eq(#page.film.stretches, 3, "both parts of the evening, and the way being made now")
+-- A time without a walk leaves the choice of another.
+NS.db.paths.c1 = {} NS.db.paths.c2 = NS.db.paths.c1 at = W.now - 20 * 86400 Way("w", "L", 0, 0, 0, 300, 0, 60) page.char = 2 page.menu:Menu()["Last 7 days"]() Advance(1) has(page.hint.__text, "did not walk anywhere", "says so") eq(page.controls:IsShown(), false, "no slider") eq(page.menu.__parent ~= page.controls, true, "but the menu stays")
+-- Someone who died, or used a portal, did not leave you.
+local back = {others = {[7] = {{t = 0, stop = 100}, {t = 102, stop = 200}, {t = 900, stop = 950}}}} eq(J.BackSoon(back, 7, 100, 180), true, "back after a death") eq(J.BackSoon(back, 7, 200, 180), false, "gone")
 NS.db.settings.paths = false
 -- With OpenMap, its picture is laid over the map instead of the explored parts of the zones.
 local function Pictures(name) local out = {} for _, f in ipairs(W.frames) do if f.__kind == "Texture" and f.__shown and tostring(rawget(f, "__atlas")):find(name) then out[#out + 1] = f end end return out end
