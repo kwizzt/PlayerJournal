@@ -135,6 +135,7 @@ local function Meet(unit, why, setting)
 	NoteLevel(unit)
 	local id = ns.Snapshot(unit, ns.db.settings[setting] and why or nil)
 	if not id or IsInInstance() or ns.InCurrentRun(id) then return end
+	ns.CountMeeting(id)
 	local p = ns.db.players[id]
 	local now = time()
 	if now - (p.metAt or 0) >= MET_AGAIN then

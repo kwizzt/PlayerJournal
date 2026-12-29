@@ -14,7 +14,7 @@ local db
 local byName, byGUID, placeByKey = {}, {}, {}
 
 local DEFAULTS = {
-	schema = 3,
+	schema = 4,
 	nextPlayer = 1, nextPlace = 1, nextRun = 1,
 	players = {}, places = {}, runs = {}, chars = {},
 	chunks = {}, chunkFrom = {}, chunkTo = {}, tail = {},
@@ -103,18 +103,55 @@ local function CountAll()
 	end
 end
 
+-- Counts a meeting, unless it is still the one from before: everything until you
+-- were apart for half an hour is one. `near` is when they were last around.
+function ns.CountMeeting(id)
+	local p, now = db.players[id], time()
+	if now - (p.near or 0) > ns.SAME_VISIT then p.visits = (p.visits or 0) + 1 end
+	p.near = now
+end
+
+-- The meetings from before they were counted, from "crossed paths" entries and runs.
+-- Someone who stayed around got such an entry every half hour or a bit later, so
+-- here it takes an hour without one to make it a new meeting.
+local function CountPastMeetings()
+	local spans = {} -- player id -> { { from, to }, ... }
+	local function Add(id, from, to)
+		if not db.players[id] then return end
+		spans[id] = spans[id] or {}
+		table.insert(spans[id], { from, to })
+	end
+	local function Read(text)
+		for t, id in ("\n" .. text):gmatch("\n(%d+);p(%d+);x;") do Add(tonumber(id), tonumber(t), tonumber(t)) end
+	end
+	for _, chunk in ipairs(db.chunks) do Read(chunk) end
+	Read(table.concat(db.tail, "\n"))
+	for _, run in pairs(db.runs) do
+		for _, id in ipairs(run.players) do Add(id, run.start, run.stop) end
+	end
+	for id, list in pairs(spans) do
+		table.sort(list, function(a, b) return a[1] < b[1] end)
+		local visits, near = 0, 0
+		for _, span in ipairs(list) do
+			if span[1] - near > 2 * ns.SAME_VISIT then visits = visits + 1 end
+			near = math.max(near, span[2])
+		end
+		local p = db.players[id]
+		p.visits, p.near = visits, near
+	end
+end
+
 local function LoadStore()
 	PlayerJournalDB = PlayerJournalDB or {}
 	db = PlayerJournalDB
-	local upgrade = db.schema and db.schema < DEFAULTS.schema
+	local from = db.schema or DEFAULTS.schema
 	Fill(db, DEFAULTS)
 	ns.db = db
 	-- Not part of the defaults, which would bring back the ones you delete.
 	db.labels = db.labels or { "crafter", "good healer", "good tank", "ninja looter" }
-	if upgrade then
-		CountAll()
-		db.schema = DEFAULTS.schema
-	end
+	if from < 3 then CountAll() end
+	if from < 4 then CountPastMeetings() end
+	db.schema = DEFAULTS.schema
 	for id, p in pairs(db.players) do
 		-- Of two characters who had the same name, the later one has it now.
 		if id > (byName[p.name] or 0) then byName[p.name] = id end

@@ -115,14 +115,78 @@ eq(api.GetPerson(id).name, "Mira Dawn", "a copy")
 eq(#api.GetPerson(id).labels, 1, "a copy of the labels")
 eq(api.GetPerson(9999), nil, "nobody")
 
--- Meeting someone and then grouping counts twice (known; README says so).
-W.units.party1, W.group, W.members = mira, true, 2
-Fire("GROUP_ROSTER_UPDATE")
-Advance(3)
-eq(api.GetPerson(id).timesMet, 2, "met, then grouped")
-W.units.party1, W.group, W.members = nil, false, 0
-Fire("GROUP_ROSTER_UPDATE")
-Advance(3)
+-- One meeting lasts until you were apart for half an hour.
+local function Met() return api.GetPerson(id).timesMet end
+local function Group(on)
+	W.units.party1, W.group, W.members = on and mira or nil, on, on and 2 or 0
+	Fire("GROUP_ROSTER_UPDATE")
+	Advance(3)
+end
+local function Instance(map)
+	W.inst = map and { "Dungeon " .. map, "party", 1, "", 5, 0, false, map } or { "Elwynn Forest", "none", 0, "", 0, 0, false, 0 }
+	Fire("PLAYER_ENTERING_WORLD", false, false)
+	Advance(3)
+end
+Group(true)
+eq(Met(), 1, "met, then grouped")
+Advance(3 * 3600)
+Group(false)
+See(mira)
+eq(Met(), 1, "still there after a long group")
+Advance(600)
+Group(true)
+for map = 1, 3 do
+	Instance(map)
+	Advance(2400)
+	Instance(nil)
+end
+Group(false)
+eq(Met(), 1, "three dungeons, one evening")
+for _ = 1, 18 do
+	Advance(600)
+	See(mira)
+end
+eq(Met(), 1, "side by side for three hours")
+Advance(1801)
+See(mira)
+eq(Met(), 2, "apart for half an hour")
+Advance(4000)
+Chat("WHISPER", "hi", "Mira Dawn", "Player-1-Mira")
+Advance(1)
+eq(Met(), 2, "a whisper is no meeting")
+Group(true)
+eq(Met(), 3, "a new group later")
+Group(false)
+eq(api.GetPerson(NS.FindPlayer("Score Board")).timesMet, 0, "against you is not met")
+
+-- A journal from before is counted once.
+local db, t = NS.db, W.now + 86400
+local past = NS.GetPlayer("Past Mate", "Player-1-Past", "chat")
+local function Crossed(at) NS.Log("x", past, "", { t = at }) end
+Crossed(t)
+Crossed(t + 1900)
+Crossed(t + 3900) -- stayed around
+NS.Log("s", past, "1;p" .. past .. ";x;", { t = t + 50000 }) -- only looks like one
+local run = NS.NewRun("dungeon", "The Deadmines", 36)
+NS.AddToRun(run, past)
+db.runs[run].start, db.runs[run].stop = t + 6000, t + 12000
+Crossed(t + 13000)
+while #db.tail > 0 do NS.Log("s", past, "filler") end
+Crossed(t + 90000)
+NS.Log("x", 9999, "", { t = t })
+db.players[past].visits, db.players[past].near = nil, nil
+local messages = db.players[past].messages
+db.schema = 3
+Boot()
+eq(NS.db.schema, 4, "upgraded")
+eq(NS.db.players[past].visits, 2, "past meetings")
+eq(NS.db.players[past].near, t + 90000, "and the last one")
+eq(NS.db.players[past].messages, messages, "the rest as it was")
+NS.db.players[past].visits = 7
+Boot()
+eq(NS.db.players[past].visits, 7, "only once")
+NS.DeletePlayer(past)
+Login()
 
 -- Without other addons the window is as before.
 PlayerJournal_Toggle()

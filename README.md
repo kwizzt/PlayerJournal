@@ -63,7 +63,7 @@ A person is a new table each time, so changing it changes nothing in the journal
 | `tag` | `"friend"`, `"avoid"`, `"kos"` or nil |
 | `favorite`, `ganker` | true or false |
 | `labels` | A list of the labels, sorted by name |
-| `timesMet` | How often you met: crossed paths, plus runs together. One evening can count more than once. |
+| `timesMet` | How often you met, in the world or on the same side of a group, dungeon or battleground. Everything until you were apart for half an hour is one meeting. 0 for someone you only heard from. |
 | `firstMet`, `lastSeen` | Unix times |
 
 Class, race, `raceKey`, gender, faction, guild and level are nil while not known.

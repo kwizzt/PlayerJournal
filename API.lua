@@ -3,13 +3,13 @@
 local _, ns = ...
 
 -- A copy, so that nobody else changes what is saved.
-local function Describe(id, p, together)
+local function Describe(id, p)
 	return {
 		id = id, name = p.name, guid = p.guid,
 		class = p.class, race = p.race, raceKey = p.raceKey, gender = p.gender,
 		faction = p.faction, guild = p.guild, level = p.level,
 		tag = (ns.TagOf(id)), favorite = p.fav == true, ganker = p.ganker == true, labels = ns.LabelsOf(id),
-		timesMet = (p.met or 0) + together, firstMet = p.first, lastSeen = p.last,
+		timesMet = p.visits or 0, firstMet = p.first, lastSeen = p.last,
 	}
 end
 
@@ -18,9 +18,9 @@ PlayerJournalAPI = {
 
 	-- Everyone in the journal, in no particular order.
 	GetPeople = function()
-		local together, out = ns.TogetherTimes(), {}
+		local out = {}
 		for id, p in pairs(ns.db.players) do
-			out[#out + 1] = Describe(id, p, together[id] and #together[id] or 0)
+			out[#out + 1] = Describe(id, p)
 		end
 		return out
 	end,
@@ -30,7 +30,7 @@ PlayerJournalAPI = {
 		local p = ns.db.players[id]
 		if not p then return nil end
 		ns.FillIn(id)
-		return Describe(id, p, ns.TimesTogether(id))
+		return Describe(id, p)
 	end,
 
 	OpenPerson = function(id)

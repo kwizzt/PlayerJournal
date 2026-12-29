@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.10.0, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.1, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -126,7 +126,9 @@ SAVED DATA (for a later backup, sync or website tool)
                   why = what the profile was made for (chat, whisper, target...),
                   first, last (unix time), firstPlace, lastPlace (place ids),
                   prev, prevPlace = last seen before the latest visit,
-                  levels = { time, level, time, level, ... }, met = times seen,
+                  levels = { time, level, time, level, ... }, met = "crossed paths"
+                  entries, visits = times met (all until you were apart for half
+                  an hour is one), near = when they were last around,
                   messages, meetings (other entries), shared (dungeons, raids,
                   battlegrounds, arenas), groups, kills, groupKills, deaths,
                   groupDeaths, attacks = totals used for sorting

@@ -1,9 +1,10 @@
 # Player Journal
 
-## 0.10.0
+## 0.10.1
 
 - The journal now saves whether someone's character is male or female, when the game shows it. Nothing in the window changes. People you already have get it when you see or hear from them again, or open their profile while the game still knows them. `/pj status` says for how many it is known.
 - Other addons can now read the people in your journal and add a tab to its window.
+- For those addons, the journal counts how often you met someone: everything until you were apart for half an hour is one meeting. Past meetings are counted once from what is saved.
 
 ## 0.9.3
 

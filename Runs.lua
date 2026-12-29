@@ -52,6 +52,7 @@ end
 function ns.AddToRun(runId, id, isFoe)
 	local run, set = ns.db.runs[runId], SetOf(runId)
 	run.stop = time()
+	if not isFoe then ns.CountMeeting(id) end
 	if set[id] then return end
 	set[id] = true
 	local list = isFoe and run.foes or run.players
