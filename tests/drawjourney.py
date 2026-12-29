@@ -9,7 +9,7 @@ def data(i): b=io.BytesIO(); i.save(b,'PNG'); return 'data:image/png;base64,'+ba
 def load(scene):
     L=lupa.LuaRuntime(unpack_returned_tuples=True); L.execute(open(T+'/mock.lua').read()); G=L.globals()
     G.FILES=L.table(*files); G.SRC=L.table(*[open(D+'/'+f).read() for f in files]); G.SCENE=scene
-    G.MEASURE=lambda f:max(measure(re.sub(r'\|A.*?\|a|\|T.*?\|t','##',re.sub(r'\|c[0-9a-f]{8}|\|r','',l)),10 if 'Small' in str(rawget(f,'__font')) else 12) for l in str(rawget(f,'__text')).split('\n')); rawget=L.eval('function(t,k) return rawget(t,k) end')
+    G.MEASURE=lambda f:max(measure(re.sub(r'\|A.*?\|a|\|T.*?\|t','##',re.sub(r'\|c[0-9a-f]{8}|\|r','',l)),10 if 'Small' in str(rawget(f,'__font')) else 16 if 'Large' in str(rawget(f,'__font')) else 12) for l in str(rawget(f,'__text')).split('\n')); rawget=L.eval('function(t,k) return rawget(t,k) end')
     L.execute('local mt = getmetatable(UIParent) local old = mt.__index mt.__index = function(t, k) if k == "GetStringWidth" then return function(s) return MEASURE(s) end end return old(t, k) end'); L.execute(open(T+'/journeyscene.lua').read()); return L,G
 images={}
 def picture(a,G):

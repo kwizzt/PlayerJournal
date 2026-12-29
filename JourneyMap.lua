@@ -16,12 +16,13 @@ local FADES = 3.2        -- seconds in which a line loses most of its glow
 local YOUNG = 9          -- and after which it has none left
 local OLD = 0.12         -- the light that stays
 local MINE, THEIRS = 1200, 700 -- lines drawn at once, the newest first
+local BRIEF = 400        -- of yours while the slider is dragged
 local CELL = 3           -- pixels: a way walked again this close to a newer one is not drawn twice
 local GLOW = 5           -- how much wider than its line the glow is
 local GLOWS = 500        -- so many lines glow, the newest; at the end all do
 local TURNS = 4          -- the glow of a line is brought up to date every so many frames
 local MARGIN = 0.6       -- lines are drawn this far around the view, in views
-local DOTTED, DOT_GAP = 12, 5.5 -- walks from the graveyard and rides on boats drawn at once, pixels between two dots
+local DOTTED, DOTTED_ALL, DOT_GAP = 12, 60, 5.5 -- walks from the graveyard and rides on boats drawn at once and at the end, pixels between two dots
 local DOTS = { g = { 0.62, 0.82, 1 }, s = { 1, 0.9, 0.62 } }
 local GOLD = "ffd45e"
 local DOT, TOMB = 9, 18  -- pixels
@@ -110,8 +111,19 @@ local function DrawZone(parent, zone)
 			end
 		end
 	end
-	frame.tiles = tiles
+	frame.tiles, frame.explored = tiles, parts and #parts or 0
 	return frame
+end
+
+-- Drops the drawing of the zones where you have explored more since.
+local function Renew(zones)
+	for _, zone in ipairs(zones) do
+		local parts = zone.drawn and C_MapExplorationInfo.GetExploredMapTextures(zone.map)
+		if parts and #parts ~= zone.drawn.explored then
+			zone.drawn:Hide()
+			zone.drawn = nil
+		end
+	end
 end
 
 -- The addon OpenMap has all zones of the world sewn together, as squares of one large
@@ -434,23 +446,33 @@ function Journey.CreateMap(parent, width, height)
 	end
 
 	local marks, markAt = {}, 0 -- the dots of those ways, and tombs, by moment
-	local planned = 0           -- up to this moment
+	local planned, plannedFor = 0, 1 -- up to this moment, and for this zoom
 
 	local function PlanDots()
-		marks, markAt, planned = {}, 0, now + 30
-		local n = 0
+		dots:Clear()
+		tombs:Clear()
+		marks, markAt, planned, plannedFor = {}, 0, now + 30, map.zoom
+		local n, most = 0, map.lit > 0 and DOTTED_ALL or DOTTED
+		-- At the end, walks over each other are drawn once.
+		local gap, taken = DOT_GAP / map.zoom, map.lit > 0 and {}
+		local function Mark(mark)
+			local cell = math.floor(mark.x / gap) * 65536 + math.floor(mark.y / gap)
+			if taken and taken[cell] then return end
+			if taken then taken[cell] = true end
+			marks[#marks + 1] = mark
+		end
 		for i = #film.stretches, 1, -1 do
 			local s = film.stretches[i]
-			if Journey.Dotted(s) and s.land == land and s.f <= planned and n < DOTTED then
+			if Journey.Dotted(s) and s.land == land and s.f <= planned and n < most then
 				if s.f <= now then n = n + 1 end
-				if s.kind == "g" and s.how ~= "C" then marks[#marks + 1] = { x = s.x[1], y = s.y[1], f = s.f, tomb = true } end
-				local gap, left = DOT_GAP / map.zoom, 0
+				if s.kind == "g" and s.how ~= "C" then Mark({ x = s.x[1], y = s.y[1], f = s.f, tomb = true }) end
+				local left = 0
 				for k = 2, s.n do
 					local dx, dy = s.x[k] - s.x[k - 1], s.y[k] - s.y[k - 1]
 					local length = math.sqrt(dx * dx + dy * dy)
 					while left < length do
 						local part = left / length
-						marks[#marks + 1] = { ink = DOTS[s.kind], x = s.x[k - 1] + dx * part, y = s.y[k - 1] + dy * part, f = Journey.MomentOf(film, Mix(s.at[k - 1], s.at[k], part)) }
+						Mark({ ink = DOTS[s.kind], x = s.x[k - 1] + dx * part, y = s.y[k - 1] + dy * part, f = Journey.MomentOf(film, Mix(s.at[k - 1], s.at[k], part)) })
 						left = left + gap
 					end
 					left = left - length
@@ -481,12 +503,12 @@ function Journey.CreateMap(parent, width, height)
 			left = map.x - width / map.zoom * reach, right = map.x + width / map.zoom * reach,
 			top = map.y - height / map.zoom * reach, bottom = map.y + height / map.zoom * reach,
 		}
-		for _, pool in ipairs({ edges, glows, cores, hots, dots, tombs }) do pool:Clear() end
+		for _, pool in ipairs({ edges, glows, cores, hots }) do pool:Clear() end
 		pieces, young, ends = {}, {}, {}
 		local mine, theirs = film.mine[level_], film.theirs[level_]
 		mineAt, theirsAt = Find(mine.f, now, mine.n), Find(theirs.f, now, theirs.n)
 		DrawBack(theirs, theirsAt, THEIRS, 2.5, false)
-		DrawBack(mine, mineAt, MINE, 3.9, true)
+		DrawBack(mine, mineAt, map.brief and BRIEF or MINE, 3.9, true)
 		PlanDots()
 		DrawDots()
 		sizedFor = map.zoom
@@ -539,6 +561,8 @@ function Journey.CreateMap(parent, width, height)
 		else
 			mineAt = DrawNew(mine, mineAt, 3.9, true)
 			theirsAt = DrawNew(film.theirs[level_], theirsAt, 2.5, false)
+			-- The gaps between the dots stay the same on the screen.
+			if math.abs(math.log(self.zoom / plannedFor)) > 0.2 then PlanDots() end
 			DrawDots()
 			Resize()
 			turn = turn % TURNS + 1
@@ -630,6 +654,7 @@ function Journey.CreateMap(parent, width, height)
 
 	function map:SetFilm(to)
 		film, window, now = to, nil, 0
+		for _, one in pairs(arts) do Renew(one.zones) end
 	end
 
 	return map

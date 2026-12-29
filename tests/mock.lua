@@ -112,6 +112,7 @@ GameTooltip.GetLeftLine = function(s, n) assert(s.lines[n], "no such line") loca
 GameTooltip.SetOwner = function(s, o) s.__scripts.OnTooltipCleared() s.owner, s.lines, s.up = o, {}, true end GameTooltip.IsOwned = function(s, o) return rawget(s, "owner") == o end GameTooltip.Hide = function(s) s.up = false end GameTooltip.Show = function() end
 GameTooltip.NumLines = function(s) return #s.lines end GameTooltip.AddLine = function(s, t) assert(type(t) == "string") table.insert(s.lines, t) end return GameTooltip end
 GameTooltip = NewTooltip("GameTooltip")
+tContains = function(t, v) for i, x in ipairs(t) do if x == v then return i end end return false end
 CreateFont = function(n) assert(not n:find(" ")) return {SetFont = function(s, f, z) assert(f and z > 0) s.size = z end, GetFont = function(s) return "f", s.size, "" end} end
 GameTooltipText = CreateFont("GameTooltipText") GameTooltipText:SetFont("f", 12, "") STANDARD_TEXT_FONT = "f"
 CreateColor = function(r, g, b, a) assert(r and g and b and a) return {r, g, b, a} end PixelUtil = {SetHeight = function(r, h) r:SetHeight(h) end}

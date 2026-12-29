@@ -68,8 +68,9 @@ end
 -- How you came from the end of one stretch to the begin of the next, or nil when that was
 -- nothing to show: you went on, logged in, died, or came out of a dungeon.
 local function KindOfLeap(before, s)
-	if s.kind == "g" or before.kind == "g" or before.kind == "s" then return nil end
+	if s.kind == "g" or before.kind == "g" then return nil end
 	if MAGIC[s.how] then return MAGIC[s.how] end
+	if before.kind == "s" then return nil end
 	if s.how ~= "J" and s.how ~= "B" then return nil end
 	local from, to, gap = before.last, s.first, s.t - before.stop
 	if gap > PASSAGE or Yards(from, to.continent, to.x, to.y) < LEAP then return nil end

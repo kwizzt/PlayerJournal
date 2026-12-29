@@ -138,6 +138,16 @@ local function PlaceAt(s, t)
 end
 Journey.PlaceAt = PlaceAt
 
+-- Returns a function that tells whether you were on one of the stretches between two times.
+local function Presence(stretches)
+	local begins = {}
+	for i, s in ipairs(stretches) do begins[i] = s.t end
+	return function(t, stop)
+		local i = Find(begins, stop)
+		return i > 0 and stretches[i].stop >= t
+	end
+end
+
 -- What happened ------------------------------------------------------------------------
 
 local function Marked(id) return ns.HasMark(id, "fav") or ns.HasMark(id, "friend") end
@@ -151,11 +161,12 @@ local function Weight(id, p)
 	return (p.talk or together > 1) and together + 1 or nil
 end
 
--- The people you met since `from` who got more than a glance, most important first.
-local function Meetings(from)
-	local out = {}
+-- The people you met since `from` who got more than a glance, most important first. It may
+-- have been another of your characters who met them.
+local function Meetings(stretches, from)
+	local out, WithYou = {}, Presence(stretches)
 	for id, p in pairs(ns.db.players) do
-		local weight = p.first >= from and Weight(id, p)
+		local weight = p.first >= from and WithYou(p.first - NEAR, p.first + NEAR) and Weight(id, p)
 		if weight then out[#out + 1] = { kind = "met", t = p.first, id = id, weight = weight, place = p.firstPlace } end
 	end
 	table.sort(out, function(a, b)
@@ -169,8 +180,8 @@ end
 local FATE = { v = 200, k = 150, D = 20 } -- deaths and kills, and how much they matter
 
 -- Everything for the map, oldest first, and your level-ups. Calls done(events, levels).
-local function ReadEvents(char, from, done)
-	local events, levels = Meetings(from), {}
+local function ReadEvents(char, stretches, from, done)
+	local events, levels = Meetings(stretches, from), {}
 	for id, run in pairs(ns.db.runs) do
 		if run.char == char and run.kind ~= "group" and run.start >= from then
 			events[#events + 1] = { kind = "run", t = run.start, run = run, runId = id, weight = 60, place = run.place }
@@ -248,7 +259,7 @@ local function LayOut(film, stretches, events)
 	end
 	-- Puts an event at a place of the stretch, or drops it when that is too far off.
 	local function Happen(s, e, x, y, t)
-		e.x, e.y, e.land, e.f = x, y, s.land, f
+		e.x, e.y, e.land, e.f, e.stretch = x, y, s.land, f, s
 		film.events[#film.events + 1] = e
 		if e.stops then
 			f = f + hold
@@ -272,8 +283,13 @@ local function LayOut(film, stretches, events)
 		Point(before, x, y, before.stop)
 		if not vessel then Travel(travel, s, 1) end
 	end
+	local leg = 1 -- goes up with every leap
 	for n, s in ipairs(stretches) do
-		if s.came then Leap(s.came, s) end
+		if s.came then
+			leg = leg + 1
+			Leap(s.came, s)
+		end
+		s.leg = leg
 		-- The game may name the killer only when you are a ghost already.
 		local after = stretches[n + 1]
 		local late = after and after.kind == "g" and after.t + 20 or s.stop
@@ -351,13 +367,8 @@ end
 -- Finds when each companion was there: film.others[id] is a list of { line, t, stop }, and
 -- `counts` how many there were, from each time on.
 local function ReadOthers(film, stretches, from)
-	local ends, others, begins = {}, {}, {}
-	for i, s in ipairs(stretches) do begins[i] = s.t end
 	-- Someone may have been with another of your characters.
-	local function WithYou(t, stop)
-		local i = Find(begins, stop)
-		return i > 0 and stretches[i].stop >= t
-	end
+	local ends, others, WithYou = {}, {}, Presence(stretches)
 	for owner, lines in pairs(ns.AllPaths()) do
 		local id = tonumber(owner:match("^p(%d+)"))
 		if id and ns.db.players[id] then
@@ -404,14 +415,19 @@ local function ReadParties(film)
 		if run.char == film.char and #run.players > 0 then parties[#parties + 1] = run end
 	end
 	table.sort(parties, function(a, b) return a.start < b.start end)
-	film.parties, film.partyTimes = parties, {}
-	for i, run in ipairs(parties) do film.partyTimes[i] = run.start end
+	-- partyEnds: when the last of all up to there ended.
+	film.parties, film.partyTimes, film.partyEnds = parties, {}, {}
+	for i, run in ipairs(parties) do
+		film.partyTimes[i] = run.start
+		film.partyEnds[i] = math.max(run.stop, film.partyEnds[i - 1] or 0)
+	end
 end
 
 -- The run you were in at a time, or nil. A dungeon comes before the group that went there.
 function Journey.PartyAt(film, t)
 	local i = Find(film.partyTimes, t)
-	for k = i, math.max(1, i - 4), -1 do
+	for k = i, 1, -1 do
+		if film.partyEnds[k] < t then return nil end
 		if film.parties[k].stop >= t then return film.parties[k] end
 	end
 end
@@ -575,38 +591,52 @@ local making -- the latest film asked for; an older one that is still being made
 function Journey.Make(char, from, done)
 	local token = {}
 	making = token
-	local film = { char = char, events = {} }
-	ReadEvents(char, from, function(events, levels)
-		local work = coroutine.create(function()
-			local stretches = {}
-			for _, line in ipairs(ns.AllPaths()["c" .. char] or {}) do
-				if tonumber(line:match("^%d+")) >= from then stretches[#stretches + 1] = Read(line) end
-				Rest()
-			end
-			if #stretches == 0 then return done(nil) end
-			Journey.FindTravels(stretches)
-			LayOut(film, stretches, events)
-			ReadOthers(film, stretches, from)
-			ReadParties(film)
-			BuildLines(film, stretches)
-			JoinVisits(film)
-			PlaceLevels(film, levels)
-			film.stretches = stretches
-			done(film)
-		end)
+	-- Does the work, a part in each frame.
+	local function Run(work)
+		local thread = coroutine.create(work)
 		local function Step()
 			if making ~= token then return end
 			began = debugprofilestop()
-			assert(coroutine.resume(work))
-			if coroutine.status(work) ~= "dead" then C_Timer.After(0, Step) end
+			assert(coroutine.resume(thread))
+			if coroutine.status(thread) ~= "dead" then C_Timer.After(0, Step) end
 		end
 		Step()
+	end
+	local film, stretches = { char = char, events = {} }, {}
+	local function Assemble(events, levels)
+		Journey.FindTravels(stretches)
+		LayOut(film, stretches, events)
+		ReadOthers(film, stretches, from)
+		ReadParties(film)
+		BuildLines(film, stretches)
+		JoinVisits(film)
+		PlaceLevels(film, levels)
+		film.stretches = stretches
+		done(film)
+	end
+	Run(function()
+		for _, line in ipairs(ns.AllPaths()["c" .. char] or {}) do
+			if tonumber(line:match("^%d+")) >= from then stretches[#stretches + 1] = Read(line) end
+			Rest()
+		end
+		if #stretches == 0 then return done(nil) end
+		ReadEvents(char, stretches, from, function(events, levels)
+			Run(function() Assemble(events, levels) end)
+		end)
 	end)
 end
 
 -- For the companions at a time: ------------------------------------------------------------
 
--- The stretch someone is on at a time, read when it is first needed, or nil.
+local function StretchOf(o)
+	if o.stretch == nil then
+		o.stretch = Read(o.line) or false
+		if o.stretch then o.stretch.id = o.id end
+	end
+	return o.stretch or nil
+end
+
+-- The stretch someone is on at a time, and the one before, read when it is first needed, or nil.
 function Journey.OtherAt(film, id, t)
 	local list = film.others[id]
 	local low, high = 0, #list
@@ -616,11 +646,7 @@ function Journey.OtherAt(film, id, t)
 	end
 	local o = list[low]
 	if not o or o.stop < t then return nil end
-	if o.stretch == nil then
-		o.stretch = Read(o.line) or false
-		if o.stretch then o.stretch.id = id end
-	end
-	return o.stretch or nil, o, list[low - 1]
+	return StretchOf(o), o, list[low - 1] and StretchOf(list[low - 1])
 end
 
 -- Whether someone is with you again within `seconds`, after a death or a teleport.

@@ -92,6 +92,7 @@ Click(page.play) eq(page.playing, true, "plays") Click(page.play) eq(page.playin
 -- Pointing at a companion.
 page.Seek(J.MomentOf(film, list[1].t + 80)) Play(0.05) W.over = {[view] = true} W.cursor = {page.here[1].x + 2, page.here[1].y} Play(0.05) page.SetPlaying(true)
 eq(page.hovered, roland, "points at Roland") has(plain(table.concat(GameTooltip.lines, "\n")), "Roland Ironvale", "says so") local f = page.f Play(0.5) eq(page.f, f, "and the film waits")
+local spot = W.cursor W.cursor = {5, 5} Play(0.05) eq(page.hovered, nil, "points at nobody") local dot = page.here[1] page.SetPlaying(false) W.cursor = {dot.x, dot.y + 100} Play(1) page.here[1].x, page.here[1].y = W.cursor[1], W.cursor[2] eq(page.hovered, nil, "a mouse that lies still does not stop the film") W.cursor = {dot.x + 1, dot.y} Play(0.05) eq(page.hovered, roland, "one that moves does")
 view.__scripts.OnMouseDown(view) view.__scripts.OnMouseUp(view) eq(NS.ui.tab, NS.TAB.people, "a click opens the entry") eq(NS.ui.personId, roland, "his") W.over = nil
 NS.OpenTab(NS.TAB.journey) Advance(1) Play(0.05) near(page.f, f, 0.2, "comes back where it was")
 -- Other times, and a deleted person.
@@ -131,6 +132,16 @@ local friend = NS.FindPlayer("Roland Ironvale") or next(NS.db.players) NS.db.pat
 page.menu:Menu()["Whole journey"]() Advance(1) eq(#page.film.others[friend], 1, "only the time with this character")
 -- After a look around, another choice or playing again follows the way.
 W.cursor = {456, 245} view.__scripts.OnMouseWheel(view, 1) eq(page.follow, false, "a look around") page.menu:Menu()["Whole journey"]() Advance(1) eq(page.follow, true, "another film") view.__scripts.OnMouseWheel(view, 1) page.Seek(page.film.length) page.SetPlaying(false) Click(page.play) eq(page.follow, true, "played again") eq(page.followButton:IsShown(), false, "no button for it")
+-- Paused, the camera still comes to rest, and then nothing is drawn again.
+page.SetPlaying(false) page.Seek(1) Play(4) local settled = page.map and page.follow view.__scripts.OnMouseWheel(view, -1) Click(page.followButton) Play(4) local away = page.you.arrow.__points.CENTER near(away[4], 456, 200, "the arrow is in view again") local drawn = 0 local old = page.you.arrow.SetRotation page.you.arrow.SetRotation = function(...) drawn = drawn + 1 return old(...) end Play(1) eq(drawn, 0, "a still picture") page.SetPlaying(true) Play(0.2) eq(drawn > 0, true, "and goes on") page.you.arrow.SetRotation = nil
+-- Friends of another character get no sign in this one's film.
+local first = NS.db.players[friend].first NS.db.players[friend].first = page.film.stretches[1].t - 5000 NS.ToggleTag(friend, "friend") page.menu:Menu()["Whole journey"]() Advance(1) local met = 0 for _, e in ipairs(page.film.events) do if e.kind == "met" then met = met + 1 end end eq(met, 0, "met by another") NS.db.players[friend].first = first
+-- A hearthstone used on a boat, and a long one: your arrow stays in view all the while.
+NS.db.paths.c1 = {} NS.db.paths.c2 = NS.db.paths.c1 at = W.now - 90000 Way("w", "L", 0, 0, 0, 200, 0, 60) Way("s", "C", 0, 200, 0, 900, 0, 60) Way("w", "H", 0, -2500, 2000, 300, 0, 60, 12) Way("w", "C", 0, -2200, 2000, 300, 100, 60)
+page.menu:Menu()["Whole journey"]() Advance(1) film = page.film local kinds = {} for _, e in ipairs(film.events) do if e.travel then kinds[#kinds + 1] = e.kind end end eq(table.concat(kinds, " "), "zeppelin hearth", "both are shown")
+page.Seek(0) page.SetPlaying(true) local furthest = 0 for _ = 1, film.walked * 20 do Play(0.05) local a = page.you.arrow.__points.CENTER furthest = math.max(furthest, math.abs(a[4] - 456) / 456, math.abs(-a[5] - 245) / 245) end eq(furthest < 1, true, "in view: " .. furthest)
+-- A group with many dungeons is found behind them.
+local evening = {parties = {}, partyTimes = {}, partyEnds = {}} for i = 0, 7 do evening.parties[i + 1] = {start = i * 100, stop = i == 0 and 5000 or i * 100 + 50} evening.partyTimes[i + 1] = i * 100 evening.partyEnds[i + 1] = 5000 end eq(J.PartyAt(evening, 780), evening.parties[1], "the group") eq(J.PartyAt(evening, 720), evening.parties[8], "or its dungeon") eq(J.PartyAt(evening, 6000), nil, "or nobody")
 -- A time without a walk leaves the choice of another.
 NS.db.paths.c1 = {} NS.db.paths.c2 = NS.db.paths.c1 at = W.now - 20 * 86400 Way("w", "L", 0, 0, 0, 300, 0, 60) page.char = 2 page.menu:Menu()["Last 7 days"]() Advance(1) has(page.hint.__text, "did not walk anywhere", "says so") eq(page.controls:IsShown(), false, "no slider") eq(page.menu.__parent ~= page.controls, true, "but the menu stays")
 -- Someone who died, or used a portal, did not leave you.
