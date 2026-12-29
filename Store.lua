@@ -1,14 +1,13 @@
--- Saved data: players, places, shared runs, and the log of entries.
+-- Saved data: players, places, and the log of entries. Shared runs are in Runs.lua.
 --
 -- The log is kept as text rather than as one Lua table per message. Entries are
 -- joined 500 at a time into one string ("chunk"), which keeps memory low, keeps
 -- the saved file loadable, and lets search skip whole chunks at once.
 -- README.txt documents the format for outside tools.
-local _, ns = ...
+local ADDON, ns = ...
 local Plain = ns.Plain
 
-local CHUNK = 500
-ns.CHUNK = CHUNK
+ns.CHUNK = 500 -- entries
 ns.SAME_VISIT = 1800 -- seconds without seeing someone before it counts as a new visit
 
 local db
@@ -21,8 +20,12 @@ local DEFAULTS = {
 	chunks = {}, chunkFrom = {}, chunkTo = {}, tail = {},
 	mail = {}, pending = {}, bnet = {},
 	stats = { recovered = 0, lost = 0, groupRead = 0, groupMissed = 0 },
-	settings = { targets = true, nearby = false, general = true, guild = true, sort = "recent", guildSort = "members", lootAll = false,
-		autoTag = true, hover = true, warn = true, warnSound = true, notices = true, chatIcon = true, recap = true, oldest = { person = false, search = false, run = false, guild = false } },
+	settings = {
+		targets = true, nearby = false, general = true, guild = true, lootAll = false, -- what is saved
+		autoTag = true, hover = true, warn = true, warnSound = true, notices = true, chatIcon = true, recap = true,
+		sort = "recent", guildSort = "members",
+		oldest = { person = false, search = false, run = false, guild = false },
+	},
 }
 
 local function Fill(target, defaults)
@@ -64,7 +67,7 @@ local function CountContact(id, kind, t)
 	if p and t > (p.talk or 0) then p.talk = t end
 end
 
-local function CountRun(id, run)
+function ns.CountRun(id, run)
 	Bump(id, run.kind == "group" and "groups" or "shared")
 end
 
@@ -95,12 +98,12 @@ local function CountAll()
 	end
 	for _, row in ipairs(db.tail) do Row(row) end
 	for _, run in pairs(db.runs) do
-		for _, id in ipairs(run.players) do CountRun(id, run) end
-		for _, id in ipairs(run.foes) do CountRun(id, run) end
+		for _, id in ipairs(run.players) do ns.CountRun(id, run) end
+		for _, id in ipairs(run.foes) do ns.CountRun(id, run) end
 	end
 end
 
-function ns.LoadStore()
+local function LoadStore()
 	PlayerJournalDB = PlayerJournalDB or {}
 	db = PlayerJournalDB
 	local upgrade = db.schema and db.schema < DEFAULTS.schema
@@ -113,7 +116,8 @@ function ns.LoadStore()
 		db.schema = DEFAULTS.schema
 	end
 	for id, p in pairs(db.players) do
-		byName[p.name] = id
+		-- Of two characters who had the same name, the later one has it now.
+		if id > (byName[p.name] or 0) then byName[p.name] = id end
 		if p.guid then byGUID[p.guid] = id end
 	end
 	for id, pl in pairs(db.places) do
@@ -123,7 +127,7 @@ end
 
 -- Your own characters ------------------------------------------------------
 
-function ns.LoadCharacter()
+local function LoadCharacter()
 	ns.myGUID = UnitGUID("player")
 	ns.me = ns.CanonName(UnitName("player")) or "?"
 	for i, c in ipairs(db.chars) do
@@ -144,7 +148,19 @@ function ns.IsMine(name, guid)
 	return false
 end
 
+ns.On("ADDON_LOADED", function(_, name)
+	if name == ADDON then LoadStore() end
+end)
+
+ns.On("PLAYER_LOGIN", function()
+	LoadCharacter()
+	ns.ready = true
+	ns.UpdatePlace()
+end)
+
 -- Players ------------------------------------------------------------------
+
+local MANY = 30000
 
 function ns.FindPlayer(name, guid)
 	return guid and byGUID[guid] or name and byName[name] or nil
@@ -178,7 +194,10 @@ function ns.GetPlayer(name, guid, why)
 		db.nextPlayer = id + 1
 		db.players[id] = { name = name, first = now, last = now, firstPlace = ns.placeId, why = why }
 		byName[name] = id
-		if ns.CheckSize then ns.CheckSize() end
+		if db.nextPlayer == MANY then
+			ns.Print("30,000 profiles saved. The game may struggle to load a much larger file. "
+				.. "Consider turning off saving for everyone nearby or everyone you target.")
+		end
 	end
 	local p = db.players[id]
 	if guid and not p.guid then
@@ -231,6 +250,8 @@ end
 
 -- Places -------------------------------------------------------------------
 
+local mapId
+
 function ns.UpdatePlace()
 	local zone = Plain(GetRealZoneText()) or Plain(GetZoneText())
 	if not zone then return end
@@ -245,13 +266,13 @@ function ns.UpdatePlace()
 		db.places[id] = { zone = zone, sub = sub, map = map }
 		placeByKey[key] = id
 	end
-	ns.placeId, ns.mapId = id, map
+	ns.placeId, mapId = id, map
 end
 
 -- "x:y" in tenths of a percent, or "" where the game gives no position.
-function ns.Position()
-	if not ns.mapId or IsInInstance() then return "" end
-	local pos = C_Map.GetPlayerMapPosition(ns.mapId, "player")
+local function Position()
+	if not mapId or IsInInstance() then return "" end
+	local pos = C_Map.GetPlayerMapPosition(mapId, "player")
 	if not pos then return "" end
 	local x, y = pos:GetXY()
 	if ns.isSecret(x) or not x then return "" end
@@ -274,27 +295,31 @@ local function Seal()
 	db.tail = {}
 end
 
+-- Text as it is kept in the log, on one line.
+function ns.Escape(text)
+	return (text:gsub("\\", "/"):gsub("\r?\n", "\\n"))
+end
+
 -- `ctx` overrides where and when, for messages recovered later.
 function ns.Log(kind, player, text, ctx)
 	ctx = ctx or ns.Context()
 	local p = db.players[player]
-	text = (text or ""):gsub("\\", "/"):gsub("\r?\n", "\\n")
 	local row = table.concat({
 		ctx.t, "p" .. player, kind, ctx.level or (p and p.level) or "",
-		"z" .. (ctx.z or ""), "r" .. (ctx.r or ""), "c" .. (ctx.c or ""), ctx.xy or "", text,
+		"z" .. (ctx.z or ""), "r" .. (ctx.r or ""), "c" .. (ctx.c or ""), ctx.xy or "", ns.Escape(text),
 	}, ";")
 	local tail = db.tail
 	tail[#tail + 1] = row
 	CountEntry(player, kind)
 	CountContact(player, kind, ctx.t)
-	if #tail >= CHUNK then Seal() end
+	if #tail >= ns.CHUNK then Seal() end
 	local run = ctx.r and db.runs[ctx.r]
 	if run and ctx.t > run.stop then run.stop = ctx.t end
 	return row
 end
 
 function ns.Context()
-	return { t = time(), z = ns.placeId, r = ns.runId, c = ns.charId, xy = ns.Position() }
+	return { t = time(), z = ns.placeId, r = ns.runId, c = ns.charId, xy = Position() }
 end
 
 function ns.ParseRow(row)
@@ -302,6 +327,17 @@ function ns.ParseRow(row)
 		row:match("^(%d+);p(%d+);([^;]*);(%d*);z(%d*);r(%d*);c(%d*);([^;]*);(.*)$")
 	if not t then return nil end
 	return tonumber(t), tonumber(p), k, tonumber(l), tonumber(z), tonumber(r), tonumber(c), xy, text
+end
+
+-- Where an entry is in a chunk. It can also be the start of a longer one, so only a
+-- place between two line breaks counts.
+local function FindRow(chunk, row)
+	local s, e = chunk:find(row, 1, true)
+	while s do
+		local before, after = chunk:sub(s - 1, s - 1), chunk:sub(e + 1, e + 1)
+		if (s == 1 or before == "\n") and (after == "" or after == "\n") then return s, e end
+		s, e = chunk:find(row, e + 1, true)
+	end
 end
 
 -- Swaps one stored entry for another (used when a mail's body is read later).
@@ -312,7 +348,7 @@ function ns.ReplaceRow(old, new)
 	end
 	for i = #db.chunks, 1, -1 do
 		local chunk = db.chunks[i]
-		local s, e = chunk:find(old, 1, true)
+		local s, e = FindRow(chunk, old)
 		if s then
 			db.chunks[i] = chunk:sub(1, s - 1) .. new .. chunk:sub(e + 1)
 			return true
@@ -344,13 +380,7 @@ function ns.DeletePlayer(id)
 		if Keep(row) then out[#out + 1] = row end
 	end
 	db.tail = out
-	for _, run in pairs(db.runs) do
-		for _, list in ipairs({ run.players, run.foes }) do
-			for i = #list, 1, -1 do
-				if list[i] == id then table.remove(list, i) end
-			end
-		end
-	end
+	ns.RemoveFromRuns(id)
 	for _, mails in pairs(db.mail) do
 		for i = #mails, 1, -1 do
 			if mails[i].p == id then mails[i].r = nil end
@@ -360,123 +390,6 @@ function ns.DeletePlayer(id)
 	if p.guid then byGUID[p.guid] = nil end
 	db.players[id] = nil
 	db.bnet[id] = nil
-	ns.runSets = {}
-end
-
--- Shared runs (dungeon, raid, battleground, arena, scenario, group) ---------
-
-ns.runSets = {}
-
-function ns.NewRun(kind, name, inst, diff)
-	local id = db.nextRun
-	db.nextRun = id + 1
-	db.runs[id] = {
-		kind = kind, name = name, inst = inst, diff = diff, char = ns.charId, place = ns.placeId,
-		start = time(), stop = time(), players = {}, foes = {}, bosses = {},
-	}
-	return id
-end
-
-function ns.AddToRun(runId, id, isFoe)
-	local run = db.runs[runId]
-	if not run then return end
-	local set = ns.runSets[runId]
-	if not set then
-		set = {}
-		for _, v in ipairs(run.players) do set[v] = true end
-		for _, v in ipairs(run.foes) do set[v] = true end
-		ns.runSets[runId] = set
-	end
-	run.stop = time()
-	if set[id] then return end
-	set[id] = true
-	local list = isFoe and run.foes or run.players
-	list[#list + 1] = id
-	CountRun(id, run)
-end
-
-function ns.InRun(runId, id)
-	local set = runId and ns.runSets[runId]
-	return set and set[id] or false
-end
-
--- Runs shared with a player, newest first.
-function ns.RunsWith(id)
-	local out = {}
-	for runId, run in pairs(db.runs) do
-		for _, list in ipairs({ run.players, run.foes }) do
-			for i = 1, #list do
-				if list[i] == id then
-					out[#out + 1] = { id = runId, run = run, foe = list == run.foes }
-					break
-				end
-			end
-		end
-	end
-	table.sort(out, function(a, b) return a.run.start > b.run.start end)
-	return out
-end
-
--- The latest run with each player of `set`, leaving out what you are doing now.
--- A group and the dungeon it went to are one evening, so the dungeon is named.
-function ns.LastRuns(set)
-	local best, group = {}, {}
-	for runId, run in pairs(db.runs) do
-		if runId ~= ns.groupRun and runId ~= ns.instanceRun then
-			local into = run.kind == "group" and group or best
-			for _, list in ipairs({ run.players, run.foes }) do
-				for i = 1, #list do
-					local id = list[i]
-					if set[id] and (not into[id] or run.stop > into[id].run.stop) then
-						into[id] = { run = run, foe = list == run.foes }
-					end
-				end
-			end
-		end
-	end
-	for id, r in pairs(group) do
-		if not best[id] or best[id].run.stop < r.run.start - 60 then best[id] = r end
-	end
-	return best
-end
-
--- When you were together with each player, oldest first: { [id] = { time, ... } }.
--- A group and the runs it did count once. `only` limits it to one player, `char`
--- to one of your characters.
-function ns.TogetherTimes(only, char)
-	local solid, groups, out = {}, {}, {}
-	for _, run in pairs(db.runs) do
-		if not char or run.char == char then
-			local into = run.kind == "group" and groups or solid
-			for _, id in ipairs(run.players) do
-				if not only or id == only then
-					into[id] = into[id] or {}
-					table.insert(into[id], run)
-				end
-			end
-		end
-	end
-	for id, list in pairs(solid) do
-		out[id] = {}
-		for i, run in ipairs(list) do out[id][i] = run.start end
-	end
-	for id, list in pairs(groups) do
-		out[id] = out[id] or {}
-		for _, g in ipairs(list) do
-			local apart = true
-			for _, run in ipairs(solid[id] or {}) do
-				if run.start <= g.stop and run.stop >= g.start then apart = false break end
-			end
-			if apart then table.insert(out[id], g.start) end
-		end
-	end
-	for _, times in pairs(out) do table.sort(times) end
-	return out
-end
-
-function ns.TimesTogether(id)
-	local times = ns.TogetherTimes(id)[id]
-	return times and #times or 0
 end
 
 function ns.CountEntries()

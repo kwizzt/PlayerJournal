@@ -12,34 +12,18 @@ local Plain, isSecret = ns.Plain, ns.isSecret
 local SAME_KILL = 10   -- seconds within which two reports of one victim are one kill
 local AFTER_FIGHT = 5  -- wait after combat, so a death is filed before its attackers
 
-local function IsPlayerGUID(guid)
-	return type(guid) == "string" and guid:find("^Player%-") ~= nil
-end
+local IsPlayerGUID, IsPetGUID = ns.IsPlayerGUID, ns.IsPetGUID
 
-local function GroupUnits()
-	local raid = IsInRaid()
-	local n = GetNumGroupMembers()
-	return raid and "raid" or "party", raid and n or n - 1
-end
-
--- The group member a killing blow belongs to, and whether it was their pet's.
-local function GroupAttacker(guid)
-	local prefix, n = GroupUnits()
-	for i = 1, n do
-		local unit = prefix .. i
+-- The group member with this character id, or whose pet has it, and whether it was the pet.
+local function MemberByGUID(guid)
+	for unit, pet in ns.GroupUnits() do
 		if Plain(UnitGUID(unit)) == guid then return unit, false end
-		if Plain(UnitGUID(prefix .. "pet" .. i)) == guid then return unit, true end
+		if Plain(UnitGUID(pet)) == guid then return unit, true end
 	end
 end
 
 local function IsAlly(id)
-	for _, runId in ipairs({ ns.groupRun or 0, ns.instanceRun or 0 }) do
-		local run = ns.db.runs[runId]
-		for _, pid in ipairs(run and run.players or {}) do
-			if pid == id then return true end
-		end
-	end
-	return false
+	return ns.OnMySide(ns.groupRun, id) or ns.OnMySide(ns.instanceRun, id)
 end
 
 -- Finds or creates the profile for a name that came without an id. The game may
@@ -72,12 +56,12 @@ local function JustKilled(id)
 end
 
 ns.On("PARTY_KILL", function(_, attacker, victim)
-	if not ns.ready or isSecret(attacker) or isSecret(victim) or not IsPlayerGUID(victim) then return end
+	if isSecret(attacker) or isSecret(victim) or not IsPlayerGUID(victim) then return end
 	local mine, pet = attacker == ns.myGUID, false
 	if not mine and attacker == Plain(UnitGUID("pet")) then mine, pet = true, true end
 	local unit
 	if not mine then
-		unit, pet = GroupAttacker(attacker)
+		unit, pet = MemberByGUID(attacker)
 		if not unit then return end
 	end
 	local _, _, _, _, _, name, surname = GetPlayerInfoByGUID(victim)
@@ -97,26 +81,24 @@ ns.On("PARTY_KILL", function(_, attacker, victim)
 	end
 end)
 
-local GroupMemberDied
-
 ns.On("UNIT_DIED", function(_, guid)
 	if isSecret(guid) or not IsPlayerGUID(guid) then return end
 	table.insert(died, 1, { guid = guid, t = GetTime() })
 	died[11] = nil
-	if ns.ready and guid ~= ns.myGUID then GroupMemberDied(guid) end
 end)
 
 -- "Name dies, honorable kill Rank: ..." is cut off after its first fixed words,
 -- because what follows differs between ranks and languages.
 local honorPatterns = {}
 
-local function HonorPattern(global)
-	if type(global) ~= "string" then return end
-	local before, after = global:match("^([^%%]*)%%1?%$?s([^%%]+)")
-	if not before then return end
-	local function Escape(s) return (s:gsub("(%p)", "%%%1")) end
-	honorPatterns[#honorPatterns + 1] = "^" .. Escape(before) .. "(.-)" .. Escape(after)
+local function Literal(s) return (s:gsub("(%p)", "%%%1")) end
+
+local function AddHonorPattern(global)
+	local before, after = (global or ""):match("^([^%%]*)%%1?%$?s([^%%]+)")
+	if before then honorPatterns[#honorPatterns + 1] = "^" .. Literal(before) .. "(.-)" .. Literal(after) end
 end
+AddHonorPattern(COMBATLOG_HONORGAIN)
+AddHonorPattern(COMBATLOG_HONORGAIN_NO_RANK)
 
 local function HonorVictim(text)
 	for _, pattern in ipairs(honorPatterns) do
@@ -133,7 +115,7 @@ local function HonorVictim(text)
 end
 
 ns.On("CHAT_MSG_COMBAT_HONOR_GAIN", function(_, text)
-	if not ns.ready or isSecret(text) or not text then return end
+	if isSecret(text) or not text then return end
 	local ctx = ns.Context()
 	-- The killing blow is reported separately, in either order. It says more, so
 	-- this line only counts when that report does not come.
@@ -150,10 +132,10 @@ end)
 local hurtAt = {}  -- player id -> when they were last recorded killing or attacking you
 local lastDeath    -- time stamp of the last death that was read
 
-local function MeterOn()
+-- Whether the game's damage meter is on.
+function ns.MeterOn()
 	return C_DamageMeter and Plain(C_DamageMeter.IsDamageMeterAvailable()) and C_CVar.GetCVarBool("damageMeterEnabled") or false
 end
-ns.MeterOn = MeterOn
 
 local function Hit(e)
 	local spell = Plain(e.spellName)
@@ -199,13 +181,13 @@ local function ReadDeath(ctx, myLevel, try)
 	end
 	-- A pet's owner is not named. With a single opponent there is no doubt.
 	local lastGUID = Plain(last.sourceGUID)
-	local byPet = type(lastGUID) == "string" and lastGUID:find("^Pet%-") and #players == 1
+	local byPet = IsPetGUID(lastGUID) and #players == 1
 	for _, p in ipairs(players) do
 		if p.killer or byPet then
 			hurtAt[p.id] = GetTime()
 			local levels = Compare(p.id, p.guid, myLevel, not ns.Dueled(p.id, math.max(0, GetTime() - 15)))
 			ns.Log("v", p.id, (byPet and "Killing blow by their pet" or "Killing blow: " .. Hit(p.e)) .. levels, ctx)
-		elseif not MeterOn() then
+		elseif not ns.MeterOn() then
 			-- With the damage meter on, it reports these more fully after the fight.
 			hurtAt[p.id] = GetTime()
 			ns.Log("a", p.id, "Hit you before you died: " .. Hit(p.e), ctx)
@@ -214,7 +196,7 @@ local function ReadDeath(ctx, myLevel, try)
 end
 
 ns.On("PLAYER_DEAD", function()
-	if not ns.ready or not C_DeathRecap then return end
+	if not C_DeathRecap then return end
 	local ctx, myLevel = ns.Context(), Plain(UnitLevel("player"))
 	C_Timer.After(0.5, function() ReadDeath(ctx, myLevel, 1) end)
 end)
@@ -227,13 +209,6 @@ end)
 local sessions = {}  -- damage meter fights that may hold deaths not read yet
 local waiting = {}   -- { guid, id, level, ctx, tries }, oldest first
 local MAX_TRIES = 4
-
-local function MemberByGUID(guid)
-	local prefix, n = GroupUnits()
-	for i = 1, n do
-		if Plain(UnitGUID(prefix .. i)) == guid then return prefix .. i end
-	end
-end
 
 -- Remembered with the character, because the meter keeps its fights over a reload.
 local function ReadBefore(key)
@@ -264,7 +239,7 @@ local function ReadMemberDeath(guid, name, recapID)
 	stats.groupRead = stats.groupRead + 1
 
 	local killer, byPet = Plain(last.sourceGUID), false
-	if type(killer) == "string" and killer:find("^Pet%-") then
+	if IsPetGUID(killer) then
 		-- A pet's owner is not named. With a single opponent there is no doubt.
 		killer, byPet = nil, true
 		for _, e in ipairs(events) do
@@ -322,21 +297,22 @@ local function ReadGroupDeaths()
 end
 ReadGroupDeathsSoon = ns.Throttle(AFTER_FIGHT, ReadGroupDeaths)
 
-function GroupMemberDied(guid)
+ns.On("UNIT_DIED", function(_, guid)
+	if isSecret(guid) or not IsPlayerGUID(guid) or guid == ns.myGUID then return end
 	local unit = MemberByGUID(guid)
 	if not unit or UnitIsFeignDeath and Plain(UnitIsFeignDeath(unit)) then return end
 	waiting[#waiting + 1] = {
 		guid = guid, id = ns.Snapshot(unit, "group"), level = Plain(UnitLevel(unit)), ctx = ns.Context(), tries = 0,
 	}
 	ReadGroupDeathsSoon()
-end
+end)
 
 -- Attackers ------------------------------------------------------------------
 
 local fights = {} -- damage meter session -> { ctx, t, done = { [player id] = true } }
 
 ns.On("DAMAGE_METER_COMBAT_SESSION_UPDATED", function(_, kind, session)
-	if not ns.ready or isSecret(kind) or isSecret(session) then return end
+	if isSecret(kind) or isSecret(session) then return end
 	-- Session 0 is the running total of every fight.
 	if not session or session == 0 then return end
 	sessions[session] = true
@@ -402,10 +378,8 @@ ns.On("PLAYER_REGEN_ENABLED", ns.Throttle(AFTER_FIGHT, ReadFights))
 -- Start-up -------------------------------------------------------------------
 
 ns.On("PLAYER_LOGIN", function()
-	HonorPattern(COMBATLOG_HONORGAIN)
-	HonorPattern(COMBATLOG_HONORGAIN_NO_RANK)
 	local s = ns.db.settings
-	if C_DamageMeter and not MeterOn() and not s.meterHint then
+	if C_DamageMeter and not ns.MeterOn() and not s.meterHint then
 		s.meterHint = true
 		C_Timer.After(8, function()
 			ns.Print("Players who attack you and don't kill you can only be saved while the game's own damage meter is on. "

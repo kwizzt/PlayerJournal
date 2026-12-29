@@ -9,8 +9,8 @@ local Plain, Look = ns.Plain, ns.Look
 local function PlayerOf(link)
 	link = Plain(link)
 	if not link or not ns.ready then return nil end
-	local id = tonumber(link:match("^addon:PlayerJournal:(%d+)$"))
-	if id then return ns.db.players[id] and id end
+	local id = ns.LinkedPlayer(link)
+	if id then return id end
 	local name = link:match("^player:([^:]+)") or link:match("^playerCommunity:([^:]+)")
 	return name and ns.FindPlayer(ns.CanonName(name))
 end
@@ -18,9 +18,8 @@ end
 local over -- the frame the tooltip was opened for
 
 local function ShowTip(owner, link)
-	if not ns.ready or not ns.db.settings.hover then return end
 	local id = PlayerOf(link)
-	if not id then return end
+	if not id or not ns.db.settings.hover then return end
 	ns.FillIn(id)
 	local p = ns.db.players[id]
 	over = owner
@@ -58,8 +57,7 @@ end
 
 -- The menu of a name in chat, which the friends list uses too.
 Menu.ModifyMenu("MENU_UNIT_FRIEND", function(_, root, context)
-	if not ns.ready or not context then return end
-	local id = ns.FindPlayer(ns.CanonName(context.name))
+	local id = context and ns.FindPlayer(ns.CanonName(context.name))
 	if id then AddEntry(root, function() ns.OpenPerson(id) end) end
 end)
 
@@ -68,7 +66,7 @@ end)
 for _, which in ipairs({ "PLAYER", "ENEMY_PLAYER", "PARTY", "RAID_PLAYER", "RAID", "FOCUS", "ARENAENEMY" }) do
 	Menu.ModifyMenu("MENU_UNIT_" .. which, function(_, root, context)
 		local unit = context and Plain(context.unit)
-		if not ns.ready or not unit then return end
+		if not unit then return end
 		-- Read now: by the time of the click the unit can be someone else.
 		local name, guid = ns.WhoIs(unit)
 		if ns.IsMine(name, guid) or not (name or ns.FindPlayer(nil, guid)) then return end
@@ -82,8 +80,8 @@ end
 -- Whether there is more than passing by, from before this visit.
 local function HasHistory(id)
 	local p = ns.db.players[id]
-	if time() - p.first <= ns.SAME_VISIT then return false end
-	return (p.shared or p.groups or p.talk or p.note or p.labels or p.fav or ns.TagOf(id) or ns.Fights(p) > 0) and true or false
+	return time() - p.first > ns.SAME_VISIT
+		and (p.shared or p.groups or p.talk or p.note or p.labels or p.fav or ns.TagOf(id) or ns.Fights(p) > 0)
 end
 
 -- Size 0 is the height of the chat text. The game skips this for names it hides from addons.

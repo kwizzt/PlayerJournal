@@ -16,7 +16,6 @@ local function Remember(name, guid)
 end
 
 local function ReadFriends()
-	if not ns.ready then return end
 	friends, battleTags = {}, nil
 	for i = 1, C_FriendList.GetNumFriends() or 0 do
 		local info = C_FriendList.GetFriendInfoByIndex(i)
@@ -60,16 +59,20 @@ local function IsFriend(id, p)
 end
 
 -- Spy keeps its list in a global table, by "First Surname", while it is loaded.
-local function InSpy(p)
-	local spy = SpyPerCharDB
-	local list = type(spy) == "table" and spy.KOSData
-	return type(list) == "table" and list[p.name] ~= nil
+local function SpyList()
+	local list = type(SpyPerCharDB) == "table" and SpyPerCharDB.KOSData
+	return type(list) == "table" and list or nil
 end
 
+local function InSpy(p)
+	local list = SpyList()
+	return list ~= nil and list[p.name] ~= nil
+end
+
+-- How many players are on it, or nil without Spy.
 function ns.SpyCount()
-	local spy = SpyPerCharDB
-	local list = type(spy) == "table" and spy.KOSData
-	if type(list) ~= "table" then return nil end
+	local list = SpyList()
+	if not list then return nil end
 	local n = 0
 	for _ in pairs(list) do n = n + 1 end
 	return n
@@ -131,7 +134,7 @@ function ns.ClearGanker(id) ns.db.players[id].ganker = nil end
 -- "3 kills, 8 to 11 levels above the player who died", or nil.
 function ns.GankText(p)
 	if not p.ganker then return nil end
-	local text = p.ganks .. (p.ganks == 1 and " kill, " or " kills, ")
+	local text = ns.Count(p.ganks, "kill") .. ", "
 	if not p.gapMin then return text .. "too high for the game to show a level" end
 	return text .. (p.gapMin == p.gapMax and p.gapMin or p.gapMin .. " to " .. p.gapMax) .. (p.gapHigh and " or more" or "")
 		.. " levels above the player who died"
@@ -163,7 +166,7 @@ end
 function ns.LabelsOf(id)
 	local out = {}
 	local p = ns.db.players[id]
-	for name in pairs(p and p.labels or out) do out[#out + 1] = name end
+	for name in pairs(p and p.labels or {}) do out[#out + 1] = name end
 	return SortNames(out)
 end
 
@@ -203,7 +206,14 @@ end
 
 -- `mark` is "fav", "ganker" or a tag.
 function ns.HasMark(id, mark)
-	if mark == "ganker" then return ns.db.players[id].ganker == true end
-	if mark == "fav" then return ns.db.players[id].fav == true end
+	local p = ns.db.players[id]
+	if mark == "ganker" then return p.ganker == true end
+	if mark == "fav" then return p.fav == true end
 	return ns.TagOf(id) == mark
+end
+
+-- Turns a favorite or a tag on or off.
+function ns.ToggleMark(id, mark)
+	if mark == "fav" then ns.ToggleFavorite(id) else ns.ToggleTag(id, mark) end
+	ns.PersonChanged()
 end

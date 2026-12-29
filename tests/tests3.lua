@@ -12,7 +12,7 @@ W.now = os.time({year = 2026, month = 12, day = 2, hour = 12}) Boot() -- a Wedne
 local function See(u) W.units.target = u Fire("PLAYER_TARGET_CHANGED") Advance(10) W.units.target = nil end
 local function Say(u, t) Chat("SAY", t or "hi", u[1] .. " Test", u[3]) Advance(10) end
 -- an empty journal
-NS.ui = nil PlayerJournal_Toggle() Advance(1) local ui = NS.ui Click(ui.frame.Tabs[5]) eq(ui.stats.stats.people, 0, "nobody yet") eq(ui.stats.ran.empty:IsShown(), true, "says so") has(ui.stats.since.__text, "Nothing recorded yet", "no date") eq(ui.stats.mine:IsShown(), false, "one character, no switch")
+PlayerJournal_Toggle() Advance(1) local ui = NS.ui Click(ui.frame.Tabs[5]) eq(ui.stats.stats.people, 0, "nobody yet") eq(ui.stats.ran.empty:IsShown(), true, "says so") has(ui.stats.since.__text, "Nothing recorded yet", "no date") eq(ui.stats.mine:IsShown(), false, "one character, no switch")
 Click(ui.frame.Tabs[4]) eq(ui.guilds.page:IsShown(), false, "no guild page") eq(ui.guilds.none:IsShown(), true, "says so") eq(ui.guilds.count.__text, "0 guilds", "none") ui.frame:Hide()
 local grom, zul, nev, ally, mate = Unit("Grom", "Bloodied Axe", "Horde"), Unit("Zul", "Bloodied Axe", "Horde"), Unit("Never", "Bloodied Axe", "Horde"), Unit("Ally", "Knights"), Unit("Mate", "Knights")
 W.zone = "Westfall" Fire("ZONE_CHANGED_NEW_AREA") Advance(3) for _, u in ipairs{grom, zul, nev} do See(u) end W.zone = "Duskwood" Fire("ZONE_CHANGED_NEW_AREA") Advance(3) See(ally) See(mate) for i = 1, 3 do Say(ally) end Say(mate) Say(grom, "FEEL MY HAMMER")

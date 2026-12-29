@@ -1,16 +1,6 @@
 -- Search over the log, spread across frames so the game never stutters.
 local _, ns = ...
 
-ns.KIND = {
-	s = "Say", y = "Yell", e = "Emote", E = "Your emote",
-	w = "Whisper from", W = "Whisper to",
-	p = "Party", r = "Raid", i = "Instance", g = "Guild", c = "Channel",
-	m = "Mail from", M = "Mail to",
-	t = "Trade", d = "Duel", l = "Loot", x = "Crossed paths",
-	k = "You killed", K = "Your group killed", v = "Killed by", V = "Killed group", a = "Attacked by",
-	h = "Hidden", R = "Shared run",
-}
-
 -- Filter choices, in menu order.
 ns.CATEGORIES = {
 	{ key = "whisper", label = "Whispers", kinds = "wW" },
@@ -32,13 +22,15 @@ ns.CATEGORIES = {
 	{ key = "hidden", label = "Hidden messages", kinds = "h" },
 }
 
-ns.RUN_KIND = {
-	dungeon = "Dungeon", raid = "Raid", bg = "Battleground", arena = "Arena",
-	scenario = "Scenario", group = "Group",
-}
+-- The kinds of entry a category stands for, or nil for all of them.
+function ns.KindsOf(category)
+	for _, c in ipairs(ns.CATEGORIES) do
+		if c.key == category then return c.kinds end
+	end
+end
 
-local SLICE_MS = 5
-local LIMIT = 1000
+local SLICE_MS = 5 -- of work per frame
+local LIMIT = 1000 -- entries in one result
 
 local function Newest(a, b)
 	if a.t ~= b.t then return a.t > b.t end
@@ -48,8 +40,9 @@ end
 local function Oldest(a, b) return Newest(b, a) end
 ns.Newest, ns.Oldest = Newest, Oldest
 
--- Turns the query's names into sets of ids, so each entry is a table lookup.
--- Returns nil when nothing can match.
+-- Turns the query's names into sets of ids, so each entry is a table lookup. `tag` is a
+-- piece of text that every match has in it: finding that is much faster than taking an
+-- entry apart, and lets whole chunks be skipped. Returns nil when nothing can match.
 local function Prepare(q)
 	local db = ns.db
 	local f = { from = q.from, to = q.to }
@@ -59,6 +52,7 @@ local function Prepare(q)
 		for c in q.kinds:gmatch(".") do f.kinds[c] = true end
 	end
 	if q.players then
+		if not next(q.players) then return nil end
 		f.players = q.players
 	elseif q.playerId then
 		f.players = { [q.playerId] = true }
@@ -84,6 +78,7 @@ local function Prepare(q)
 	end
 	if q.runId then
 		f.runs = { [q.runId] = true }
+		f.tag = f.tag or ";r" .. q.runId .. ";"
 	elseif q.runName then
 		f.runs = {}
 		for id, run in pairs(db.runs) do
@@ -94,9 +89,10 @@ local function Prepare(q)
 end
 
 local function Test(f, row, n)
+	if f.tag and not row:find(f.tag, 1, true) then return nil end
+	if f.players and not f.players[tonumber(row:match("^%d+;p(%d+)"))] then return nil end
 	local t, p, k, l, z, r, c, xy, text = ns.ParseRow(row)
 	if not t then return nil end
-	if f.players and not f.players[p] then return nil end
 	if f.kinds and not f.kinds[k:sub(1, 1)] then return nil end
 	if f.from and t < f.from then return nil end
 	if f.to and t >= f.to then return nil end
@@ -108,7 +104,8 @@ end
 
 local current = {}
 
--- Calls done(results, more) once, newest first unless q.oldest is set. A newer search with the same `slot` cancels it.
+-- Calls done(results, more) once, newest first unless q.oldest is set. A newer search
+-- with the same `slot` cancels it.
 function ns.Search(q, slot, done)
 	local token = {}
 	current[slot] = token
@@ -116,12 +113,13 @@ function ns.Search(q, slot, done)
 	if not f then return done({}, false) end
 	local db, out = ns.db, {}
 	local limit = q.limit or LIMIT
+	local function Add(row, n)
+		local hit = Test(f, row, n)
+		if hit then out[#out + 1] = hit end
+	end
 	local tail = db.tail
 	local function Tail()
-		for i = 1, #tail do
-			local hit = Test(f, tail[i], 1e9 + i)
-			if hit then out[#out + 1] = hit end
-		end
+		for i = 1, #tail do Add(tail[i], 1e9 + i) end
 	end
 
 	-- Reads from the end that is shown first, so the limit cuts off the other end.
@@ -143,8 +141,7 @@ function ns.Search(q, slot, done)
 				local n = i * ns.CHUNK
 				for row in chunk:gmatch("[^\n]+") do
 					n = n + 1
-					local hit = Test(f, row, n)
-					if hit then out[#out + 1] = hit end
+					Add(row, n)
 				end
 			end
 			i = i + step
@@ -192,90 +189,74 @@ function ns.ReadLog(slot, each, done)
 	Step()
 end
 
+local function Total(field)
+	return function(p) return p[field] or 0 end
+end
+local function FirstMet(p) return date("%Y-%m-%d", p.first) end
+
 -- Orders for the People list. `key` gives the number to sort by, largest first;
 -- players without one go last. `show` is the value printed next to each name.
 ns.SORTS = {
 	{ id = "recent", label = "Recently seen", key = function(p) return p.last end },
-	{ id = "most", label = "Most interactions", key = ns.Interactions,
-		show = ns.Interactions },
-	{ id = "messages", label = "Most messages", key = function(p) return p.messages or 0 end,
-		show = function(p) return p.messages or 0 end },
-	{ id = "shared", label = "Most dungeons and battlegrounds", key = function(p) return p.shared or 0 end,
-		show = function(p) return p.shared or 0 end },
-	{ id = "killed", label = "Killed by you most", key = function(p) return p.kills or 0 end,
-		show = function(p) return p.kills or 0 end },
-	{ id = "killer", label = "Killed you most", key = function(p) return p.deaths or 0 end,
-		show = function(p) return p.deaths or 0 end },
-	{ id = "fights", label = "Most PvP fights", key = ns.Fights,
-		show = ns.Fights },
+	{ id = "most", label = "Most interactions", key = ns.Interactions, show = ns.Interactions },
+	{ id = "messages", label = "Most messages", key = Total("messages"), show = Total("messages") },
+	{ id = "shared", label = "Most dungeons and battlegrounds", key = Total("shared"), show = Total("shared") },
+	{ id = "killed", label = "Killed by you most", key = Total("kills"), show = Total("kills") },
+	{ id = "killer", label = "Killed you most", key = Total("deaths"), show = Total("deaths") },
+	{ id = "fights", label = "Most PvP fights", key = ns.Fights, show = ns.Fights },
 	{ id = "levelHigh", label = "Highest level", key = function(p) return p.high and 1000 or p.level end },
 	{ id = "levelLow", label = "Lowest level", key = function(p) return p.high and -1000 or p.level and -p.level end },
-	{ id = "metNew", label = "Newest acquaintances", key = function(p) return p.first end,
-		show = function(p) return date("%Y-%m-%d", p.first) end },
-	{ id = "metOld", label = "Oldest acquaintances", key = function(p) return -p.first end,
-		show = function(p) return date("%Y-%m-%d", p.first) end },
+	{ id = "metNew", label = "Newest acquaintances", key = function(p) return p.first end, show = FirstMet },
+	{ id = "metOld", label = "Oldest acquaintances", key = function(p) return -p.first end, show = FirstMet },
 	{ id = "name", label = "Name, A to Z" },
 }
 
-function ns.CurrentSort()
-	for _, s in ipairs(ns.SORTS) do
-		if s.id == ns.db.settings.sort then return s end
+-- The one of `sorts` that is saved under `setting`, or the first.
+function ns.ChosenSort(sorts, setting)
+	for _, s in ipairs(sorts) do
+		if s.id == ns.db.settings[setting] then return s end
 	end
-	return ns.SORTS[1]
+	return sorts[1]
 end
 
-local function LabelMatches(p, text)
-	for name in pairs(p.labels or {}) do
-		if name:lower():find(text, 1, true) then return true end
+function ns.CurrentSort() return ns.ChosenSort(ns.SORTS, "sort") end
+
+local function Has(value, text) return value ~= nil and value:lower():find(text, 1, true) ~= nil end
+
+-- Whether `text`, in small letters, is in someone's name, note, guild, class or labels.
+local function Matches(p, text)
+	if Has(p.name, text) or Has(p.note, text) or Has(p.guild, text) or Has(p.class, text) then return true end
+	if p.labels then
+		for label in pairs(p.labels) do
+			if Has(label, text) then return true end
+		end
 	end
+	return false
 end
 
--- Player ids in the chosen order. `text` matches name, note, guild, class and labels.
--- `mark` keeps only players with that mark, `label` only those with that label, and
--- `only` only the ids in that set.
+-- Player ids in the chosen order. `text` is searched for, `mark` keeps only players with
+-- that mark, `label` only those with that label, and `only` only the ids in that set.
 function ns.ListPlayers(text, mark, label, only)
 	local players = ns.db.players
 	local out, value = {}, {}
-	local sort = ns.CurrentSort()
+	local key = ns.CurrentSort().key
 	text = text and text ~= "" and text:lower() or nil
 	for id, p in pairs(players) do
-		if mark and not ns.HasMark(id, mark) or label and not (p.labels and p.labels[label]) or only and not only[id] then
-			-- not one of these
-		elseif not text or p.name:lower():find(text, 1, true)
-			or (p.note and p.note:lower():find(text, 1, true))
-			or (p.guild and p.guild:lower():find(text, 1, true))
-			or (p.class and p.class:lower():find(text, 1, true))
-			or p.labels and LabelMatches(p, text) then
+		if (not mark or ns.HasMark(id, mark)) and (not label or p.labels and p.labels[label])
+			and (not only or only[id]) and (not text or Matches(p, text)) then
 			out[#out + 1] = id
-			value[id] = sort.key and (sort.key(p) or -math.huge) or p.name:lower()
+			value[id] = key and (key(p) or -math.huge) or p.name:lower()
 		end
 	end
-	local byName = not sort.key
 	table.sort(out, function(a, b)
 		local va, vb = value[a], value[b]
 		if va ~= vb then
-			if byName then return va < vb end
-			return va > vb
+			if key then return va > vb end
+			return va < vb
 		end
 		-- Ties: whoever was seen last comes first.
 		local la, lb = players[a].last, players[b].last
 		if la ~= lb then return la > lb end
-		return a > b
-	end)
-	return out
-end
-
--- Runs with company, newest first. `kinds` is a set of run kinds, or nil for all.
-function ns.ListRuns(kinds)
-	local out = {}
-	for id, run in pairs(ns.db.runs) do
-		if (#run.players > 0 or #run.foes > 0) and (not kinds or kinds[run.kind]) then
-			out[#out + 1] = id
-		end
-	end
-	local runs = ns.db.runs
-	table.sort(out, function(a, b)
-		if runs[a].start ~= runs[b].start then return runs[a].start > runs[b].start end
 		return a > b
 	end)
 	return out

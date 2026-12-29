@@ -2,31 +2,36 @@
 -- chosen one with the members you know, your PvP record against them, and
 -- everything that happened with them.
 local _, ns = ...
-local Look = ns.Look
+local Look, ui = ns.Look, ns.ui
 local Color = Look.Color
 
 -- A guild's name that opens its page when clicked.
 function ns.CreateGuildLink(parent, font)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetSize(1, 20)
-	b.text = ns.RowText(b, font or "GameFontHighlightSmall")
+	b.text = Look.Text(b, font or "GameFontHighlightSmall")
 	b.text:SetPoint("LEFT")
-	b:SetScript("OnClick", function(self) if self.guild then ns.OpenGuild(self.guild) end end)
+	b:SetScript("OnClick", function(self) ns.OpenGuild(self.guild) end)
 	b:SetScript("OnEnter", function(self) self.text:SetAlpha(0.7) end)
 	b:SetScript("OnLeave", function(self) self.text:SetAlpha(1) end)
-	-- `width` is the room there is; a longer name is cut off.
+	-- `width` is the room there is; a longer name is cut off. Without a guild it is empty.
 	function b:SetGuild(guild, width)
 		self.guild = guild
 		self.text:SetWidth(0) -- no limit, to measure it
 		self.text:SetText(guild and Color(Look.GOLD, "<" .. guild .. ">") or "")
-		local w = math.max(1, math.ceil(self.text:GetStringWidth()))
-		if width then w = math.max(1, math.min(w, width)) end
+		local w = math.max(1, math.min(math.ceil(self.text:GetStringWidth()), width or math.huge))
 		self.text:SetWidth(w + 1)
 		self:SetWidth(w)
 		self:EnableMouse(guild ~= nil)
 	end
 	return b
 end
+
+-- What you know about guilds -----------------------------------------------------
+
+local RECORD = {
+	{ "kills", "you killed" }, { "groupKills", "group killed" }, { "deaths", "killed you" }, { "groupDeaths", "killed group" },
+}
 
 local function NewInfo(name)
 	return { name = name, ids = {}, set = {}, kills = 0, groupKills = 0, deaths = 0, groupDeaths = 0 }
@@ -49,7 +54,10 @@ local function Collect(only)
 			g.faction = g.faction or p.faction
 			g.first = math.min(g.first or p.first, p.first)
 			if not g.last or p.last > g.last then g.last, g.lastPlace = p.last, p.lastPlace end
-			for _, k in ipairs({ "kills", "groupKills", "deaths", "groupDeaths" }) do g[k] = g[k] + (p[k] or 0) end
+			for _, column in ipairs(RECORD) do
+				local field = column[1]
+				g[field] = g[field] + (p[field] or 0)
+			end
 		end
 	end
 	return all
@@ -57,7 +65,10 @@ end
 
 function ns.GuildInfo(name) return Collect(name)[name] or NewInfo(name) end
 
-local function Fights(g) return g.kills + g.groupKills + g.deaths + g.groupDeaths end
+-- Fights in the record of a guild or a player. Attacks you survived are not in it.
+local function Fights(from)
+	return (from.kills or 0) + (from.groupKills or 0) + (from.deaths or 0) + (from.groupDeaths or 0)
+end
 
 local SORTS = {
 	{ id = "members", label = "Most members met", key = function(g) return #g.ids end },
@@ -66,15 +77,10 @@ local SORTS = {
 	{ id = "name", label = "A to Z" },
 }
 
-local function CurrentSort()
-	for _, s in ipairs(SORTS) do if s.id == ns.db.settings.guildSort then return s end end
-	return SORTS[1]
-end
-
 -- Guilds in the chosen order. `text` is part of the name, `faction` keeps one side.
 function ns.ListGuilds(text, faction)
-	text = text and text:lower() or ""
-	local out, key = {}, CurrentSort().key
+	text = text:lower()
+	local out, key = {}, ns.ChosenSort(SORTS, "guildSort").key
 	for name, g in pairs(Collect()) do
 		if (not faction or g.faction == faction) and name:lower():find(text, 1, true) then out[#out + 1] = g end
 	end
@@ -106,13 +112,19 @@ local function TimesIn(set, side)
 	return out
 end
 
+local function CountIn(list, set)
+	local n = 0
+	for _, id in ipairs(list) do
+		if set[id] then n = n + 1 end
+	end
+	return n
+end
+
 -- Runs with any of the players in `set`: { run, id, members, foe }.
 local function GuildRuns(set)
 	local out = {}
 	for runId, run in pairs(ns.db.runs) do
-		local with, against = 0, 0
-		for _, id in ipairs(run.players) do if set[id] then with = with + 1 end end
-		for _, id in ipairs(run.foes) do if set[id] then against = against + 1 end end
+		local with, against = CountIn(run.players, set), CountIn(run.foes, set)
 		if with + against > 0 then
 			out[#out + 1] = { run = run, id = runId, members = math.max(with, against), foe = against > with }
 		end
@@ -120,189 +132,162 @@ local function GuildRuns(set)
 	return out
 end
 
-local COLUMNS = { { "kills", "you killed" }, { "groupKills", "group killed" }, { "deaths", "killed you" }, { "groupDeaths", "killed group" } }
+-- The page of a guild --------------------------------------------------------------
+
 local COL_W, ROW_H, MAX_ROWS = 92, 26, 6
 local TOP = 114 -- where the page goes on below its header and the two buttons
 
-local function Numbers(parent, font)
+local function CreateHead(page)
+	local head = CreateFrame("Frame", nil, page)
+	head:SetPoint("TOPLEFT")
+	head:SetPoint("TOPRIGHT")
+	head:SetHeight(70)
+	local fill = Look.Fill(head)
+	local border = Look.Border(head, 0, 2)
+	local title = Look.Text(head, "GameFontNormalHuge")
+	title:SetPoint("TOPLEFT", 16, -11)
+	local facts = Look.Text(head, "GameFontHighlight")
+	facts:SetPoint("BOTTOMLEFT", 16, 12)
+	facts:SetWidth(430)
+	local crest = Look.Picture(head, 38, "RIGHT", -12, 0)
+	local side = Look.Text(head, "GameFontNormalLarge")
+	side:SetPoint("RIGHT", crest, "LEFT", -6, 0)
+
+	function head:SetGuild(g)
+		local look = Look.Faction(g)
+		Look.Paint(fill, look.fill)
+		border:Paint(look.edge)
+		title:SetText(Color(Look.GOLD, "<" .. g.name .. ">"))
+		if #g.ids == 0 then
+			facts:SetText("You have not met anyone from this guild")
+		else
+			local place = ns.db.places[g.lastPlace or 0]
+			facts:SetText(ns.Count(#g.ids, "member") .. " met since " .. ns.Day(g.first) .. ", last seen " .. ns.Ago(g.last)
+				.. (place and " in " .. place.zone or ""))
+		end
+		crest:SetShown(g.faction ~= nil)
+		if g.faction then Look.SetIcon(crest, g.faction) end
+		side:SetText(g.faction and Look.FactionText(g.faction) or "")
+	end
+	return head
+end
+
+local function CreateCells(parent, font)
 	local cells = {}
-	for i = 1, #COLUMNS do
-		local fs = ns.RowText(parent, font)
-		fs:SetPoint("RIGHT", -12 - (#COLUMNS - i) * COL_W, 0)
-		cells[i] = fs
+	for i = 1, #RECORD do
+		cells[i] = Look.Text(parent, font)
+		cells[i]:SetPoint("RIGHT", -12 - (#RECORD - i) * COL_W, 0)
 	end
 	return cells
 end
 
-local function Fill(cells, from)
-	for i, c in ipairs(COLUMNS) do
-		local v = from[c[1]] or 0
-		cells[i]:SetText(Color(v > 0 and "ffffff" or "8f887a", v))
+-- `from` is a guild or a player.
+local function FillCells(cells, from)
+	for i, column in ipairs(RECORD) do cells[i]:SetText(Look.DimZero(from[column[1]] or 0)) end
+end
+
+-- The table of the members you fought, with a line of titles and a line of totals.
+local function CreateRecord(page)
+	local record = CreateFrame("Frame", nil, page)
+	record:SetPoint("TOPLEFT", 0, -TOP)
+	record:SetPoint("TOPRIGHT", 0, -TOP)
+
+	local function Line(edge, text)
+		local line = CreateFrame("Frame", nil, record)
+		line:SetPoint(edge .. "LEFT")
+		line:SetPoint(edge .. "RIGHT", -22, 0)
+		line:SetHeight(ROW_H)
+		local name = Look.Text(line, "GameFontNormal")
+		name:SetPoint("LEFT", 10, 0)
+		name:SetText(text)
+		return line
 	end
+	for i, cell in ipairs(CreateCells(Line("TOP", "PvP record"), "GameFontHighlightSmall")) do
+		cell:SetText(Color(Look.GRAY, RECORD[i][2]))
+	end
+	local bottom = Line("BOTTOM", "Total")
+	Look.Fill(bottom, "ffffff", 0.05)
+	record.totals = CreateCells(bottom, "GameFontHighlight")
+
+	record.list = ns.CreateScrollList(record, ROW_H, function(row)
+		row.fill:Hide()
+		row.icon = Look.Picture(row, 18, "LEFT", 10, 0)
+		row.name = Look.Text(row, "GameFontHighlight")
+		row.name:SetPoint("LEFT", 35, 0)
+		row.name:SetWidth(200)
+		row.cells = CreateCells(row, "GameFontHighlight")
+	end, function(row, item)
+		local p = ns.db.players[item.id]
+		if not p then return end -- deleted since
+		Look.SetClassIcon(row.icon, p)
+		row.name:SetText(ns.ColorName(item.id) .. Look.Marks(item.id, 13))
+		FillCells(row.cells, p)
+	end, function(item) ns.OpenPerson(item.id) end)
+	record.list:SetPoint("TOPLEFT", 0, -ROW_H)
+	record.list:SetPoint("BOTTOMRIGHT", -22, ROW_H)
+
+	-- Members you never fought are left out, and guilds you never fought have no table.
+	-- Returns the height it takes.
+	function record:SetGuild(g)
+		local players, items = ns.db.players, {}
+		for _, id in ipairs(g.ids) do
+			local n = Fights(players[id])
+			if n > 0 then items[#items + 1] = { id = id, fights = n } end
+		end
+		table.sort(items, function(a, b)
+			if a.fights ~= b.fights then return a.fights > b.fights end
+			return a.id < b.id
+		end)
+		self:SetShown(#items > 0)
+		if #items == 0 then return 0 end
+		local height = (math.min(#items, MAX_ROWS) + 2) * ROW_H
+		self:SetHeight(height)
+		self.list:Fill(items, true)
+		FillCells(self.totals, g)
+		return height
+	end
+	return record
 end
 
 -- What there was between you and a member, in a few words.
 local function Between(p, with, against)
 	local pvp = ns.PvPText(p)
-	if pvp then return Color("ff8a80", (pvp:gsub("^%l", string.upper))) end
+	if pvp then return Color(Look.AGAINST, ns.Capital(pvp)) end
 	if with then return Color("9fdcb4", "Together: " .. ns.RunsText(with)) end
-	if against then return Color("ff8a80", "Against you: " .. ns.RunsText(against)) end
-	local n = p.messages
-	return Color(Look.GRAY, n and n .. (n == 1 and " message" or " messages") or "Crossed paths")
+	if against then return Color(Look.AGAINST, "Against you: " .. ns.RunsText(against)) end
+	return Color(Look.GRAY, p.messages and ns.Count(p.messages, "message") or "Crossed paths")
 end
 
-local function CreateMembers(parent)
+local function CreateMembers(page)
 	local list
-	list = ns.CreateScrollList(parent, 30, function(row)
-		row.icon = row:CreateTexture(nil, "ARTWORK")
-		row.icon:SetSize(20, 20)
-		row.icon:SetPoint("LEFT", 8, 0)
-		row.name = ns.RowText(row, "GameFontHighlight")
+	list = ns.CreateScrollList(page, 30, function(row)
+		row.icon = Look.Picture(row, 20, "LEFT", 8, 0)
+		row.name = Look.Text(row, "GameFontHighlight")
 		row.name:SetPoint("LEFT", 36, 0)
 		row.name:SetWidth(184)
-		row.who = ns.RowText(row, "GameFontHighlightSmall")
+		row.who = Look.Text(row, "GameFontHighlightSmall")
 		row.who:SetPoint("LEFT", 224, 0)
 		row.who:SetWidth(84)
-		row.seen = ns.RowText(row, "GameFontHighlightSmall")
+		row.seen = Look.Text(row, "GameFontHighlightSmall")
 		row.seen:SetPoint("RIGHT", -8, 0)
-		row.between = ns.RowText(row, "GameFontHighlightSmall")
+		row.between = Look.Text(row, "GameFontHighlightSmall")
 		row.between:SetPoint("LEFT", 312, 0)
 		row.between:SetWidth(212)
-	end, function(row, d)
-		local p = ns.db.players[d.id]
-		local tint = p and Look.Tint(d.id)
-		if tint then Look.Paint(row.fill, tint, 0.4) end
-		row.fill:SetShown(tint ~= nil)
-		if not p then return end
-		ns.FillIn(d.id)
-		Look.SetIcon(row.icon, p.class or "unknown")
-		row.name:SetText(ns.ColorName(d.id) .. Look.Marks(d.id, 13))
-		row.who:SetText((ns.LevelText(p) or "") .. " " .. (ns.ClassName(p) or ""))
-		row.between:SetText(Between(p, list.with[d.id], list.against[d.id]))
+	end, function(row, item)
+		local p = ns.db.players[item.id]
+		if not p then return end -- deleted since
+		ns.FillIn(item.id)
+		Look.PaintRow(row, Look.Tint(item.id), 0.4)
+		Look.SetClassIcon(row.icon, p)
+		row.name:SetText(ns.ColorName(item.id) .. Look.Marks(item.id, 13))
+		row.who:SetText(ns.LevelAndClass(p) or "")
+		row.between:SetText(Between(p, list.with[item.id], list.against[item.id]))
 		row.seen:SetText(Color(Look.GRAY, ns.Ago(p.last)))
-	end, function(d) ns.OpenPerson(d.id) end)
-	return list
-end
+	end, function(item) ns.OpenPerson(item.id) end)
+	list:SetPoint("TOPLEFT", 0, -TOP)
+	list:SetPoint("BOTTOMRIGHT", -22, 4)
 
-local function CreateGuildPage(parent)
-	local Parts = ns.Parts
-	local page = CreateFrame("Frame", nil, parent)
-	page.view = "members"
-
-	local head = CreateFrame("Frame", nil, page)
-	head:SetPoint("TOPLEFT")
-	head:SetPoint("TOPRIGHT")
-	head:SetHeight(70)
-	local fill = head:CreateTexture(nil, "BACKGROUND")
-	fill:SetAllPoints()
-	local border = Look.Border(head, 0, 2)
-	local title = ns.RowText(head, "GameFontNormalHuge")
-	title:SetPoint("TOPLEFT", 16, -11)
-	local facts = ns.RowText(head, "GameFontHighlight")
-	facts:SetPoint("BOTTOMLEFT", 16, 12)
-	local crest = head:CreateTexture(nil, "ARTWORK")
-	crest:SetSize(38, 38)
-	crest:SetPoint("RIGHT", -12, 0)
-	local side = ns.RowText(head, "GameFontNormalLarge")
-	side:SetPoint("RIGHT", crest, "LEFT", -6, 0)
-
-	-- PvP record
-	local pvp = CreateFrame("Frame", nil, page)
-	pvp:SetPoint("TOPLEFT", 0, -TOP)
-	pvp:SetPoint("TOPRIGHT", 0, -TOP)
-	page.pvp = pvp
-	local top = CreateFrame("Frame", nil, pvp)
-	top:SetPoint("TOPLEFT")
-	top:SetPoint("TOPRIGHT", -22, 0)
-	top:SetHeight(ROW_H)
-	local record = ns.RowText(top, "GameFontNormal")
-	record:SetPoint("LEFT", 10, 0)
-	record:SetText("PvP record")
-	for i, cell in ipairs(Numbers(top, "GameFontHighlightSmall")) do cell:SetText(Color(Look.GRAY, COLUMNS[i][2])) end
-	pvp.list = ns.CreateScrollList(pvp, ROW_H, function(row)
-		row.icon = row:CreateTexture(nil, "ARTWORK")
-		row.icon:SetSize(18, 18)
-		row.icon:SetPoint("LEFT", 10, 0)
-		row.name = ns.RowText(row, "GameFontHighlight")
-		row.name:SetPoint("LEFT", 35, 0)
-		row.name:SetWidth(200)
-		row.cells = Numbers(row, "GameFontHighlight")
-	end, function(row, d)
-		local p = ns.db.players[d.id]
-		if not p then return end
-		row.fill:Hide()
-		Look.SetIcon(row.icon, p.class or "unknown")
-		row.name:SetText(ns.ColorName(d.id) .. Look.Marks(d.id, 13))
-		Fill(row.cells, p)
-	end, function(d) ns.OpenPerson(d.id) end)
-	pvp.list:SetPoint("TOPLEFT", 0, -ROW_H)
-	pvp.list:SetPoint("BOTTOMRIGHT", -22, ROW_H)
-	local bottom = CreateFrame("Frame", nil, pvp)
-	bottom:SetPoint("BOTTOMLEFT")
-	bottom:SetPoint("BOTTOMRIGHT", -22, 0)
-	bottom:SetHeight(ROW_H)
-	local shade = bottom:CreateTexture(nil, "BACKGROUND")
-	shade:SetAllPoints()
-	shade:SetColorTexture(1, 1, 1, 0.05)
-	local total = ns.RowText(bottom, "GameFontNormal")
-	total:SetPoint("LEFT", 10, 0)
-	total:SetText("Total")
-	pvp.totals = Numbers(bottom, "GameFontHighlight")
-
-	-- The two views
-	local bar = CreateFrame("Frame", nil, page)
-	bar:SetSize(628, 26)
-	bar:SetPoint("TOPLEFT", 0, -80)
-	page.views = {}
-	for i, v in ipairs({ { "members", "Members" }, { "log", "History" } }) do
-		local b = Look.Button(bar, 118, 25, v[2], function()
-			page.view = v[1]
-			page:Refresh()
-		end)
-		b:SetPoint("TOPLEFT", (i - 1) * 122, 0)
-		page.views[v[1]] = b
-	end
-	page.members = CreateMembers(page)
-	page.members:SetPoint("TOPLEFT", 0, -TOP)
-	page.members:SetPoint("BOTTOMRIGHT", -22, 4)
-	local filter = {}
-
-	local function RefreshHistory()
-		local set, oldest = page.set, ns.db.settings.oldest.guild
-		ns.Search({ players = set, kinds = Parts.KindsOf(filter.category), oldest = oldest }, "guild", function(rows, more)
-			if not filter.category then
-				local edge = more and rows[#rows].t
-				for _, r in ipairs(GuildRuns(set)) do
-					local t = r.run.start
-					if not edge or oldest and t <= edge or not oldest and t >= edge then
-						rows[#rows + 1] = { k = "R", t = t, n = 0, run = r.run, r = r.id, z = r.run.place, foe = r.foe, members = r.members }
-					end
-				end
-				table.sort(rows, oldest and ns.Oldest or ns.Newest)
-			end
-			page.list:Fill(Parts.WithHeadings(rows))
-			page.empty:SetShown(page.view == "log" and #rows == 0)
-		end)
-	end
-	page.order = Parts.OrderButton(bar, "guild", RefreshHistory)
-	page.order:SetPoint("RIGHT")
-	page.category = Parts.Dropdown(bar, 190, Parts.CategoryMenu(filter, RefreshHistory))
-	page.category:SetPoint("RIGHT", page.order, "LEFT", -10, 0)
-	page.list = Parts.EntryList(page, "guild", function(e)
-		if e.head then
-			if e.runId then Parts.ShowRun(e.runId, "log") end
-		elseif e.k == "R" then
-			Parts.ShowRun(e.r, "who")
-		else
-			ns.OpenPerson(e.p)
-		end
-	end)
-	page.list:SetPoint("BOTTOMRIGHT", -22, 4)
-	page.empty = page:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-	page.empty:SetPoint("CENTER", page.list)
-	page.empty:SetText("Nothing recorded here yet")
-
-	local function ShowMembers(g, keep)
+	function list:SetGuild(g, keep)
 		local players, items = ns.db.players, {}
 		for i, id in ipairs(g.ids) do items[i] = { id = id } end
 		table.sort(items, function(a, b)
@@ -310,145 +295,127 @@ local function CreateGuildPage(parent)
 			if la ~= lb then return la > lb end
 			return a.id < b.id
 		end)
-		page.members.with, page.members.against = TimesIn(g.set, "players"), TimesIn(g.set, "foes")
-		page.members:Fill(items, keep)
+		self.with, self.against = TimesIn(g.set, "players"), TimesIn(g.set, "foes")
+		self:Fill(items, keep)
 	end
+	return list
+end
 
-	local function ShowHistory(g)
-		-- Members you never fought are left out of the table, and guilds you never
-		-- fought have none.
-		local items, fights = {}, {}
-		for _, id in ipairs(g.ids) do
-			local p = ns.db.players[id]
-			local v = ns.Fights(p) - (p.attacks or 0)
-			if v > 0 then
-				fights[id] = v
-				items[#items + 1] = { id = id }
-			end
-		end
-		table.sort(items, function(a, b)
-			if fights[a.id] ~= fights[b.id] then return fights[a.id] > fights[b.id] end
-			return a.id < b.id
+local function CreateGuildPage(parent)
+	local page = CreateFrame("Frame", nil, parent)
+	page.view = "members"
+	local head = CreateHead(page)
+	page.pvp = CreateRecord(page)
+	page.members = CreateMembers(page)
+
+	local bar = CreateFrame("Frame", nil, page)
+	bar:SetSize(628, 26)
+	bar:SetPoint("TOPLEFT", 0, -80)
+	page.views = ns.CreateViewButtons(bar, 118, { { "members", "Members" }, { "log", "History" } }, function(view)
+		page.view = view
+		page:Refresh()
+	end)
+
+	local filter = {}
+	local function RefreshHistory()
+		local set, oldest = page.set, ns.db.settings.oldest.guild
+		ns.Search({ players = set, kinds = ns.KindsOf(filter.category), oldest = oldest }, "guild", function(rows, more)
+			if not filter.category then ns.MixInRuns(rows, more, oldest, GuildRuns(set)) end
+			page.list:Fill(ns.WithHeadings(rows))
+			page.empty:SetShown(page.view == "log" and #rows == 0)
 		end)
-		local rows = math.min(#items, MAX_ROWS)
-		pvp:SetShown(rows > 0)
-		pvp:SetHeight((rows + 2) * ROW_H)
-		pvp.list:Fill(items, true)
-		Fill(pvp.totals, g)
-		page.list:SetPoint("TOPLEFT", 0, rows > 0 and -TOP - (rows + 2) * ROW_H - 10 or -TOP)
-		RefreshHistory()
 	end
+	page.order = ns.CreateOrderButton(bar, "guild", RefreshHistory)
+	page.order:SetPoint("RIGHT")
+	page.category = ns.CreateDropdown(bar, 190, ns.CategoryMenu(filter, RefreshHistory))
+	page.category:SetPoint("RIGHT", page.order, "LEFT", -10, 0)
+	page.list = ns.CreateEntryList(page, "guild", function(e)
+		if e.head then
+			if e.runId then ns.OpenRun(e.runId, "log") end
+		elseif e.k == "R" then
+			ns.OpenRun(e.r, "who")
+		else
+			ns.OpenPerson(e.p)
+		end
+	end)
+	page.list:SetPoint("BOTTOMRIGHT", -22, 4)
+	page.empty = ns.CreateHint(page, page.list, "Nothing recorded here yet")
 
 	-- `keep` leaves the list where you scrolled it.
 	function page:Refresh(keep)
 		local g = ns.GuildInfo(self.guild)
 		self.set = g.set
-		local look = Look.Faction(g)
-		Look.Paint(fill, look.fill)
-		border:Paint(look.edge)
-		title:SetText(Color(Look.GOLD, "<" .. self.guild .. ">"))
-		local n, place = #g.ids, g.lastPlace and ns.db.places[g.lastPlace]
-		facts:SetText(n == 0 and "You have not met anyone from this guild" or n .. (n == 1 and " member" or " members") .. " met since "
-			.. date("%Y-%m-%d", g.first) .. ", last seen " .. ns.Ago(g.last) .. (place and " in " .. place.zone or ""))
-		facts:SetWidth(430)
-		crest:SetShown(g.faction ~= nil)
-		if g.faction then Look.SetIcon(crest, g.faction) end
-		side:SetText(g.faction and Color(look.ink, (g.faction == "Horde" and FACTION_HORDE or FACTION_ALLIANCE or g.faction):upper()) or "")
-
+		head:SetGuild(g)
 		local log = self.view == "log"
-		for name, b in pairs(self.views) do b:SetOn(name == self.view, "5c4a1c", Look.GOLD) end
+		for view, b in pairs(self.views) do b:SetOn(view == self.view) end
 		self.members:SetShown(not log)
-		self.list:SetShown(log)
-		self.order:SetShown(log)
-		self.category:SetShown(log)
+		for _, part in ipairs({ self.list, self.order, self.category }) do part:SetShown(log) end
 		if log then
-			ShowHistory(g)
+			local height = self.pvp:SetGuild(g)
+			self.list:SetPoint("TOPLEFT", 0, height > 0 and -TOP - height - 10 or -TOP)
+			RefreshHistory()
 		else
-			pvp:Hide()
+			self.pvp:Hide()
 			self.empty:Hide()
-			ShowMembers(g, keep)
+			self.members:SetGuild(g, keep)
 		end
 	end
-
 	return page
 end
 
--- The tab: the list on the left, the page of the chosen guild on the right.
-function ns.CreateGuilds(page, left)
-	local Parts, G = ns.Parts, {}
+-- The tab ------------------------------------------------------------------------
+
+-- The list on the left, the page of the chosen guild on the right.
+function ns.BuildGuilds(page)
+	local left = ns.LEFT
+	local G = {}
+	ui.guilds = G
 	local faction -- show only this side
 
-	local function Paint(row)
-		local on = G.page.guild == row.data.name
-		if on then Look.Paint(row.fill, "6a5a2e", 0.5) end
-		row.fill:SetShown(on)
-	end
-
-	G.search = Parts.Search(page, "Guild name", left - ns.INDENT - 2, function() G:RefreshList() end)
+	local function RefreshList() G:RefreshList() end
+	G.search = ns.CreateSearchBox(page, "Guild name", left - ns.INDENT - 2, RefreshList)
 	G.search:SetPoint("TOPLEFT", ns.INDENT, 0)
-	G.sort = Parts.Dropdown(page, 140, function(root)
-		for _, s in ipairs(SORTS) do
-			root:CreateRadio(s.label, function() return CurrentSort() == s end, function()
-				ns.db.settings.guildSort = s.id
-				G:RefreshList()
-			end)
-		end
-	end)
+	G.sort = ns.CreateDropdown(page, 140, ns.SortMenu(SORTS, "guildSort", RefreshList))
 	G.sort:SetPoint("TOPLEFT", 2, -27)
-	G.side = Parts.Dropdown(page, 104, function(root)
-		for _, s in ipairs({ { "Both sides" }, { FACTION_ALLIANCE, "Alliance" }, { FACTION_HORDE, "Horde" } }) do
-			root:CreateRadio(s[1], function() return faction == s[2] end, function()
-				faction = s[2]
-				G:RefreshList()
-			end)
+	G.side = ns.CreateDropdown(page, 104, function(root)
+		local function Get() return faction end
+		local function Set(side)
+			faction = side
+			G:RefreshList()
 		end
+		ns.AddChoice(root, "Both sides", nil, Get, Set)
+		ns.AddChoice(root, FACTION_ALLIANCE, "Alliance", Get, Set)
+		ns.AddChoice(root, FACTION_HORDE, "Horde", Get, Set)
 	end)
 	G.side:SetPoint("TOPLEFT", 146, -27)
 
-	G.list = ns.CreateScrollList(page, 42, function(row)
-		row.stripe = row:CreateTexture(nil, "ARTWORK")
-		row.stripe:SetPoint("TOPLEFT")
-		row.stripe:SetPoint("BOTTOMLEFT")
-		row.stripe:SetWidth(5)
-		row.icon = row:CreateTexture(nil, "ARTWORK")
-		row.icon:SetSize(26, 26)
-		row.icon:SetPoint("LEFT", 12, 0)
-		row.right = ns.RowText(row, "GameFontHighlightSmall")
-		row.right:SetPoint("TOPRIGHT", -7, -7)
-		row.top = ns.RowText(row, "GameFontHighlight")
-		row.top:SetPoint("TOPLEFT", 46, -6)
-		row.top:SetPoint("TOPRIGHT", row.right, "TOPLEFT", -5, 1)
-		row.bottom = ns.RowText(row, "GameFontHighlightSmall")
-		row.bottom:SetPoint("BOTTOMLEFT", 46, 7)
-	end, function(row, g)
+	local function Paint(row) Look.PaintRow(row, nil, nil, G.page.guild == row.data.name) end
+	G.list = ns.CreateScrollList(page, 42, function(row) ns.BuildTwoLines(row, 26, 12) end, function(row, g)
 		Paint(row)
 		Look.Paint(row.stripe, Look.Faction(g).edge)
 		row.icon:SetShown(g.faction ~= nil)
 		if g.faction then Look.SetIcon(row.icon, g.faction) end
 		row.top:SetText(Color(Look.GOLD, g.name))
 		row.right:SetText(Color(Look.GOLD, #g.ids) .. Color(Look.GRAY, " met"))
-		local n = Fights(g)
+		local fights = Fights(g)
 		row.bottom:SetText(Color(Look.GRAY, "Seen " .. ns.Ago(g.last))
-			.. (n > 0 and "  " .. Color("ff8a80", n .. (n == 1 and " fight" or " fights")) or ""))
+			.. (fights > 0 and "  " .. Color(Look.AGAINST, ns.Count(fights, "fight")) or ""))
 	end, function(g) G:Show(g.name) end)
 	G.list:SetPoint("TOPLEFT", 0, -58)
 	G.list:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", left, 20)
-	G.count = page:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-	G.count:SetPoint("BOTTOMLEFT", 6, 2)
+	G.count = ns.CreateCount(page)
 
 	G.page = CreateGuildPage(page)
 	G.page:SetPoint("TOPLEFT", left + 34, 0)
 	G.page:SetPoint("BOTTOMRIGHT")
-	G.none = page:CreateFontString(nil, "ARTWORK", "GameFontDisable")
-	G.none:SetPoint("CENTER", G.page)
-	G.none:SetText("You have not met anyone from a guild yet")
+	G.none = ns.CreateHint(page, G.page, "You have not met anyone from a guild yet")
 
 	function G:RefreshList(keep)
 		local items = ns.ListGuilds(self.search:GetText(), faction)
 		-- The first time, the guild on top is open.
 		if not self.page.guild and items[1] then self.page.guild = items[1].name end
 		self.list:Fill(items, keep)
-		self.count:SetText(#items .. (#items == 1 and " guild" or " guilds"))
+		self.count:SetText(ns.Count(#items, "guild"))
 	end
 
 	-- The list and the page as they are now.
@@ -478,5 +445,11 @@ function ns.CreateGuilds(page, left)
 		self:Show(name)
 		self.list:ScrollToElementDataByPredicate(function(g) return g.name == name end)
 	end
-	return G
+end
+
+function ns.RefreshGuilds() ui.guilds:Refresh() end
+
+function ns.OpenGuild(name)
+	ns.OpenTab(ns.TAB.guilds)
+	ui.guilds:Open(name)
 end

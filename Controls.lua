@@ -1,0 +1,113 @@
+-- Parts that several pages of the journal's window share.
+local _, ns = ...
+local Look = ns.Look
+
+-- The parts of the window, filled when it is first opened. `ui.frame` is the window.
+ns.ui = {}
+
+ns.LEFT = 250 -- width of the list on the left of a page
+-- The round picture in the window's corner reaches this far into the first row of a page.
+ns.INDENT = 46
+
+-- The tabs of the window, by number.
+ns.TAB = { people = 1, search = 2, runs = 3, guilds = 4, stats = 5 }
+
+-- A question of the game's own kind, see StaticPopup_Show.
+function ns.AddPopup(name, popup)
+	popup.timeout, popup.whileDead, popup.hideOnEscape, popup.preferredIndex = 0, true, true, 3
+	StaticPopupDialogs[name] = popup
+end
+
+function ns.CreateSearchBox(parent, hint, width, changed)
+	local box = CreateFrame("EditBox", nil, parent, "SearchBoxTemplate")
+	box:SetSize(width, 22)
+	box.Instructions:SetText(hint)
+	box:HookScript("OnTextChanged", ns.Throttle(0.25, changed))
+	return box
+end
+
+function ns.CreateDropdown(parent, width, build)
+	local dropdown = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+	dropdown:SetWidth(width)
+	dropdown:SetupMenu(function(_, root) build(root) end)
+	return dropdown
+end
+
+-- Adds one of several choices to a menu. `get` returns the value chosen now.
+function ns.AddChoice(root, label, value, get, set)
+	root:CreateRadio(label, function() return get() == value end, function() set(value) end)
+end
+
+-- A menu for an order that is kept in the settings; see ns.ChosenSort.
+function ns.SortMenu(sorts, setting, changed)
+	local function Get() return ns.ChosenSort(sorts, setting).id end
+	local function Set(id)
+		ns.db.settings[setting] = id
+		changed()
+	end
+	return function(root)
+		for _, s in ipairs(sorts) do ns.AddChoice(root, s.label, s.id, Get, Set) end
+	end
+end
+
+-- A menu for the kinds of entry to show, kept in `state.category`.
+function ns.CategoryMenu(state, changed)
+	local function Get() return state.category end
+	local function Set(key)
+		state.category = key
+		changed()
+	end
+	return function(root)
+		ns.AddChoice(root, "Everything", nil, Get, Set)
+		for _, c in ipairs(ns.CATEGORIES) do ns.AddChoice(root, c.label, c.key, Get, Set) end
+	end
+end
+
+-- Newest or oldest first, remembered per page.
+function ns.CreateOrderButton(parent, page, changed)
+	local b
+	local function Show()
+		local oldest = ns.db.settings.oldest[page]
+		b.text:SetText(oldest and "Oldest first" or "Newest first")
+		b.arrow:SetTexCoord(0, 1, oldest and 1 or 0, oldest and 0 or 1)
+	end
+	b = Look.Button(parent, 136, 24, "", function()
+		ns.db.settings.oldest[page] = not ns.db.settings.oldest[page]
+		Show()
+		changed()
+	end)
+	b:SetOn(true, "4a3b17", "b79a5a")
+	b.arrow = b:CreateTexture(nil, "ARTWORK")
+	b.arrow:SetSize(9, 9)
+	b.arrow:SetPoint("RIGHT", b.text, "LEFT", -4, 0)
+	b.arrow:SetAtlas("auctionhouse-ui-sortarrow")
+	Show()
+	return b
+end
+
+-- Buttons next to each other for the views of a page: { { view, label }, ... }. Returns
+-- them by view.
+function ns.CreateViewButtons(bar, width, views, choose)
+	local buttons = {}
+	for i, v in ipairs(views) do
+		local b = Look.Button(bar, width, 25, v[2], function() choose(v[1]) end)
+		b:SetPoint("TOPLEFT", (i - 1) * (width + 4), 0)
+		buttons[v[1]] = b
+	end
+	return buttons
+end
+
+-- The small gray line below a list, for how many it holds.
+function ns.CreateCount(page)
+	local count = page:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	count:SetPoint("BOTTOMLEFT", 6, 2)
+	return count
+end
+
+-- A gray text in the middle of `over`, for when there is nothing to show.
+function ns.CreateHint(parent, over, text)
+	local hint = parent:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+	hint:SetPoint("CENTER", over)
+	hint:SetText(text)
+	return hint
+end

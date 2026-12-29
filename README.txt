@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.9.2, for World of Warcraft: Forever
+PLAYER JOURNAL 0.9.3, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -121,6 +121,7 @@ SAVED DATA (for a later backup, sync or website tool)
                   gapMax = levels above, gapHigh = some without a known level,
                   high = last seen as ??, talk = last whisper, mail, trade or duel,
                   fav, tag (friend, avoid, kos, or none = no automatic tag),
+                  why = what the profile was made for (chat, whisper, target...),
                   first, last (unix time), firstPlace, lastPlace (place ids),
                   prev, prevPlace = last seen before the latest visit,
                   levels = { time, level, time, level, ... }, met = times seen,

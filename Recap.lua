@@ -6,34 +6,18 @@ local Color = Look.Color
 
 local TALL, SHORT = 101, 37
 
-local function PvPRun(run) return run.kind == "bg" or run.kind == "arena" end
-
 -- Who was there ------------------------------------------------------------------
 
-local function Facts(p)
-	local bits = {}
-	bits[1] = ns.LevelText(p)
-	bits[#bits + 1] = ns.ClassName(p)
-	return table.concat(bits, " ")
-end
-
 local function BuildBase(row, size, left, top)
-	row.stripe = row:CreateTexture(nil, "ARTWORK")
-	row.stripe:SetPoint("TOPLEFT")
-	row.stripe:SetPoint("BOTTOMLEFT")
-	row.stripe:SetWidth(5)
-	row.icon = row:CreateTexture(nil, "ARTWORK")
-	row.icon:SetSize(size, size)
-	row.icon:SetPoint("TOPLEFT", left, top)
+	row.stripe = Look.Stripe(row)
+	row.icon = Look.Picture(row, size, "TOPLEFT", left, top)
 end
 
 local function InitBase(row, p)
 	ns.FillIn(row.data.id)
 	Look.Paint(row.stripe, Look.Faction(p).edge)
-	Look.SetIcon(row.icon, p.class or "unknown")
-	local tint = Look.Tint(row.data.id)
-	if tint then Look.Paint(row.fill, tint, 0.3) end
-	row.fill:SetShown(tint ~= nil)
+	Look.SetClassIcon(row.icon, p)
+	Look.PaintRow(row, Look.Tint(row.data.id), 0.3)
 end
 
 local function BuildTall(row)
@@ -46,15 +30,15 @@ local function BuildTall(row)
 		Look.Tip(b, Look.MARK[mark].label)
 		row.marks[mark], last = b, b
 	end
-	row.name = ns.RowText(row, "GameFontNormalLarge")
+	row.name = Look.Text(row, "GameFontNormalLarge")
 	row.name:SetPoint("TOPLEFT", 68, -11)
-	row.sub = ns.RowText(row, "GameFontHighlightSmall")
+	row.sub = Look.Text(row, "GameFontHighlightSmall")
 	row.sub:SetPoint("LEFT", row.name, "RIGHT", 8, 0)
 	row.guild = ns.CreateGuildLink(row)
 	row.guild:SetPoint("LEFT", row.sub, "RIGHT", 6, 0)
 	row.labels = ns.CreateLabelRow(row, 400, "+ Label")
 	row.labels:SetPoint("TOPLEFT", 68, -37)
-	row.times = ns.RowText(row, "GameFontHighlightSmall")
+	row.times = Look.Text(row, "GameFontHighlightSmall")
 	row.times:SetPoint("TOPRIGHT", -10, -41)
 	row.note = ns.CreateNoteBox(row, 514, 15)
 	row.note:SetPoint("TOPLEFT", 73, -71)
@@ -62,10 +46,10 @@ end
 
 local function InitTall(row, d)
 	local p = ns.db.players[d.id]
-	if not p then return end
+	if not p then return end -- deleted since
 	InitBase(row, p)
 	row.name:SetText(ns.ColorName(d.id))
-	row.sub:SetText(Facts(p))
+	row.sub:SetText(ns.LevelAndClass(p) or "")
 	row.guild:SetGuild(p.guild, 535 - 68 - 14 - row.name:GetStringWidth() - row.sub:GetStringWidth())
 	for mark, b in pairs(row.marks) do ns.PaintMarkButton(b, d.id, mark) end
 	row.labels:SetPerson(d.id)
@@ -82,10 +66,10 @@ local function BuildShort(row)
 	row.fav = Look.Button(row, 25, 23, "", function() ns.ToggleMark(row.data.id, "fav") end)
 	row.fav:SetPoint("RIGHT", row.more, "LEFT", -4, 0)
 	Look.Tip(row.fav, "Favorite")
-	row.name = ns.RowText(row, "GameFontHighlight")
+	row.name = Look.Text(row, "GameFontHighlight")
 	row.name:SetPoint("TOPLEFT", 44, -5)
 	row.name:SetPoint("TOPRIGHT", row.fav, "TOPLEFT", -5, 2)
-	row.sub = ns.RowText(row, "GameFontHighlightSmall")
+	row.sub = Look.Text(row, "GameFontHighlightSmall")
 	row.sub:SetPoint("BOTTOMLEFT", 44, 5)
 	row.sub:SetPoint("BOTTOMRIGHT", row.fav, "BOTTOMLEFT", -5, -2)
 end
@@ -102,12 +86,12 @@ end
 
 local function InitShort(row, d)
 	local p = ns.db.players[d.id]
-	if not p then return end
+	if not p then return end -- deleted since
 	InitBase(row, p)
 	row.name:SetText(ns.ColorName(d.id) .. Look.Marks(d.id, 13))
-	local facts = Facts(p)
+	local facts = ns.LevelAndClass(p)
 	d.history = d.history or History(d.id, p)
-	row.sub:SetText((facts ~= "" and facts .. Color(Look.GRAY, ", ") or "") .. Color(Look.GRAY, d.history))
+	row.sub:SetText((facts and facts .. Color(Look.GRAY, ", ") or "") .. Color(Look.GRAY, d.history))
 	ns.PaintMarkButton(row.fav, d.id, "fav")
 end
 
@@ -125,7 +109,8 @@ local function Items(ids)
 	return items
 end
 
-local function CreateSide(who, x, title, side)
+-- One side of a battleground; `look` has its colors.
+local function CreateSide(who, x, title, look)
 	local s = CreateFrame("Frame", nil, who)
 	s:SetPoint("TOPLEFT", x, 0)
 	s:SetPoint("BOTTOMLEFT", x, 4)
@@ -134,44 +119,40 @@ local function CreateSide(who, x, title, side)
 	bar:SetPoint("TOPLEFT")
 	bar:SetPoint("TOPRIGHT")
 	bar:SetHeight(26)
-	local fill = bar:CreateTexture(nil, "BACKGROUND")
-	fill:SetAllPoints()
-	local line = bar:CreateTexture(nil, "BORDER")
-	line:SetPoint("BOTTOMLEFT")
-	line:SetPoint("BOTTOMRIGHT")
-	line:SetHeight(2)
-	local name = ns.RowText(bar, "GameFontHighlight")
+	Look.Fill(bar, look.fill)
+	Look.Paint(Look.BottomLine(bar, 2), look.edge)
+	local name = Look.Text(bar, "GameFontHighlight")
 	name:SetPoint("LEFT", 10, 0)
-	local count = ns.RowText(bar, "GameFontHighlightSmall")
+	name:SetText(Color(look.ink, title))
+	local count = Look.Text(bar, "GameFontHighlightSmall")
 	count:SetPoint("RIGHT", -10, 0)
 	s.list = ns.CreateScrollList(s, SHORT, BuildShort, InitShort, function(d) ns.OpenPerson(d.id) end)
 	s.list:SetPoint("TOPLEFT", 0, -26)
 	s.list:SetPoint("BOTTOMRIGHT", -20, 0)
 	function s:SetPeople(ids)
-		Look.Paint(fill, side.fill)
-		Look.Paint(line, side.edge)
-		name:SetText(Color(side.ink, title))
-		count:SetText(Color(side.ink, #ids))
+		count:SetText(Color(look.ink, #ids))
 		self.list:Fill(Items(ids))
 	end
 	return s
 end
 
+-- Who was in a run: everyone with marks, labels and note, or for battlegrounds two
+-- shorter lists, one per side.
 function ns.CreateWho(parent)
 	local who = CreateFrame("Frame", nil, parent)
 	who.all = ns.CreateScrollList(who, TALL, BuildTall, InitTall, function(d) ns.OpenPerson(d.id) end)
 	who.all:SetPoint("TOPLEFT")
 	who.all:SetPoint("BOTTOMRIGHT", -22, 4)
-	who.mine = CreateSide(who, 0, "Your team", { fill = "14284f", edge = "3f7de0", ink = "a9c8ff" })
-	who.foes = CreateSide(who, 320, "Enemies", { fill = "541513", edge = "d8382c", ink = "ffb3a8" })
+	-- Blue and red here mean friend and enemy, whichever side you are on.
+	who.mine = CreateSide(who, 0, "Your team", Look.FACTION.Alliance)
+	who.foes = CreateSide(who, 320, "Enemies", Look.FACTION.Horde)
 
-	who.hint = ns.RowText(who, "GameFontHighlightSmall")
+	who.hint = Look.Text(who, "GameFontHighlightSmall")
 	who.hint:SetPoint("BOTTOMRIGHT", who, "TOPRIGHT", 0, 14)
 	who.hint:SetText(Color(Look.GRAY, "Press + to tag, label or write a note"))
 
 	function who:SetRun(run)
-		local pvp = PvPRun(run)
-		self.pvp = pvp
+		local pvp = ns.IsPvPRun(run)
 		self:Leave()
 		self.all:SetShown(not pvp)
 		self.mine:SetShown(pvp)
@@ -208,47 +189,33 @@ local waiting    -- the run whose box is about to appear
 local offered = {}
 
 local function BuildBox()
-	box = CreateFrame("Frame", "PlayerJournalRecap", UIParent)
+	box = Look.CreateBox("PlayerJournalRecap", 400, 78, -190)
 	ns.recap = box
-	box:SetSize(400, 78)
-	box:SetPoint("TOP", 0, -190)
-	box:SetFrameStrata("HIGH")
-	box:SetMovable(true)
-	box:SetClampedToScreen(true)
-	box:EnableMouse(true)
-	box:RegisterForDrag("LeftButton")
-	box:SetScript("OnDragStart", box.StartMoving)
-	box:SetScript("OnDragStop", box.StopMovingOrSizing)
-	box:Hide()
-	local fill = box:CreateTexture(nil, "BACKGROUND")
-	fill:SetAllPoints()
-	Look.Paint(fill, Look.PLACE.fill, 0.96)
+	Look.Fill(box, Look.PLACE.fill, 0.96)
 	Look.Border(box, 0, 2):Paint(Look.PLACE.edge)
-	box.title = ns.RowText(box, "GameFontHighlight")
+	box.title = Look.Text(box, "GameFontHighlight")
 	box.title:SetPoint("TOPLEFT", 12, -13)
 	box.title:SetPoint("TOPRIGHT", -34, -13)
 	local close = Look.Button(box, 20, 20, "x", function() box:Hide() end)
 	close:SetPoint("TOPRIGHT", -8, -8)
 	box.open = Look.Button(box, 136, 25, Color(Look.GOLD, "See who was there"), function()
 		box:Hide()
-		ns.OpenRun(box.runId)
+		ns.OpenRun(box.runId, "who")
 	end)
 	box.open:SetOn(true, "7c1a10", "b0813a")
 	box.open:SetPoint("BOTTOMLEFT", 12, 12)
-	local hint = ns.RowText(box, "GameFontHighlightSmall")
+	local hint = Look.Text(box, "GameFontHighlightSmall")
 	hint:SetPoint("LEFT", box.open, "RIGHT", 12, 0)
 	hint:SetText(Color(Look.PLACE.sub, "Goes away after a minute"))
 end
 
 local function ShowBox(runId)
 	local run = ns.db.runs[runId]
-	if not run then return end
 	if not box then BuildBox() end
 	offered[runId] = true
 	box.runId = runId
-	local n = #run.players + #run.foes
-	box.title:SetText(Color(Look.PLACE.ink, run.name .. (run.result and " (" .. run.result .. ")" or ""))
-		.. "  " .. Color(Look.PLACE.sub, ns.Duration(run) .. ", " .. n .. (n == 1 and " other" or " others")))
+	box.title:SetText(ns.RunTitle(run) .. "  "
+		.. Color(Look.PLACE.sub, ns.Duration(run) .. ", " .. ns.Count(ns.RunSize(run), "other")))
 	box:Show()
 	local shown = {}
 	box.shown = shown
@@ -260,8 +227,8 @@ end
 -- Called when a match ends, and when you leave any instance.
 function ns.RunLeft(runId)
 	local run = ns.db.runs[runId]
-	if not ns.db.settings.recap or #run.players + #run.foes == 0 then return end
-	local pvp = PvPRun(run)
+	if not ns.db.settings.recap or ns.RunSize(run) == 0 then return end
+	local pvp = ns.IsPvPRun(run)
 	if pvp and offered[runId] or not pvp and run.stop - run.start < 60 then return end
 	local token = {}
 	waiting = token
