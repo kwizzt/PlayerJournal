@@ -200,6 +200,11 @@ local function TakeSpot(taken, x, y, gapX, gapY)
 	return true
 end
 
+-- What words must not cover: a box of pixels around x, y, and `more` to the right of it.
+local function AddBox(boxes, x, y, size, more)
+	boxes[#boxes + 1] = { x - size / 2, x + size / 2 + (more or 0), y - size / 2, y + size / 2 }
+end
+
 -- Takes a box of pixels around x, y for a word, unless it would cover another.
 local function TakeBox(boxes, x, y, width, height)
 	local left, right, top, bottom = x - width / 2, x + width / 2, y - height / 2, y + height / 2
@@ -263,13 +268,12 @@ local function ChooseSigns()
 			for _, visit in ipairs(e.visits or {}) do if visit.f <= journey.f then visits = visits + 1 end end
 			sign.count:SetText(visits > 1 and "x" .. visits or "")
 			sign.name:SetText("")
-			local size = sign:GetWidth()
-			boxes[#boxes + 1] = { e.x * zoom - size / 2, e.x * zoom + size / 2 + (visits > 1 and 8 or 0), e.y * zoom - size / 2, e.y * zoom + size / 2 }
+			AddBox(boxes, e.x * zoom, e.y * zoom, sign:GetWidth(), visits > 1 and 8 or 0)
 		end
 	end
 	if map.lit > 0 then
 		local x, y = Journey.At(film, film.length)
-		TakeBox(boxes, x * zoom, y * zoom, 26, 26) -- your arrow
+		AddBox(boxes, x * zoom, y * zoom, 26) -- your arrow
 		for i = 1, signs.used do
 			local e = signs.all[i].event
 			NameSign(signs.all[i], boxes, e.x * zoom, e.y * zoom)
