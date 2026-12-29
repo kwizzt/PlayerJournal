@@ -130,6 +130,12 @@ local function ShowSign(sign)
 		local place = e.kind == "met" and ns.PlaceText(e.place)
 		GameTooltip:AddLine(Color(Look.GRAY, (e.kind == "met" and "First met " or "") .. ns.When(e.t) .. (place and ", " .. place or "")))
 	end
+	if e.more and #e.more > 0 then
+		local names = {}
+		for i = 1, math.min(8, #e.more) do names[i] = ns.ColorName(e.more[i]) end
+		if #e.more > 8 then names[9] = ns.Count(#e.more - 8, "other") end
+		GameTooltip:AddLine("Also met here: " .. table.concat(names, ", "), 1, 1, 1, true)
+	end
 	if e.kind ~= "D" then GameTooltip:AddLine(Color(Look.GRAY, e.kind == "run" and "Click for who was there" or "Click for their entry")) end
 	GameTooltip:Show()
 end
@@ -166,8 +172,14 @@ local function MakeSign()
 	sign.count = sign:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	sign.count:SetPoint("BOTTOMLEFT", sign, "BOTTOMRIGHT", -8, -2)
 	sign.name = sign:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	sign:SetScript("OnEnter", ShowSign)
-	sign:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	sign:SetScript("OnEnter", function()
+		journey.onSign = sign
+		ShowSign(sign)
+	end)
+	sign:SetScript("OnLeave", function()
+		journey.onSign, journey.held = nil, false
+		GameTooltip:Hide()
+	end)
 	sign:SetScript("OnClick", OpenSign)
 	return sign
 end
@@ -197,17 +209,17 @@ end
 
 local signs -- the pool of signs, see Journey.Pool
 
--- Takes the place at x, y in pixels, unless something is there already.
-local function TakeSpot(taken, x, y, gapX, gapY)
+-- Takes the place at x, y in pixels for something, or returns what is there already.
+local function TakeSpot(taken, x, y, gapX, gapY, thing)
 	local column, row = math.floor(x / gapX), math.floor(y / gapY)
 	for i = column - 1, column + 1 do
 		for k = row - 1, row + 1 do
 			local other = taken[i * 1000 + k]
-			if other and math.abs(other[1] - x) < gapX and math.abs(other[2] - y) < gapY then return false end
+			if other and math.abs(other[1] - x) < gapX and math.abs(other[2] - y) < gapY then return other[3] end
 		end
 	end
-	taken[column * 1000 + row] = { x, y }
-	return true
+	taken[column * 1000 + row] = { x, y, thing }
+	return nil
 end
 
 -- What words must not cover: a box of pixels around x, y, and `more` to the right of it.
@@ -229,9 +241,16 @@ end
 local GRID = 12 -- pixels
 local function Traffic()
 	local zoom, more = map.zoom, {}
+	local atX, atY = Journey.At(film, journey.f)
 	for step = 1, 24 do
 		local x, y, _, s = Journey.At(film, math.min(film.walked, journey.f + step * 0.25))
-		if s.land == map:Land() then more[#more + 1] = { x, y } end
+		if s.land == map:Land() then
+			more[#more + 1] = { x, y }
+			-- The others go there too.
+			if step % 4 == 0 then
+				for _, h in ipairs(journey.here) do more[#more + 1] = { x + h.mapX - atX, y + h.mapY - atY } end
+			end
+		end
 	end
 	for _, h in ipairs(journey.here) do more[#more + 1] = { h.mapX, h.mapY } end
 	local grid = map:Traffic(GRID / zoom, more)
@@ -294,6 +313,8 @@ local function PlaceZoneNames(boxes, Crossings)
 				local row, column = math.ceil(step % 9 / 2) * (step % 2 == 0 and 1 or -1), step < 9 and 0 or step < 18 and -1 or 1
 				Try(column * reachX, row * 14)
 			end
+			-- A name with lines all over is left out.
+			if best and fewest * GRID > wide * 0.35 then best, zone.off = nil, nil end
 			boxes[#boxes + 1] = best
 		end
 	end
@@ -307,19 +328,29 @@ local function AddWord(boxes, pop)
 end
 
 -- Chooses the signs that have room, the most important first, and then places the names.
-local function ChooseSigns()
-	signs:Clear()
-	local taken, boxes, zoom = {}, {}, map.zoom
-	for _, e in ipairs(film.ranked) do
-		if e.f <= journey.f and e.land == map:Land() and TakeSpot(taken, e.x * zoom, e.y * zoom, CROWDED, CROWDED) then
-			local sign = signs:Take()
-			FillSign(sign, e)
-			local visits = 0
-			for _, visit in ipairs(e.visits or {}) do if visit.f <= journey.f then visits = visits + 1 end end
-			sign.count:SetText(visits > 1 and "x" .. visits or "")
-			sign.name:SetText("")
-			AddBox(boxes, e.x * zoom, e.y * zoom, sign:GetWidth(), visits > 1 and 8 or 0)
+local function ChooseSigns(current)
+	local taken, boxes, chosen, zoom = {}, {}, {}, map.zoom
+	local function Choose(e)
+		local other = TakeSpot(taken, e.x * zoom, e.y * zoom, CROWDED, CROWDED, e)
+		if not other then
+			chosen[#chosen + 1], e.more = e, {}
+		elseif e.kind == "met" and other.kind == "met" then
+			table.insert(other.more, e.id) -- one sign for all you met there
 		end
+	end
+	if current then Choose(current) end -- the one that has the card
+	for _, e in ipairs(film.ranked) do
+		if e ~= current and e.f <= journey.f and e.land == map:Land() then Choose(e) end
+	end
+	signs:Assign(chosen, "event")
+	for i, e in ipairs(chosen) do
+		local sign, visits = signs.all[i], 0
+		FillSign(sign, e)
+		for _, visit in ipairs(e.visits or {}) do if visit.f <= journey.f then visits = visits + 1 end end
+		local count = visits > 1 and "x" .. visits or #e.more > 0 and "+" .. #e.more or ""
+		sign.count:SetText(count)
+		sign.name:SetText("")
+		AddBox(boxes, e.x * zoom, e.y * zoom, sign:GetWidth(), count ~= "" and 8 or 0)
 	end
 	for _, pop in ipairs(journey.pops) do
 		if pop.age and pop.said and pop.land == map:Land() then AddWord(boxes, pop) end
@@ -335,13 +366,14 @@ local function ChooseSigns()
 		end
 	end
 	PlaceZoneNames(boxes, Crossings)
-	journey.signsAt = { clock = journey.clock, next = journey.nextEvent, zoom = zoom, land = map:Land(), lit = map.lit > 0 }
+	journey.signsAt = { current = current, clock = journey.clock, next = journey.nextEvent, zoom = zoom, land = map:Land(), lit = map.lit > 0 }
 end
 
 local function PlaceSigns(current)
 	local at = journey.signsAt
-	if not at or at.next ~= journey.nextEvent or at.land ~= map:Land() or at.lit ~= (map.lit > 0) or math.abs(map.zoom / at.zoom - 1) > 0.05 or journey.clock - at.clock > 1 then
-		ChooseSigns()
+	current = current and (current.sign or current)
+	if not at or at.current ~= current or at.next ~= journey.nextEvent or at.land ~= map:Land() or at.lit ~= (map.lit > 0) or math.abs(map.zoom / at.zoom - 1) > 0.05 or journey.clock - at.clock > 1 then
+		ChooseSigns(current)
 	end
 	for i = 1, signs.used do
 		local sign = signs.all[i]
@@ -550,7 +582,6 @@ local function PointAt(t)
 	local found
 	if map.view:IsMouseOver() and not journey.pan and #journey.here > 0 then
 		local x, y = CursorOn(map.view)
-		if x ~= journey.mouseX or y ~= journey.mouseY then journey.mouseX, journey.mouseY, journey.mouseAt = x, y, journey.clock end
 		local best = REACH * REACH
 		for _, h in ipairs(journey.here) do
 			local dx, dy = h.x - x, h.y - y
@@ -558,7 +589,6 @@ local function PointAt(t)
 		end
 	end
 	local id = found and found.id
-	-- The film does not stop for those who pass under a mouse that was left there.
 	if id ~= journey.hovered and journey.clock - journey.mouseAt > RESTING then id = nil end
 	if id == journey.hovered and (not id or journey.hoveredZoom == map.zoom) then return end
 	if id ~= journey.hovered then
@@ -642,7 +672,7 @@ end
 
 local function MoveCamera(x, y, elapsed, snap)
 	-- Someone you point at stays under the mouse.
-	if not journey.follow or journey.hovered then return map:Look(map.x, map.y, map.zoom) end
+	if not journey.follow or journey.hovered or journey.held then return map:Look(map.x, map.y, map.zoom) end
 	local toX, toY, zoom = Aim(x, y)
 	if not snap then
 		toX, toY = Near(map.x, toX, 2.2, elapsed), Near(map.y, toY, 2.2, elapsed)
@@ -741,7 +771,7 @@ local function FillSlider()
 	for _, e in ipairs(film.ranked) do
 		for _, visit in ipairs(e.visits or { e }) do
 			local x = SliderX(visit.f)
-			if (visit.stops or visit.travel and visit.kind ~= "flight") and TakeSpot(taken, x, 0, SLIDER_GAP, 1) then
+			if (visit.stops or visit.travel and visit.kind ~= "flight") and not TakeSpot(taken, x, 0, SLIDER_GAP, 1, visit) then
 				local icon = bar.icons:Take()
 				icon.event = visit
 				FillSign(icon, visit)
@@ -916,10 +946,15 @@ local function OnUpdate(_, elapsed)
 	elapsed = math.min(elapsed, 0.1)
 	journey.clock = journey.clock + elapsed
 	if journey.pan then DragMap() end
+	-- The film waits while you point at someone or at a sign, but does not stop for those
+	-- who come under a mouse that was left there.
+	local x, y = CursorOn(map.view)
+	if x ~= journey.mouseX or y ~= journey.mouseY then journey.mouseX, journey.mouseY, journey.mouseAt = x, y, journey.clock end
+	if journey.onSign and journey.clock - journey.mouseAt < RESTING then journey.held = true end
 	if journey.sliding then
 		-- All lines are drawn anew for it, so not in every frame.
 		if journey.clock - journey.slidAt > 0.05 then Slide() end
-	elseif journey.playing and not journey.hovered then
+	elseif journey.playing and not journey.hovered and not journey.held then
 		journey.f = math.min(film.length, journey.f + elapsed * SPEEDS[journey.speed])
 		if journey.f >= film.length then SetPlaying(false) end
 		journey.stale = true

@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.10.0-test5, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.0-test6, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -113,13 +113,16 @@ JOURNEY
   where you killed a player, a gate for a dungeon, raid or battleground. Playback
   pauses briefly at the most important ones. Several visits to one place are one sign.
   When you die the map turns gray and blue, and dots show the way from the graveyard.
-  A hearthstone, a swirl, a boat or a zeppelin shows how you traveled. The way on a boat
-  is dotted. When the journal can't tell a portal from a teleport, it says so.
-  Point at a sign or a companion for more, and click to open the entry or the run.
+  A hearthstone, a swirl, a gryphon, a boat or a zeppelin shows how you traveled. The way
+  on a boat is dotted. When the journal can't tell a portal from a teleport, it says so.
+  At the end the whole way lights up, one continent after the other.
+  Point at a sign or a companion for more: playback waits, and a click opens the entry
+  or the run.
   Drag the slider to any moment. Turn the mouse wheel to zoom and drag to move the
   map; "Follow the way" goes back. The menu at the bottom right picks a shorter time.
   Time you were away is left out and long stands are shortened, so the days on the
-  slider are not evenly spaced. The map is sharp only in the parts of a zone you explored.
+  slider are not evenly spaced. Up close, only the parts of a zone you explored are
+  sharp, and the rest is dark.
   With the addon OpenMap (English game only) its map is used up close, so every zone
   is sharp, explored or not.
   In dungeons, raid instances and battlegrounds the game gives no positions.

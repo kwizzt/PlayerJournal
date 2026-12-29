@@ -99,7 +99,7 @@ local function Latest(r) return r.between[#r.between] or r.kept end
 local function Finish(r)
 	recorders[r.owner] = nil
 	if #r.between > 0 then Keep(r, Latest(r)) end
-	if #r.steps == 0 then return r.how end
+	if #r.steps == 0 then return r.kind == "g" and "N" or r.how end
 	local paths = ns.db.paths
 	paths[r.owner] = paths[r.owner] or {}
 	table.insert(paths[r.owner], r.head .. table.concat(r.steps, " "))
@@ -164,7 +164,8 @@ local function Look(owner, unit, mine)
 		if not jumped and r.kind == kind and #r.steps < LONG then return Add(r, x, y, now) end
 		local goesOn = Finish(r)
 		if not jumped then
-			how = goesOn
+			-- The graveyard can be so near that you hardly moved.
+			how = kind == "g" and "J" or goesOn
 		elseif mine then
 			how = HowMoved()
 			ns.lastMove = { how = how, spell = lastSpell }

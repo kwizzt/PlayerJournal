@@ -15,7 +15,7 @@ local FULL = 100 * 3600
 local SLOWEST = 60       -- seconds of play in one of the film, at least
 local STAND = 3          -- seconds that count of a longer stand
 local HOLD, HOLDS = 1.1, 30    -- a stop for something that happened, and all of them together
-local GHOST, GHOSTS = 2.4, 25  -- a walk back from the graveyard takes at least this, and all of them
+local GHOST, GHOSTS = 2.4, 25  -- a walk back from the graveyard takes at least this, less in a fast film, and all of them
 local RIDE, RIDES = 1.6, 15     -- a stretch on a boat too, and all of them
 local FLY, FLIGHTS = 1.3, 30    -- and a flight
 local TRAVEL, TRAVELS = 0.9, 12 -- leaving and arriving by a teleport or the like, and all of them
@@ -246,7 +246,7 @@ local function LayOut(film, stretches, events)
 	local rate, more = math.max(SLOWEST, total / length), length / LENGTH
 	local stops = 0
 	for _, e in ipairs(events) do if e.stops then stops = stops + 1 end end
-	local hold, ghost = math.min(HOLD, more * HOLDS / math.max(1, stops)), math.min(GHOST, more * GHOSTS / math.max(1, ghosts))
+	local hold, ghost = math.min(HOLD, more * HOLDS / math.max(1, stops)), math.min(GHOST * (SLOWEST / rate) ^ 0.2, more * GHOSTS / math.max(1, ghosts))
 	local ride, fly = math.min(RIDE, more * RIDES / math.max(1, rides)), math.min(FLY, more * FLIGHTS / math.max(1, flights))
 	local pause = math.min(TRAVEL, more * TRAVELS / math.max(1, travels)) / 2
 	local least = { g = ghost, s = ride, f = fly }
@@ -550,6 +550,7 @@ local function JoinVisits(film)
 		local door = list and DoorOf(e, list)
 		if door then
 			table.insert(door.visits, e)
+			e.sign = door
 		else
 			signs[#signs + 1] = e
 			if list then

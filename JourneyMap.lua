@@ -28,6 +28,7 @@ local GOLD = "ffd45e"
 local DOT, TOMB = 9, 18  -- pixels
 
 local function Mix(a, b, part) return a + (b - a) * part end
+local function Clamp(n, least, most) return math.max(least, math.min(most, n)) end
 
 local inks = {} -- "rrggbb" -> { r, g, b }
 local function Ink(hex)
@@ -52,6 +53,24 @@ local function Pool(make)
 	function pool:Clear()
 		for i = 1, self.used do self.all[i]:Hide() end
 		self.used = 0
+	end
+	-- Makes the things those for `list`, in its order. Each keeps the one it had.
+	function pool:Assign(list, key)
+		local had, spare, all = {}, {}, {}
+		for i, thing in ipairs(self.all) do
+			if i <= self.used then had[thing[key]] = thing else spare[#spare + 1] = thing end
+		end
+		for i, item in ipairs(list) do all[i], had[item] = had[item] or false, nil end
+		for _, thing in pairs(had) do
+			thing:Hide()
+			spare[#spare + 1] = thing
+		end
+		for i in ipairs(list) do
+			all[i] = all[i] or table.remove(spare) or make()
+			all[i]:Show()
+		end
+		for _, thing in ipairs(spare) do all[#all + 1] = thing end
+		self.all, self.used = all, #list
 	end
 	return pool
 end
@@ -129,6 +148,7 @@ end
 -- The addon OpenMap has all zones of the world sewn together, as squares of one large
 -- picture. Which squares there are: { row, first column, last column }.
 local OPENMAP = "Interface\\AddOns\\OpenMap\\Media\\Textures\\Forever\\"
+local UNKNOWN = 0.55     -- how dark the unexplored land gets
 local WAVES = 40        -- map units after which the drawing on the sea repeats
 local SEA = { 0.76, 0.91, 1 } -- turns its olive sea into the blue-green of the coasts
 local WHITE = { 1, 1, 1 }
@@ -204,6 +224,7 @@ local function DrawLand(canvas, land)
 	base:SetPoint("TOPLEFT")
 	art.tiles = {}
 	Tiles(base, C_Map.GetMapArtLayerTextures(land.map, land.layer), layer.layerWidth, layer.layerHeight, layer.tileWidth, layer.tileHeight, 0, 0, art.tiles)
+	art.base = base
 	art.sharp = CreateFrame("Frame", nil, art)
 	art.sharp:SetAllPoints()
 	art.sharp:SetFrameLevel(base:GetFrameLevel() + 1)
@@ -266,9 +287,12 @@ function Journey.CreateMap(parent, width, height)
 
 	local function ShowSharp()
 		local near = map.zoom / map:Filled()
-		art.sharp:SetShown(near > SHARP)
-		if near <= SHARP then return end
-		art.sharp:SetAlpha(math.min(1, (near - SHARP) / (SHARPER - SHARP)))
+		local part = Clamp((near - SHARP) / (SHARPER - SHARP), 0, 1)
+		art.sharp:SetShown(part > 0)
+		-- What you have not explored is a blur from this close, and goes dark.
+		art.base:SetAlpha(art.parts == art.zones and 1 - UNKNOWN * part or 1)
+		if part == 0 then return end
+		art.sharp:SetAlpha(part)
 		local left, top = map:FromScreen(0, 0)
 		local right, bottom = map:FromScreen(width, height)
 		for _, part in ipairs(art.parts) do
@@ -595,6 +619,7 @@ function Journey.CreateMap(parent, width, height)
 				grid[math.floor(Mix(p.x1, p.x2, part) / size) * 65536 + math.floor(Mix(p.y1, p.y2, part) / size)] = true
 			end
 		end
+		for i = 1, markAt do grid[math.floor(marks[i].x / size) * 65536 + math.floor(marks[i].y / size)] = true end
 		for _, at in ipairs(more) do grid[math.floor(at[1] / size) * 65536 + math.floor(at[2] / size)] = true end
 		return grid
 	end
