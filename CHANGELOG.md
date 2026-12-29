@@ -1,11 +1,6 @@
 # Player Journal
 
-## 0.12.0
-
-- The journal now saves where you go in the open world, and where the people in your party go, for drawing it on a map in a later version. There is nothing to see yet. The walk back from the graveyard, flights and hearthstones are kept apart. It takes about 1 to 2 KB for an hour of play, stays on your computer, and a companion's path goes when you delete their profile. "Save where I go, and where my party goes" under Options turns it off.
-- Your level-ups and your deaths to monsters are now saved too. Find them on the Search tab under "Your level-ups and deaths".
-
-## 0.11.0
+## 0.10.0
 
 - Group finder: a journal icon before groups with someone you know, and your history with them when you point at the listing. People you avoid or hunt get a warning sign there.
 - When someone outside your group buffs or revives you, the journal remembers it and offers a "Say thanks" button that uses the game's thank emote.
@@ -13,9 +8,8 @@
 - The hover info now also shows in Total RP 3's tooltip.
 - New filter "Buffs and revives" for messages, and two new orders for the People list.
 - The group finder, the buff counts and the thank-you button each have a switch under Options.
-
-## 0.10.1
-
+- The journal now saves where you go in the open world, and where the people in your party go, for drawing it on a map in a later version. There is nothing to see yet. The walk back from the graveyard, flights and hearthstones are kept apart. It takes about 1 to 2 KB for an hour of play, stays on your computer, and a companion's path goes when you delete their profile. "Save where I go, and where my party goes" under Options turns it off.
+- Your level-ups and your deaths to monsters are now saved too. Find them on the Search tab under "Your level-ups and deaths".
 - The journal now saves whether someone's character is male or female, when the game shows it. Nothing in the window changes. People you already have get it when you see or hear from them again, or open their profile while the game still knows them. `/pj status` says for how many it is known.
 - Other addons can now read the people in your journal and add a tab to its window.
 - For those addons, the journal counts how often you met someone: everything until you were apart for half an hour is one meeting. Past meetings are counted once from what is saved.

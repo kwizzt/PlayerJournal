@@ -86,6 +86,8 @@ Change the version in `PlayerJournal.toc`, `Core.lua` and `README.txt`, add what
 
 When the checks pass, GitHub tags the version, builds the zip, attaches it to a GitHub release and sends it to CurseForge. Pushes that keep the version are not published.
 
+Only published versions get a number. Builds to try before that are named after the next one, such as `0.10.0-test1`, and share its section in `CHANGELOG.md`. `bash tests/version.sh --test` checks them. They are never published: the tag job stops at that name.
+
 `## X-Release-Type` in `PlayerJournal.toc` is `beta` or `release`. Changing it from `beta` to `release` publishes the same version again as a full release.
 
 CurseForge needs a one-time setup: save a [CurseForge API token](https://authors.curseforge.com/#/settings/api-tokens) in this repo under Settings > Secrets and variables > Actions, named `CF_API_KEY`.
