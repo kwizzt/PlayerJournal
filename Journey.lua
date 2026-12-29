@@ -22,6 +22,7 @@ local TRAVEL, TRAVELS = 0.9, 12 -- leaving and arriving by a teleport or the lik
 local FINALE = 3.2       -- when all of a continent lights up at the end
 local SHOWN = 40         -- so many of the things that happened stop the film
 local STOPS = 4          -- if they matter this much: someone met needs three times together
+local TOGETHER = 300     -- seconds between people met at one time
 local PEOPLE = 80        -- so many people get a sign where you met them
 local PARTY = 4          -- with more companions than this it is a raid
 local OFTEN = 3          -- times together that make someone a person you know
@@ -179,6 +180,11 @@ end
 
 local FATE = { v = 200, k = 150, D = 20 } -- deaths and kills, and how much they matter
 
+-- The one of these meetings that was at about a time, or nil.
+local function MetAt(meetings, t)
+	for _, e in ipairs(meetings) do if math.abs(e.t - t) < TOGETHER then return e end end
+end
+
 -- Everything for the map, oldest first, and your level-ups. Calls done(events, levels).
 local function ReadEvents(char, stretches, from, done)
 	local events, levels = Meetings(stretches, from), {}
@@ -197,7 +203,21 @@ local function ReadEvents(char, stretches, from, done)
 		end
 	end, function()
 		table.sort(events, function(a, b) return a.weight > b.weight end)
-		for i = 1, math.min(SHOWN, #events) do events[i].stops = events[i].weight >= STOPS end
+		-- People you met at one time, as in a raid, share a stop.
+		local shown, first = 0, {}
+		for _, e in ipairs(events) do
+			if shown == SHOWN or e.weight < STOPS then break end
+			local other = e.kind == "met" and MetAt(first, e.t)
+			if other then
+				table.insert(other.with, e.id)
+			else
+				shown, e.stops = shown + 1, true
+				if e.kind == "met" then
+					e.with = {}
+					first[#first + 1] = e
+				end
+			end
+		end
 		local function Older(a, b) return a.t < b.t end
 		table.sort(events, Older)
 		table.sort(levels, Older)

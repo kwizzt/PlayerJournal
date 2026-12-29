@@ -153,6 +153,12 @@ NS.ReadLog = page.old for _, id in ipairs(crowd) do NS.db.players[id] = nil end 
 -- A short walk is shown from closer than a long one, and ends with the name of its zone.
 NS.db.paths.c1 = {} NS.db.paths.c2 = NS.db.paths.c1 at = W.now - 90000 Way("w", "L", 0, 0, 0, 20, 0, 60) page.menu:Menu()["Whole journey"]() Advance(1) eq(page.film.closest, 1, "as close as can be") page.Seek(page.film.length) Play(0.1) eq(page.title.__text, C_Map.GetMapInfoAtPosition(1000, page.film.way.x[1] / 912, page.film.way.y[1] / page.film.way.from[1].land.height).name, "one zone")
 Way("w", "C", 0, 200, 0, 5000, 0, 600) page.menu:Menu()["Whole journey"]() Advance(1) eq(page.film.closest < 0.7, true, "from further off")
+-- People met at one time share a stop, and its card tells how many.
+do local two = {} for _, e in ipairs(page.film.events) do if e.kind == "met" and #two < 2 then two[#two + 1] = e.id end end
+local a, b = NS.db.players[two[1]], NS.db.players[two[2]] local was, wasA, wasB = b.first, a.shared, b.shared
+b.first, a.shared, b.shared = a.first + 60, 30, 20 page.menu:Menu()["Whole journey"]() Advance(1)
+local stops, with = 0, 0 for _, e in ipairs(page.film.events) do if e.id == two[1] or e.id == two[2] then if e.kind == "met" and e.stops then stops, with = stops + 1, #e.with end end end
+eq(stops, 1, "one stop for both") eq(with, 1, "with the other") b.first, a.shared, b.shared = was, wasA, wasB page.menu:Menu()["Whole journey"]() Advance(1) end
 -- The end picture has its names also when you jump there or come back.
 page.Seek(0) page.SetPlaying(true) Play(0.5) page.Seek(page.film.length) Play(1) eq(page.zones.used > 0, true, "zones are named") NS.OpenTab(NS.TAB.people) NS.OpenTab(NS.TAB.journey) Advance(1) Play(1) eq(page.zones.used > 0, true, "also after coming back")
 -- A time without a walk leaves the choice of another.

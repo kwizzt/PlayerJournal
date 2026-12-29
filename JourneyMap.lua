@@ -18,13 +18,15 @@ local FADES = 3.2        -- seconds in which a line loses most of its glow
 local YOUNG = 9          -- and after which it has none left
 local OLD = 0.12         -- the light that stays
 local MINE, THEIRS = 1200, 700 -- lines drawn at once, the newest first
+local MANY = 400         -- after so many new ones all are drawn anew, without those walked again
 local BRIEF = 400        -- of yours while the slider is dragged
-local CELL = 3           -- pixels: a way walked again this close to a newer one is not drawn twice
+local CELL = 7           -- pixels: a way walked again this close to a newer one is not drawn twice
+local BESIDE = 8         -- but so many lines in a row are, or a bend would have gaps
 local GLOW = 5           -- how much wider than its line the glow is
 local GLOWS = 500        -- so many lines glow, the newest; at the end all do
 local TURNS = 4          -- the glow of a line is brought up to date every so many frames
 local MARGIN = 0.6       -- lines are drawn this far around the view, in views
-local DOTTED, DOTTED_ALL, DOT_GAP = 12, 60, 5.5 -- walks from the graveyard and rides on boats drawn at once and at the end, pixels between two dots
+local DOTTED, DOT_GAP = 60, 5.5 -- walks from the graveyard and rides on boats drawn at once, pixels between two dots
 local DOTS = { g = { 0.62, 0.82, 1 }, s = { 1, 0.9, 0.62 } }
 local GOLD = "ffd45e"
 local DOT, TOMB = 9, 18  -- pixels
@@ -457,22 +459,32 @@ function Journey.CreateMap(parent, width, height)
 
 	local ends = {} -- player id -> the last point drawn of their line: { stretch, x, y }
 
+	-- Whether newer lines went all of the way of this one already. `ways` has the cells of
+	-- the screen that lines go through, with the newest line in each; this one is added.
+	local function Walked(ways, set, i)
+		local cell, walked = map.zoom / CELL, true
+		local x, y = set.x1[i] * cell, set.y1[i] * cell
+		local dx, dy = set.x2[i] * cell - x, set.y2[i] * cell - y
+		local steps = math.ceil(math.max(math.abs(dx), math.abs(dy)))
+		for k = 0, steps do
+			local at = math.floor(x + dx * k / steps) * 65536 + math.floor(y + dy * k / steps)
+			if not ways[at] or ways[at] - i < BESIDE then
+				walked, ways[at] = false, ways[at] or i
+			end
+		end
+		return walked
+	end
+
 	-- Draws the lines from the newest back, at most `most`.
 	local function DrawBack(set, last, most, size, mine)
-		local drawn, seen, reaches = 0, {}, {}
-		local cell = map.zoom / CELL
+		local drawn, reaches = 0, {}
+		local walks, flights = {}, {}
 		for i = last, 1, -1 do
 			local s = set.from[i]
 			if not mine and not ends[s.id] then ends[s.id] = { s, set.x2[i], set.y2[i] } end
 			if reaches[s] == nil then reaches[s] = Reaches(s) end
 			if reaches[s] and InWindow(set, i) then
-				-- A way you often went is drawn once: a line from one cell to another, either way.
-				local a = math.floor(set.x1[i] * cell) * 65536 + math.floor(set.y1[i] * cell)
-				local b = math.floor(set.x2[i] * cell) * 65536 + math.floor(set.y2[i] * cell)
-				local from, to = math.min(a, b), math.max(a, b)
-				seen[from] = seen[from] or {}
-				if not (mine and seen[from][to]) then
-					seen[from][to] = true
+				if not (mine and Walked(s.kind == "f" and flights or walks, set, i)) then
 					PlacePiece(AddPiece(set, i, mine and Ink(GOLD) or Ink(ns.ClassColor(ns.db.players[s.id])), size, map.lit > 0 or drawn < GLOWS))
 					drawn = drawn + 1
 					if drawn >= most then return end
@@ -488,18 +500,18 @@ function Journey.CreateMap(parent, width, height)
 		dots:Clear()
 		tombs:Clear()
 		marks, markAt, planned, plannedFor = {}, 0, now + 30, map.zoom
-		local n, most = 0, map.lit > 0 and DOTTED_ALL or DOTTED
-		-- At the end, walks over each other are drawn once.
-		local gap, taken = DOT_GAP / map.zoom, map.lit > 0 and {}
+		local n = 0
+		-- Walks over each other are drawn once.
+		local gap, taken = DOT_GAP / map.zoom, {}
 		local function Mark(mark)
 			local cell = math.floor(mark.x / gap) * 65536 + math.floor(mark.y / gap)
-			if taken and taken[cell] then return end
-			if taken then taken[cell] = true end
+			if taken[cell] then return end
+			if mark.f <= now then taken[cell] = true end
 			marks[#marks + 1] = mark
 		end
 		for i = #film.stretches, 1, -1 do
 			local s = film.stretches[i]
-			if Journey.Dotted(s) and s.land == land and s.f <= planned and n < most then
+			if Journey.Dotted(s) and s.land == land and s.f <= planned and n < DOTTED then
 				if s.f <= now then n = n + 1 end
 				if s.kind == "g" and s.how ~= "C" then Mark({ x = s.x[1], y = s.y[1], f = s.f, tomb = true }) end
 				local left = 0
@@ -530,7 +542,7 @@ function Journey.CreateMap(parent, width, height)
 		end
 	end
 
-	local mineAt, theirsAt, sizedFor = 0, 0, 1
+	local mineAt, theirsAt, sizedFor, drawnAll = 0, 0, 1, 0
 
 	local function DrawAll()
 		level_ = Journey.LevelFor(map.zoom)
@@ -547,7 +559,7 @@ function Journey.CreateMap(parent, width, height)
 		DrawBack(mine, mineAt, map.brief and BRIEF or MINE, 3.9, true)
 		PlanDots()
 		DrawDots()
-		sizedFor = map.zoom
+		sizedFor, drawnAll = map.zoom, #pieces
 	end
 
 	-- Draws what came since the last frame.
@@ -592,7 +604,7 @@ function Journey.CreateMap(parent, width, height)
 		local leap = mine.f[mineAt + 150] and mine.f[mineAt + 150] <= f
 		-- Lines drawn before the end get their glow back for the finale.
 		local lights = self.lit > 0 and litAt == 0 or self.lit == 0 and litAt > 0
-		if again or back or leap or lights or #pieces > 1.4 * (MINE + THEIRS) or not window or f > planned or Journey.LevelFor(self.zoom) ~= level_ or Outside() then
+		if again or back or leap or lights or #pieces > MANY + drawnAll or not window or f > planned or Journey.LevelFor(self.zoom) ~= level_ or Outside() then
 			DrawAll()
 		else
 			mineAt = DrawNew(mine, mineAt, 3.9, true)

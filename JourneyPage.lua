@@ -86,8 +86,9 @@ local function CardText(e)
 	if e.kind == "D" then return Color(Look.AGAINST, e.text or "You died"), place end
 	if e.kind == "v" then return ns.ColorName(e.id) .. Color(Look.AGAINST, " killed you"), place end
 	if e.kind == "k" then return Color(Look.GOLD, "You killed ") .. ns.ColorName(e.id), place end
-	local p = ns.db.players[e.id]
-	return Color(Look.GOLD, "You met ") .. ns.ColorName(e.id), ns.WhoText(p)
+	local n = #(e.with or {})
+	if n > 0 then return Color(Look.GOLD, "You met ") .. ns.ColorName(e.id) .. " and " .. (n == 1 and ns.ColorName(e.with[1]) or ns.Count(n, "other")), place end
+	return Color(Look.GOLD, "You met ") .. ns.ColorName(e.id), ns.WhoText(ns.db.players[e.id])
 end
 
 local function AddPerson(id)
@@ -904,7 +905,7 @@ end
 
 -- The event the film stops for, or just did.
 local function Current(f, s)
-	for i = journey.nextEvent - 1, math.max(1, journey.nextEvent - 5), -1 do
+	for i = journey.nextEvent - 1, 1, -1 do
 		local e = film.events[i]
 		if e.stops then return f <= math.min(film.walked, e.f + film.hold + (e.stretch == s and LINGER or 0)) and e.land == map:Land() and e or nil end
 	end
