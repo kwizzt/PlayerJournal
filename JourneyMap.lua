@@ -11,7 +11,8 @@ local Find = Journey.Find
 local FILES = "Interface\\AddOns\\PlayerJournal\\journey\\"
 Journey.FILES = FILES
 
-local SHARP, SHARPER = 1.4, 1.9 -- how close the view must be for the maps of the zones to appear, and to hide what is below
+local SHARP, SHARPER = 1.35, 1.75 -- closer than the second the maps of the zones appear, further than the first they go; between the two it stays as it is
+local BLEND = 0.5        -- seconds that takes
 local FADES = 3.2        -- seconds in which a line loses most of its glow
 local YOUNG = 9          -- and after which it has none left
 local OLD = 0.12         -- the light that stays
@@ -28,7 +29,6 @@ local GOLD = "ffd45e"
 local DOT, TOMB = 9, 18  -- pixels
 
 local function Mix(a, b, part) return a + (b - a) * part end
-local function Clamp(n, least, most) return math.max(least, math.min(most, n)) end
 
 local inks = {} -- "rrggbb" -> { r, g, b }
 local function Ink(hex)
@@ -287,12 +287,8 @@ function Journey.CreateMap(parent, width, height)
 
 	local function ShowSharp()
 		local near = map.zoom / map:Filled()
-		local part = Clamp((near - SHARP) / (SHARPER - SHARP), 0, 1)
-		art.sharp:SetShown(part > 0)
-		-- What you have not explored is a blur from this close, and goes dark.
-		art.base:SetAlpha(art.parts == art.zones and 1 - UNKNOWN * part or 1)
-		if part == 0 then return end
-		art.sharp:SetAlpha(part)
+		art.close = near > (art.close and SHARP or SHARPER)
+		if not art.close then return end
 		local left, top = map:FromScreen(0, 0)
 		local right, bottom = map:FromScreen(width, height)
 		for _, part in ipairs(art.parts) do
@@ -308,6 +304,19 @@ function Journey.CreateMap(parent, width, height)
 				map:PaintSpirit(true)
 			end
 		end
+	end
+
+	-- Lets the maps of the zones appear or go.
+	function map:Blend(elapsed, snap)
+		local to = art.close and 1 or 0
+		local part = art.part or to
+		part = snap and to or part < to and math.min(to, part + elapsed / BLEND) or math.max(to, part - elapsed / BLEND)
+		if part == art.part then return end
+		art.part = part
+		art.sharp:SetShown(part > 0)
+		art.sharp:SetAlpha(part)
+		-- What you have not explored is a blur from this close, and goes dark.
+		art.base:SetAlpha(art.parts == art.zones and 1 - UNKNOWN * part or 1)
 	end
 
 	-- Points the view at a place, as far as the map reaches.
@@ -607,6 +616,13 @@ function Journey.CreateMap(parent, width, height)
 		lines:SetAlpha((1 - 0.35 * self.spirit) * self.dimmed)
 		moving:Clear()
 		movingGlow:Clear()
+	end
+
+	-- The tombs you can see, as places with x and y.
+	function map:Tombs()
+		local out = {}
+		for i = 1, markAt do if marks[i].tomb then out[#out + 1] = marks[i] end end
+		return out
 	end
 
 	-- Where lines are drawn: a grid of cells of `size` map units. `more` are places to add.

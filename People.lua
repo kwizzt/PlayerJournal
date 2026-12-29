@@ -238,6 +238,7 @@ ns.AddPopup("PLAYERJOURNAL_DELETE", {
 		end
 		RefreshList(true)
 		ns.RefillRun()
+		if ui.journey and ui.pages[ns.TAB.journey]:IsVisible() then ns.RefreshJourney() end -- the film shows them
 	end,
 })
 

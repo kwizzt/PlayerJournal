@@ -627,6 +627,9 @@ function Journey.Make(char, from, done)
 	end)
 end
 
+-- Stops the film that is being made, if any.
+function Journey.StopMaking() making = nil end
+
 -- For the companions at a time: ------------------------------------------------------------
 
 local function StretchOf(o)

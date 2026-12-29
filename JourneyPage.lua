@@ -10,7 +10,7 @@ local WIDTH, HEIGHT = Journey.WIDTH, 490
 local SPEEDS = { 0.5, 1, 2, 4 }
 local BAR = 560          -- width of the slider
 local HILLS = 80         -- columns of the hill that shows how many were with you
-local CROWDED = 24       -- pixels between two signs on the map, and SLIDER_GAP on the slider
+local CROWDED = 27       -- pixels between two signs on the map, and SLIDER_GAP on the slider
 local SLIDER_GAP = 17
 local NAME_HEIGHT = 11   -- pixels of a name at a sign
 local REACH = 9          -- pixels around a dot in which you point at it
@@ -352,6 +352,7 @@ local function ChooseSigns(current)
 		sign.name:SetText("")
 		AddBox(boxes, e.x * zoom, e.y * zoom, sign:GetWidth(), count ~= "" and 8 or 0)
 	end
+	for _, tomb in ipairs(map:Tombs()) do AddBox(boxes, tomb.x * zoom, tomb.y * zoom, 16) end
 	for _, pop in ipairs(journey.pops) do
 		if pop.age and pop.said and pop.land == map:Land() then AddWord(boxes, pop) end
 	end
@@ -427,6 +428,7 @@ local function Pop(x, y, land, ink, text, swirl)
 	free.text:SetText(text or "")
 	free.said = text and FindRoom(free) or false
 	free.text:SetShown(free.said)
+	if free.said then journey.signsAt = nil end -- the names make room for it
 	free.ring:SetShown(not swirl)
 	free.swirl:SetShown(swirl ~= nil)
 end
@@ -672,7 +674,7 @@ end
 
 local function MoveCamera(x, y, elapsed, snap)
 	-- Someone you point at stays under the mouse.
-	if not journey.follow or journey.hovered or journey.held then return map:Look(map.x, map.y, map.zoom) end
+	if not journey.follow or not snap and (journey.hovered or journey.held) then return map:Look(map.x, map.y, map.zoom) end
 	local toX, toY, zoom = Aim(x, y)
 	if not snap then
 		toX, toY = Near(map.x, toX, 2.2, elapsed), Near(map.y, toY, 2.2, elapsed)
@@ -905,6 +907,7 @@ local function Draw(elapsed)
 	if math.abs(map.spirit - spirit) < 0.01 then map.spirit = spirit end
 	map:PaintSpirit()
 	MoveCamera(x, y, elapsed, snap)
+	map:Blend(elapsed, snap)
 	map:DrawLines(f, snap)
 	DrawOthers(t)
 	NoteLeavers(s, t)
@@ -1190,7 +1193,11 @@ local function BuildBar(controls)
 	bar.icons = Journey.Pool(function()
 		local icon = MakeSign()
 		icon:SetParent(bar)
-		icon:SetScript("OnClick", function() Seek(icon.event.f) end)
+		icon:SetScript("OnEnter", ShowSign) -- without a stop of the film
+		icon:SetScript("OnClick", function()
+			SetFollow(true)
+			Seek(icon.event.f)
+		end)
 		return icon
 	end)
 	bar.knob = Picture(track, "OVERLAY", "knob")
@@ -1248,6 +1255,7 @@ function ns.BuildJourney(page)
 	page:SetScript("OnHide", function() -- a long film takes much memory
 		film, journey.film, journey.pan, journey.sliding = nil, nil, nil, nil
 		map:SetFilm(nil)
+		Journey.StopMaking()
 		GameTooltip:Hide()
 	end)
 end
