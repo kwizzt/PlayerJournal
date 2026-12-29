@@ -65,11 +65,23 @@ eq(Last().how, "D", "and you come out")
 count = #mine() W.at.player = "hidden" Advance(120) W.at.player = {300, 300, 1} eq(#mine(), count, "a hidden position does no harm")
 -- The party.
 W.units.party1 = {"Roland", "Vale", "Player-1-R", "WARRIOR", "Human", "Alliance", 22} W.at.party1 = {500, 500, 1} W.group, W.members = true, 2 Fire("GROUP_ROSTER_UPDATE") Advance(4)
-Walk("party1", 14, 0, 10) local id = NS.FindPlayer("Roland Vale") local _, _, seen, me = NS.PathStatus() eq(seen, 1, "status sees the member") eq(me, true, "and you")
+Walk("party1", 14, 0, 10) local id = NS.FindPlayer("Roland Vale") local _, _, group, seen, me = NS.PathStatus() eq(group, 1, "status counts the member") eq(seen.UnitPosition, 1, "and sees where they are") eq(me, "UnitPosition", "and you")
+W.noPosition = true _, _, group, seen, me = NS.PathStatus() eq(seen.map, 1, "or by the map") eq(me, "map", "both of you") Advance(4) W.noPosition = false
 W.units.party1, W.group, W.members = nil, false, 0 Fire("GROUP_ROSTER_UPDATE") Advance(40)
 eq(#NS.db.paths["p" .. id], 1, "a companion's path is saved once they left") eq(Read(NS.db.paths["p" .. id][1]).x, 640, "to where they were")
 eq(math.abs(Read(NS.db.paths["p" .. id][1]).t - (W.now - 40)) <= 4, true, "and when")
 NS.DeletePlayer(id) eq(NS.db.paths["p" .. id], nil, "and goes with their profile")
+-- An open world raid of 40, you among them.
+W.raid, W.group, W.members = true, true, 40
+for i = 1, 39 do W.units["raid" .. i] = {"Raider" .. i, "Vale", "Player-1-W" .. i, "WARRIOR", "Human", "Alliance", 22} W.at["raid" .. i] = {500 + i * 10, 500, 1} end W.units.raid40, W.at.raid40 = W.units.player, W.at.player
+Fire("GROUP_ROSTER_UPDATE") Advance(4) for _ = 1, 10 do for i = 1, 39 do W.at["raid" .. i][2] = W.at["raid" .. i][2] + 14 end Advance(2) end
+W.at.raid7[2] = W.at.raid7[2] + 300 Advance(4) -- far away, told late
+_, _, group, seen = NS.PathStatus() eq(group, 39, "a raid without you") eq(seen.UnitPosition, 39, "all of it is placed")
+Enter() local saved = 0 for i = 1, 39 do if NS.db.paths["p" .. NS.FindPlayer("Raider" .. i .. " Vale")] then saved = saved + 1 end end eq(saved, 39, "and saved")
+eq(#NS.db.paths["p" .. NS.FindPlayer("Raider7 Vale")], 1, "a late answer is no break") eq(Read(NS.db.paths["p" .. NS.FindPlayer("Raider7 Vale")][1]).y, 940, "and ends in the right place")
+W.inst = {"Onyxia's Lair", "raid", 1, "Normal", 40, 0, false, 249} Enter() Advance(60) W.inst = {"Elwynn Forest", "none", 0, "", 0, 0, false, 0} Enter()
+eq(#NS.db.paths["p" .. NS.FindPlayer("Raider1 Vale")], 1, "nothing inside a raid instance")
+for i = 1, 40 do W.units["raid" .. i], W.at["raid" .. i] = nil, nil end W.raid, W.group, W.members = false, false, 0 Fire("GROUP_ROSTER_UPDATE") Advance(40)
 -- A long stretch is cut.
 Enter() count = #mine() for i = 1, 500 do Walk("player", i % 2 == 0 and 14 or -14, 14, 1) end Enter()
 eq(#mine() > count + 1, true, "a long stretch goes on in the next") eq(Last().how, "C", "without a break")

@@ -1,4 +1,4 @@
--- Where you went, and where the people in your party went, for drawing it on a map later.
+-- Where you went, and where the people in your party or raid went, for drawing it on a map later.
 --
 -- A path is saved in stretches, a line of text each. README.txt has the format. Positions
 -- are in yards on the continent, so a path goes on over the borders of zones. A stretch
@@ -13,6 +13,7 @@ local Plain = ns.Plain
 local EVERY = 2       -- seconds between two looks
 local OFF = 6         -- yards a point left out may be off
 local OFF_PARTY = 12  -- the same for the others, who are mostly where you are
+local OFF_RAID = 25   -- and in a raid, which can be 39 others
 local MOST = 40       -- looks between two kept points, so that comparing them stays quick
 local LONG = 200      -- points in one stretch; a longer one goes on in the next
 local LOST = 30       -- seconds without a position that end a stretch
@@ -24,15 +25,19 @@ local hearthAt = -math.huge
 
 -- Finding out where someone is ---------------------------------------------------
 
--- The continent and the yards on it, or nothing in dungeons and wherever else the game
--- does not tell.
+-- The continent, the yards on it and the function that told, or nothing in dungeons and
+-- wherever else the game does not tell. The first function knows all of a raid. Both use
+-- the same yards.
 local function WhereIs(unit)
+	local x, y, _, land = UnitPosition(unit)
+	if Plain(x) and Plain(y) and Plain(land) then return land, x, y, "UnitPosition" end
 	local map = Plain(C_Map.GetBestMapForUnit(unit))
 	local spot = map and Plain(C_Map.GetPlayerMapPosition(map, unit))
 	if not spot or ns.isSecret((spot:GetXY())) then return end
 	local continent, pos = C_Map.GetWorldPosFromMapPos(map, spot)
 	if not Plain(continent) then return end
-	return continent, pos:GetXY()
+	x, y = pos:GetXY()
+	return continent, x, y, "map"
 end
 
 -- w on foot or riding, g as a ghost, f on a flight path.
@@ -54,8 +59,11 @@ local function Keep(r, point)
 end
 
 local function Begin(owner, kind, how, continent, x, y, now)
+	local mine = owner:sub(1, 1) == "c"
 	local r = {
-		owner = owner, kind = kind, continent = continent, off = owner:sub(1, 1) == "c" and OFF or OFF_PARTY,
+		owner = owner, kind = kind, continent = continent,
+		off = mine and OFF or IsInRaid() and OFF_RAID or OFF_PARTY,
+		leap = mine and 40 or 400,
 		startedAt = now, x = Round(x), y = Round(y), t = 0,
 		steps = {}, kept = { x, y, now }, between = {}, -- the looks since the last kept point
 	}
@@ -99,9 +107,11 @@ local function Add(r, x, y, now)
 	table.insert(r.between, { x, y, now })
 end
 
--- Too far for the time since the last look, even on a flight path.
-local function Jumped(last, x, y, now)
-	local dx, dy, reach = x - last[1], y - last[2], 40 + 40 * (now - last[3])
+-- Too far for the time since the last look, even on a flight path. The game may tell the
+-- place of someone far away only now and then, so others can seem to leap.
+local function Jumped(r, x, y, now)
+	local last = Latest(r)
+	local dx, dy, reach = x - last[1], y - last[2], r.leap + 40 * (now - last[3])
 	return dx * dx + dy * dy > reach * reach
 end
 
@@ -111,8 +121,7 @@ local function Look(owner, unit)
 	local now, kind, r = GetTime(), KindOf(unit), recorders[owner]
 	local how = "J"
 	if r then
-		local last = Latest(r)
-		local jumped = r.continent ~= continent or Jumped(last, x, y, now)
+		local jumped = r.continent ~= continent or Jumped(r, x, y, now)
 		if not jumped and r.kind == kind and #r.steps < LONG then return Add(r, x, y, now) end
 		Finish(r)
 		if not jumped then how = "C" elseif unit == "player" and now - hearthAt < LOST then how = "H" end
@@ -131,7 +140,6 @@ local function LookAround()
 	end
 	if not ns.db.settings.paths or IsInInstance() then return end
 	Look("c" .. ns.charId, "player")
-	if IsInRaid() then return end -- the game tells the place of party members only
 	for unit in ns.GroupUnits() do
 		local id = ns.FindPlayer(nil, Plain(UnitGUID(unit)))
 		if id then Look("p" .. id, unit) end
@@ -171,18 +179,22 @@ function ns.ForgetPath(id)
 end
 
 -- For /pj status: the size of the saved paths in bytes, yours and those of others, and of
--- how many party members the game tells the place now.
+-- how many of your group there are and the game tells the place now, by function.
 function ns.PathStatus()
-	local mine, others, seen = 0, 0, 0
+	local mine, others, group, seen = 0, 0, 0, { UnitPosition = 0, map = 0 }
 	for owner, stretches in pairs(ns.db.paths) do
 		local size = 0
 		for _, stretch in ipairs(stretches) do size = size + #stretch end
 		if owner:sub(1, 1) == "c" then mine = mine + size else others = others + size end
 	end
 	for unit in ns.GroupUnits() do
-		if WhereIs(unit) then seen = seen + 1 end
+		if Plain(UnitGUID(unit)) ~= ns.myGUID then
+			group = group + 1
+			local how = select(4, WhereIs(unit))
+			if how then seen[how] = seen[how] + 1 end
+		end
 	end
-	return mine, others, seen, WhereIs("player") ~= nil
+	return mine, others, group, seen, select(4, WhereIs("player"))
 end
 
 -- Your level-ups, for the same map. Deaths are in PvP.lua.

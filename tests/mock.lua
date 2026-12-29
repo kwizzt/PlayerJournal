@@ -169,6 +169,8 @@ W.at, W.ghost, W.taxi = {}, {}, {}
 local function XY(x, y) return {GetXY = function() return x, y end} end
 C_Map = {GetBestMapForUnit = function() return 37 end, GetPlayerMapPosition = function(_, u) if W.inst[2] ~= "none" then return nil end local a = W.at[u] if a == "hidden" then return XY(Secret(), Secret()) end if a then return XY(a[1] / 10000, a[2] / 10000) end return u == "player" and XY(0.452, 0.613) or nil end,
  GetWorldPosFromMapPos = function(_, p) local x, y = p:GetXY() return W.at.player and W.at.player[3] or 0, XY(x * 10000, y * 10000) end}
+-- Told in raids too. W.noPosition: this function does not work.
+UnitPosition = function(u) local a = W.at[u] if W.noPosition or not a or W.inst[2] ~= "none" then return nil end if a == "hidden" then return Secret(), Secret(), Secret(), Secret() end return a[1], a[2], 0, a[3] end
 UnitIsGhost = function(u) return W.ghost[u] or false end UnitOnTaxi = function(u) return W.taxi[u] or false end
 IsInInstance = function() return W.inst[2] ~= "none", W.inst[2] end
 GetInstanceInfo = function() return unpack(W.inst) end

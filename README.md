@@ -32,7 +32,7 @@ The files load in the order of `PlayerJournal.toc`. They share one table, `ns`.
 | `People`, `SearchPage`, `RunsPage`, `Guild`, `Stats` | One tab each. `Recap` has "Who was there" and the box after a run |
 | `Window` | The window itself, its options, commands and keys |
 | `API` | What other addons can use |
-| `Path` | Where you and your party went, for a map later |
+| `Path` | Where you and your group went, for a map later |
 | `Alerts`, `Tooltip`, `Chat`, `GroupFinder` | Outside the window: group warning, hover info, names in chat, known people in the group finder |
 | `Buffs`, `Thanks` | Buffs and revives between you and strangers, and the thank-you box |
 

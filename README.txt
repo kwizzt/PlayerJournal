@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.10.0-test1, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.0-test2, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -105,8 +105,8 @@ BUFFS, REVIVES AND THANKS
 
 PATHS
   The journal saves where you go in the open world, and where the people in your
-  party go, to draw it on a map in a later version. Nothing shows it yet. In dungeons,
-  battlegrounds and raids the game gives no positions. "Options" turns this off.
+  party or raid go, to draw it on a map in a later version. Nothing shows it yet. In
+  dungeons, raid instances and battlegrounds the game gives no positions. "Options" turns this off.
   Your level-ups and deaths are saved as well: Search, "Your level-ups and deaths".
 
 AFTER A RUN
@@ -171,7 +171,7 @@ SAVED DATA (for a later backup, sync or website tool)
     bnet[id]      the Battle.net friend a player belongs to
     longBuffs     { [spell id] = true } for buffs of five minutes or more
     paths[owner]  a list of stretches, oldest first; see "Path" below. The owner is
-                  c<char> for you or p<player> for someone in your party
+                  c<char> for you or p<player> for someone in your group
     chunks[n]     up to 500 log entries, one per line
     tail[n]       the newest entries, not yet joined into a chunk
 
@@ -191,13 +191,13 @@ SAVED DATA (for a later backup, sync or website tool)
   Path:  time;kind;how;continent;x;y;dx,dy,seconds dx,dy,seconds ...
     One stretch of a way. It starts at x, y at that time; each step then says how far
     and how many seconds it is to the next point. In between, someone went straight and
-    at an even pace, to within 6 yards for you and 12 for others. 0,0 is standing still.
-    x and y are yards on the continent, as C_Map.GetWorldPosFromMapPos gives them.
+    at an even pace, to within 6 yards for you, 12 for a party and 25 for a raid. 0,0 is standing still.
+    x and y are yards on the continent, as UnitPosition gives them.
     C_Map.GetMapPosFromWorldPos turns them into a place on a map.
     kind: w on foot or riding, g as a ghost, f on a flight path
     how it began: C went on from the stretch before, L logged in, H hearthstone,
           D came out of a dungeon or battleground, J anything else that is a break: a
           portal, a boat or other loading screen, the release to the graveyard, someone
-          joining the party or their position coming back
+          joining the group or their position coming back
     You died where the stretch before a ghost's ends, and came back to life where the
     ghost's ends. The entrance of a dungeon is where the stretch before it ends.
