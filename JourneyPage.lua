@@ -15,6 +15,7 @@ local SLIDER_GAP = 17
 local NAME_HEIGHT = 11   -- pixels of a name at a sign
 local REACH = 9          -- pixels around a dot in which you point at it
 local RESTING = 0.3      -- seconds after which a mouse that lies still points at nobody new
+local SMALL = 1800       -- yards: the view comes closer to a journey that is not wider
 local SETTLE = 3         -- seconds the picture may still move after the film stopped
 local NAMES = 6          -- names shown for a raid
 local SAID = 3           -- times a way of travel is said in words; after that you know its sign
@@ -299,6 +300,7 @@ local function PlaceZoneNames(boxes, Crossings)
 		if width > 90 then
 			journey.ruler:SetText(zone.name)
 			local wide = journey.ruler:GetStringWidth()
+			zone.wide = wide
 			local best, fewest
 			local reachX, reachY = math.max(wide * 0.4, (width - wide) / 2), math.max(20, height * 0.4)
 			local function Try(offX, offY)
@@ -306,9 +308,12 @@ local function PlaceZoneNames(boxes, Crossings)
 				local crossings = box and Crossings(box)
 				if box and (not fewest or crossings < fewest) then best, fewest, zone.off = box, crossings, { offX, offY } end
 			end
-			if was then Try(was[1], was[2]) end -- best where it is
+			-- It stays where it is, or fades out and then comes up in another place.
+			if was then Try(was[1], was[2]) end
+			if fewest and fewest > 1 then best, fewest, zone.off = nil, nil, nil end
+			local moves = not best and (zone.light or 0) > 0.02
 			for step = 0, 26 do
-				if fewest == 0 then break end
+				if best and was or moves or fewest == 0 then break end
 				-- Up and down in the middle, then the same further left and right.
 				local row, column = math.ceil(step % 9 / 2) * (step % 2 == 0 and 1 or -1), step < 9 and 0 or step < 18 and -1 or 1
 				Try(column * reachX, row * 14)
@@ -334,8 +339,8 @@ local function ChooseSigns(current)
 		local other = TakeSpot(taken, e.x * zoom, e.y * zoom, CROWDED, CROWDED, e)
 		if not other then
 			chosen[#chosen + 1], e.more = e, {}
-		elseif e.kind == "met" and other.kind == "met" then
-			table.insert(other.more, e.id) -- one sign for all you met there
+		elseif e.kind == "met" and (other.kind == "met" or other.kind == "run") then
+			table.insert(other.more, e.id) -- its sign is for all you met there
 		end
 	end
 	if current then Choose(current) end -- the one that has the card
@@ -347,7 +352,7 @@ local function ChooseSigns(current)
 		local sign, visits = signs.all[i], 0
 		FillSign(sign, e)
 		for _, visit in ipairs(e.visits or {}) do if visit.f <= journey.f then visits = visits + 1 end end
-		local count = visits > 1 and "x" .. visits or #e.more > 0 and "+" .. #e.more or ""
+		local count = visits > 1 and "x" .. visits or e.kind == "met" and #e.more > 0 and "+" .. #e.more or ""
 		sign.count:SetText(count)
 		sign.name:SetText("")
 		AddBox(boxes, e.x * zoom, e.y * zoom, sign:GetWidth(), count ~= "" and 8 or 0)
@@ -533,7 +538,7 @@ local function DrawOthers(t)
 				end
 			end
 			DrawDot(x, y, ink, (o.full or id == journey.hovered) and 7 or 5, light, ghost)
-			if ghost and s.how ~= "C" and before then
+			if ghost and o.full and s.how ~= "C" and before then
 				local skull = skulls:Take()
 				Place(skull, map:ToScreen(before.x[before.n], before.y[before.n]))
 			end
@@ -674,6 +679,7 @@ end
 
 local function MoveCamera(x, y, elapsed, snap)
 	-- Someone you point at stays under the mouse.
+	map.playing = journey.follow and journey.f <= film.walked
 	if not journey.follow or not snap and (journey.hovered or journey.held) then return map:Look(map.x, map.y, map.zoom) end
 	local toX, toY, zoom = Aim(x, y)
 	if not snap then
@@ -700,19 +706,19 @@ local function NameZones(elapsed)
 	names:Clear()
 	for _, zone in ipairs(map:Zones()) do
 		local x, y = map:ToScreen(zone.x + zone.width / 2, zone.y + zone.height / 2)
-		-- A name glides to its new place, and fades when there is none.
-		local fresh = (zone.light or 0) < 0.02
+		local dark = (zone.light or 0) < 0.02
 		zone.light = Near(zone.light or 0, zone.off and 1 or 0, 5, elapsed)
-		local off, at = zone.off or zone.at or { 0, 0 }, zone.at
-		zone.at = (fresh or not at) and off or { Near(at[1], off[1], 5, elapsed), Near(at[2], off[2], 5, elapsed) }
+		if dark or not zone.at then zone.at = zone.off or { 0, 0 } end
 		x, y = x + zone.at[1], y + zone.at[2]
-		if zone.light > 0.02 and x > -60 and x < WIDTH + 60 and y > 0 and y < HEIGHT and not UnderTitle(x, y) then
+		-- One that is cut off by the edge fades too.
+		local inside = Clamp(math.min(WIDTH / 2 - math.abs(x - WIDTH / 2) - (zone.wide or 0) / 2, HEIGHT - 12 - y) / 16, 0, 1)
+		if zone.light > 0.02 and inside > 0 and y > 0 and not UnderTitle(x, y) then
 			local name = names:Take()
 			if name.said ~= zone.name then
 				name.said = zone.name
 				name:SetText(zone.name)
 			end
-			name:SetAlpha(0.7 * zone.light)
+			name:SetAlpha(0.7 * zone.light * inside)
 			Place(name, x, y)
 		end
 	end
@@ -906,6 +912,7 @@ local function Draw(elapsed)
 	map.spirit = snap and spirit or Near(map.spirit, spirit, 5, elapsed)
 	if math.abs(map.spirit - spirit) < 0.01 then map.spirit = spirit end
 	map:PaintSpirit()
+	if snap then for _, zone in ipairs(map:Zones()) do zone.light, zone.off = 0, nil end end
 	MoveCamera(x, y, elapsed, snap)
 	map:Blend(elapsed, snap)
 	map:DrawLines(f, snap)
@@ -989,8 +996,6 @@ end
 -- What the page needs of a new film: the signs by importance, and how far the way goes on
 -- each continent.
 local function Prepare(new)
-	-- The faster the film goes, the further off the view stays, so that it does not swing.
-	new.closest = math.min(1, (60 / new.rate) ^ 0.5)
 	new.ranked = {}
 	for i, e in ipairs(new.signs) do new.ranked[i] = e end
 	-- A friend's sign does not hide a dungeon.
@@ -1017,6 +1022,11 @@ local function Prepare(new)
 			new.bounds[s.land] = { left = x, right = x, top = y, bottom = y }
 		end
 	end
+	-- The faster the film goes, the further off the view stays, so that it does not swing.
+	new.closest = math.min(1, (60 / new.rate) ^ 0.5)
+	local widest = 0
+	for land, b in pairs(new.bounds) do widest = math.max(widest, (b.right - b.left) / land.perYard, (b.bottom - b.top) / land.perYardDown) end
+	if widest > SMALL then new.closest = new.closest * 0.62 end
 end
 
 local function ShowHint(text)
@@ -1255,6 +1265,7 @@ function ns.BuildJourney(page)
 	page:SetScript("OnHide", function() -- a long film takes much memory
 		film, journey.film, journey.pan, journey.sliding = nil, nil, nil, nil
 		map:SetFilm(nil)
+		map.brief = false
 		Journey.StopMaking()
 		GameTooltip:Hide()
 	end)

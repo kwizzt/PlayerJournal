@@ -12,6 +12,7 @@ local FILES = "Interface\\AddOns\\PlayerJournal\\journey\\"
 Journey.FILES = FILES
 
 local SHARP, SHARPER = 1.35, 1.75 -- closer than the second the maps of the zones appear, further than the first they go; between the two it stays as it is
+local CLOSEST = 2600     -- yards across the view at least
 local BLEND = 0.5        -- seconds that takes
 local FADES = 3.2        -- seconds in which a line loses most of its glow
 local YOUNG = 9          -- and after which it has none left
@@ -280,14 +281,15 @@ function Journey.CreateMap(parent, width, height)
 	-- The zoom at which the whole continent is in view, and at which it fills the view.
 	function map:Least() return math.min(width / Journey.WIDTH, height / land.height) end
 	function map:Filled() return math.max(width / Journey.WIDTH, height / land.height) end
-	function map:Most() return math.max(self:Filled(), width / (4200 * land.perYard)) end
+	function map:Most() return math.max(self:Filled(), width / (CLOSEST * land.perYard)) end
 
 	function map:ToScreen(x, y) return (x - self.x) * self.zoom + width / 2, (y - self.y) * self.zoom + height / 2 end
 	function map:FromScreen(x, y) return (x - width / 2) / self.zoom + self.x, (y - height / 2) / self.zoom + self.y end
 
 	local function ShowSharp()
 		local near = map.zoom / map:Filled()
-		art.close = near > (art.close and SHARP or SHARPER)
+		-- While the film goes on the map keeps one look.
+		art.close = map.playing or near > (art.close and SHARP or SHARPER)
 		if not art.close then return end
 		local left, top = map:FromScreen(0, 0)
 		local right, bottom = map:FromScreen(width, height)
