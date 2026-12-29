@@ -20,6 +20,7 @@ local OPTIONS = {
 	{ "finder", "Show people I know in the group finder" },
 	{ "buffs", "Count buffs and revives between me and people outside my group" },
 	{ "thanks", "Offer to thank strangers who buff or revive me" },
+	{ "paths", "Save where I go, and where my party goes" },
 }
 
 -- `refresh` brings a page up to date when it is opened, `marked` after a mark or label
@@ -205,6 +206,9 @@ local function PrintStatus()
 	local tried = db.stats.thanksSent + db.stats.thanksFailed
 	ns.Print("Thank-you button: " .. (tried == 0 and "not used yet" or "worked " .. db.stats.thanksSent .. " of " .. ns.Count(tried, "time"))
 		.. ". Buffs you gave to someone the game did not name: " .. db.stats.buffsHidden .. ".")
+	local mine, others, seen, me = ns.PathStatus()
+	ns.Print(("Paths saved: %d KB of yours, %d KB of others. Your position right now: "):format(math.ceil(mine / 1024), math.ceil(others / 1024))
+		.. (me and Good("readable") or Bad("not given by the game")) .. ". Party members whose position is given: " .. seen .. ".")
 	local spy = ns.SpyCount()
 	ns.Print("Spy's Kill on Sight list: " .. (spy and ns.Count(spy, "player") or "not found, Spy is not running") .. ".")
 end

@@ -164,7 +164,12 @@ GetPlayerInfoByGUID = function(g) local x = W.known and W.known[g] if x then ret
 GetRealZoneText = function() return W.inst[2] ~= "none" and W.inst[1] or W.zone or "Elwynn Forest" end
 GetZoneText = GetRealZoneText
 GetSubZoneText = function() return W.sub or "Goldshire" end
-C_Map = {GetBestMapForUnit = function() return 37 end, GetPlayerMapPosition = function() return {GetXY = function() return 0.452, 0.613 end} end}
+-- W.at[unit] = {x, y, continent} in yards; a map is 10,000 yards wide. Hidden: W.at[unit] = "hidden".
+W.at, W.ghost, W.taxi = {}, {}, {}
+local function XY(x, y) return {GetXY = function() return x, y end} end
+C_Map = {GetBestMapForUnit = function() return 37 end, GetPlayerMapPosition = function(_, u) if W.inst[2] ~= "none" then return nil end local a = W.at[u] if a == "hidden" then return XY(Secret(), Secret()) end if a then return XY(a[1] / 10000, a[2] / 10000) end return u == "player" and XY(0.452, 0.613) or nil end,
+ GetWorldPosFromMapPos = function(_, p) local x, y = p:GetXY() return W.at.player and W.at.player[3] or 0, XY(x * 10000, y * 10000) end}
+UnitIsGhost = function(u) return W.ghost[u] or false end UnitOnTaxi = function(u) return W.taxi[u] or false end
 IsInInstance = function() return W.inst[2] ~= "none", W.inst[2] end
 GetInstanceInfo = function() return unpack(W.inst) end
 IsInGroup = function(c) return c == 2 and W.igroup or c == 1 and W.group or false end

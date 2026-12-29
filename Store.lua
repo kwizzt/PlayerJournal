@@ -18,13 +18,13 @@ local DEFAULTS = {
 	nextPlayer = 1, nextPlace = 1, nextRun = 1,
 	players = {}, places = {}, runs = {}, chars = {},
 	chunks = {}, chunkFrom = {}, chunkTo = {}, tail = {},
-	mail = {}, pending = {}, bnet = {},
+	mail = {}, pending = {}, bnet = {}, paths = {},
 	stats = { recovered = 0, lost = 0, groupRead = 0, groupMissed = 0, thanksSent = 0, thanksFailed = 0, buffsHidden = 0 },
 	longBuffs = {}, -- spell id -> true, for buffs that last at least five minutes
 	settings = {
 		targets = true, nearby = false, general = true, guild = true, lootAll = false, -- what is saved
 		autoTag = true, hover = true, warn = true, warnSound = true, notices = true, chatIcon = true, recap = true,
-		finder = true, buffs = true, thanks = true,
+		finder = true, buffs = true, thanks = true, paths = true,
 		sort = "recent", guildSort = "members",
 		oldest = { person = false, search = false, run = false, guild = false },
 	},
@@ -439,6 +439,7 @@ function ns.DeletePlayer(id)
 	end
 	db.tail = out
 	ns.RemoveFromRuns(id)
+	ns.ForgetPath(id)
 	for _, mails in pairs(db.mail) do
 		for i = #mails, 1, -1 do
 			if mails[i].p == id then mails[i].r = nil end

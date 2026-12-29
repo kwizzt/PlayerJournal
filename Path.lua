@@ -1,0 +1,189 @@
+-- Where you went, and where the people in your party went, for drawing it on a map later.
+--
+-- A path is saved in stretches, a line of text each. README.txt has the format. Positions
+-- are in yards on the continent, so a path goes on over the borders of zones. A stretch
+-- ends where the path does: at a flight, a teleport, a loading screen or logging out. The
+-- way back from the graveyard is a stretch of its own kind.
+--
+-- Only the points are kept that are needed to tell where someone was at any moment to
+-- within a few yards. A straight way and a long stand take two.
+local _, ns = ...
+local Plain = ns.Plain
+
+local EVERY = 2       -- seconds between two looks
+local OFF = 6         -- yards a point left out may be off
+local OFF_PARTY = 12  -- the same for the others, who are mostly where you are
+local MOST = 40       -- looks between two kept points, so that comparing them stays quick
+local LONG = 200      -- points in one stretch; a longer one goes on in the next
+local LOST = 30       -- seconds without a position that end a stretch
+local HEARTHSTONE = 8690
+
+local recorders = {}  -- owner -> the stretch being made; an owner is c<character> or p<player>
+local begins = "L"    -- how your next stretch begins, see README.txt
+local hearthAt = -math.huge
+
+-- Finding out where someone is ---------------------------------------------------
+
+-- The continent and the yards on it, or nothing in dungeons and wherever else the game
+-- does not tell.
+local function WhereIs(unit)
+	local map = Plain(C_Map.GetBestMapForUnit(unit))
+	local spot = map and Plain(C_Map.GetPlayerMapPosition(map, unit))
+	if not spot or ns.isSecret((spot:GetXY())) then return end
+	local continent, pos = C_Map.GetWorldPosFromMapPos(map, spot)
+	if not Plain(continent) then return end
+	return continent, pos:GetXY()
+end
+
+-- w on foot or riding, g as a ghost, f on a flight path.
+local function KindOf(unit)
+	return Plain(UnitIsGhost(unit)) and "g" or Plain(UnitOnTaxi(unit)) and "f" or "w"
+end
+
+-- Writing stretches -----------------------------------------------------------------
+
+local function Round(n) return math.floor(n + 0.5) end
+
+-- Points are { x, y, t }, with t on the clock of GetTime.
+local function Keep(r, point)
+	-- Rounded as a whole, so that the steps do not add up to an error.
+	local x, y, t = Round(point[1]), Round(point[2]), Round(point[3] - r.startedAt)
+	r.steps[#r.steps + 1] = x - r.x .. "," .. y - r.y .. "," .. t - r.t
+	r.x, r.y, r.t = x, y, t
+	r.kept, r.between = point, {}
+end
+
+local function Begin(owner, kind, how, continent, x, y, now)
+	local r = {
+		owner = owner, kind = kind, continent = continent, off = owner:sub(1, 1) == "c" and OFF or OFF_PARTY,
+		startedAt = now, x = Round(x), y = Round(y), t = 0,
+		steps = {}, kept = { x, y, now }, between = {}, -- the looks since the last kept point
+	}
+	r.head = table.concat({ time(), kind, how, continent, r.x, r.y }, ";") .. ";"
+	recorders[owner] = r
+end
+
+local function Latest(r) return r.between[#r.between] or r.kept end
+
+-- A single look is nothing to draw and is dropped.
+local function Finish(r)
+	recorders[r.owner] = nil
+	if #r.between > 0 then Keep(r, Latest(r)) end
+	if #r.steps == 0 then return end
+	local paths = ns.db.paths
+	paths[r.owner] = paths[r.owner] or {}
+	table.insert(paths[r.owner], r.head .. table.concat(r.steps, " "))
+end
+
+-- Whether every look since the last kept point is close to where someone would have been
+-- at that time on the straight way to this one.
+local function Straight(r, x, y, now)
+	local from = r.kept
+	local span = now - from[3]
+	for _, p in ipairs(r.between) do
+		local part = (p[3] - from[3]) / span
+		local dx, dy = from[1] + (x - from[1]) * part - p[1], from[2] + (y - from[2]) * part - p[2]
+		if dx * dx + dy * dy > r.off * r.off then return false end
+	end
+	return true
+end
+
+local function Add(r, x, y, now)
+	local n = #r.between
+	local last, before = r.between[n], r.between[n - 1] or r.kept
+	if last and last[1] == x and last[2] == y and before[1] == x and before[2] == y then
+		last[3] = now -- still standing there
+		return
+	end
+	if n >= MOST or not Straight(r, x, y, now) then Keep(r, last) end
+	table.insert(r.between, { x, y, now })
+end
+
+-- Too far for the time since the last look, even on a flight path.
+local function Jumped(last, x, y, now)
+	local dx, dy, reach = x - last[1], y - last[2], 40 + 40 * (now - last[3])
+	return dx * dx + dy * dy > reach * reach
+end
+
+local function Look(owner, unit)
+	local continent, x, y = WhereIs(unit)
+	if not continent then return end
+	local now, kind, r = GetTime(), KindOf(unit), recorders[owner]
+	local how = "J"
+	if r then
+		local last = Latest(r)
+		local jumped = r.continent ~= continent or Jumped(last, x, y, now)
+		if not jumped and r.kind == kind and #r.steps < LONG then return Add(r, x, y, now) end
+		Finish(r)
+		if not jumped then how = "C" elseif unit == "player" and now - hearthAt < LOST then how = "H" end
+	elseif unit == "player" then
+		how = begins
+	end
+	Begin(owner, kind, how, continent, x, y, now)
+end
+
+-- When to look ------------------------------------------------------------------------
+
+local function LookAround()
+	local now = GetTime()
+	for _, r in pairs(recorders) do
+		if now - Latest(r)[3] > LOST then Finish(r) end
+	end
+	if not ns.db.settings.paths or IsInInstance() then return end
+	Look("c" .. ns.charId, "player")
+	if IsInRaid() then return end -- the game tells the place of party members only
+	for unit in ns.GroupUnits() do
+		local id = ns.FindPlayer(nil, Plain(UnitGUID(unit)))
+		if id then Look("p" .. id, unit) end
+	end
+end
+
+local function FinishAll()
+	for _, r in pairs(recorders) do Finish(r) end
+end
+
+local wasInside = false
+
+ns.On("PLAYER_ENTERING_WORLD", function(_, login, reload)
+	FinishAll()
+	if login then
+		begins = "L"
+	elseif reload then
+		begins = "C"
+	elseif GetTime() - hearthAt < LOST then
+		begins = "H"
+	else
+		begins = wasInside and "D" or "J"
+	end
+	wasInside = IsInInstance()
+end)
+ns.On("PLAYER_LEAVING_WORLD", FinishAll) -- also when you log out
+ns.On("PLAYER_LOGIN", function() C_Timer.NewTicker(EVERY, LookAround) end)
+ns.OnMine("UNIT_SPELLCAST_SUCCEEDED", function(_, _, _, spell)
+	if Plain(spell) == HEARTHSTONE then hearthAt = GetTime() end
+end)
+
+-- For the rest of the addon ---------------------------------------------------------------
+
+-- Forgets where a player went.
+function ns.ForgetPath(id)
+	recorders["p" .. id], ns.db.paths["p" .. id] = nil, nil
+end
+
+-- For /pj status: the size of the saved paths in bytes, yours and those of others, and of
+-- how many party members the game tells the place now.
+function ns.PathStatus()
+	local mine, others, seen = 0, 0, 0
+	for owner, stretches in pairs(ns.db.paths) do
+		local size = 0
+		for _, stretch in ipairs(stretches) do size = size + #stretch end
+		if owner:sub(1, 1) == "c" then mine = mine + size else others = others + size end
+	end
+	for unit in ns.GroupUnits() do
+		if WhereIs(unit) then seen = seen + 1 end
+	end
+	return mine, others, seen, WhereIs("player") ~= nil
+end
+
+-- Your level-ups, for the same map. Deaths are in PvP.lua.
+ns.On("PLAYER_LEVEL_UP", function(_, level) ns.Log("L", 0, "Reached level " .. level) end)

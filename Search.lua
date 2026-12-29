@@ -19,6 +19,7 @@ ns.CATEGORIES = {
 	{ key = "death", label = "PvP: killed you", kinds = "v" },
 	{ key = "groupdeath", label = "PvP: killed your group", kinds = "V" },
 	{ key = "attack", label = "PvP: attacked you", kinds = "a" },
+	{ key = "self", label = "Your level-ups and deaths", kinds = "LD" },
 	{ key = "met", label = "Crossed paths", kinds = "x" },
 	{ key = "hidden", label = "Hidden messages", kinds = "h" },
 }

@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.11.0, for World of Warcraft: Forever
+PLAYER JOURNAL 0.12.0, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -103,6 +103,12 @@ BUFFS, REVIVES AND THANKS
   dungeon while it waits, the answer is not known and the buff is not counted.
   "Options" turns the counting and the box off separately.
 
+PATHS
+  The journal saves where you go in the open world, and where the people in your
+  party go, to draw it on a map in a later version. Nothing shows it yet. In dungeons,
+  battlegrounds and raids the game gives no positions. "Options" turns this off.
+  Your level-ups and deaths are saved as well: Search, "Your level-ups and deaths".
+
 AFTER A RUN
   When a battleground ends or you leave a dungeon or raid, a small box offers to
   show who was there. It goes away after a minute. The same page is on the Shared
@@ -164,6 +170,8 @@ SAVED DATA (for a later backup, sync or website tool)
     labels[n]     your labels
     bnet[id]      the Battle.net friend a player belongs to
     longBuffs     { [spell id] = true } for buffs of five minutes or more
+    paths[owner]  a list of stretches, oldest first; see "Path" below. The owner is
+                  c<char> for you or p<player> for someone in your party
     chunks[n]     up to 500 log entries, one per line
     tail[n]       the newest entries, not yet joined into a chunk
 
@@ -177,4 +185,19 @@ SAVED DATA (for a later backup, sync or website tool)
           V they killed a group member,
           b they buffed you, u they revived you, B you buffed them (B+ when
           something came back, B- when nothing did, B when not known),
+          L you reached a level, D you died, but not by a player (both player 0),
           a they attacked you, h messages the game hid and that could not be recovered
+
+  Path:  time;kind;how;continent;x;y;dx,dy,seconds dx,dy,seconds ...
+    One stretch of a way. It starts at x, y at that time; each step then says how far
+    and how many seconds it is to the next point. In between, someone went straight and
+    at an even pace, to within 6 yards for you and 12 for others. 0,0 is standing still.
+    x and y are yards on the continent, as C_Map.GetWorldPosFromMapPos gives them.
+    C_Map.GetMapPosFromWorldPos turns them into a place on a map.
+    kind: w on foot or riding, g as a ghost, f on a flight path
+    how it began: C went on from the stretch before, L logged in, H hearthstone,
+          D came out of a dungeon or battleground, J anything else that is a break: a
+          portal, a boat or other loading screen, the release to the graveyard, someone
+          joining the party or their position coming back
+    You died where the stretch before a ghost's ends, and came back to life where the
+    ghost's ends. The entrance of a dungeon is where the stretch before it ends.
