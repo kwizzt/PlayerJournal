@@ -150,6 +150,9 @@ local crowd = {} for i = 1, 3 do local id = 900 + i crowd[i] = id NS.db.players[
 page.menu:Menu()["Whole journey"]() Advance(1) local dungeon, last for _, e in ipairs(page.film.events) do if e.run then dungeon = e else last = e end end
 page.Seek(dungeon.f + 0.1) page.SetPlaying(true) Play(0.1) local kinds = {} for _, s in ipairs(Signs()) do kinds[s.event.kind] = true end eq(kinds.run, true, "the dungeon's sign") page.Seek(last.f + 0.2) Play(0.1) local together for _, s in ipairs(Signs()) do if s.event.kind == "met" then together = s end end eq(together and together.count.__text, "+2", "three met here") together.__scripts.OnEnter(together) has(plain(table.concat(GameTooltip.lines, "\n")), "Also met here: Extra", "and who") together.__scripts.OnLeave(together)
 NS.ReadLog = page.old for _, id in ipairs(crowd) do NS.db.players[id] = nil end NS.db.runs[901] = nil
+-- A short walk is shown from closer than a long one, and ends with the name of its zone.
+NS.db.paths.c1 = {} NS.db.paths.c2 = NS.db.paths.c1 at = W.now - 90000 Way("w", "L", 0, 0, 0, 20, 0, 60) page.menu:Menu()["Whole journey"]() Advance(1) eq(page.film.closest, 1, "as close as can be") page.Seek(page.film.length) Play(0.1) eq(page.title.__text, C_Map.GetMapInfoAtPosition(1000, page.film.way.x[1] / 912, page.film.way.y[1] / page.film.way.from[1].land.height).name, "one zone")
+Way("w", "C", 0, 200, 0, 5000, 0, 600) page.menu:Menu()["Whole journey"]() Advance(1) eq(page.film.closest < 0.7, true, "from further off")
 -- A time without a walk leaves the choice of another.
 NS.db.paths.c1 = {} NS.db.paths.c2 = NS.db.paths.c1 at = W.now - 20 * 86400 Way("w", "L", 0, 0, 0, 300, 0, 60) page.char = 2 page.menu:Menu()["Last 7 days"]() Advance(1) has(page.hint.__text, "did not walk anywhere", "says so") eq(page.controls:IsShown(), false, "no slider") eq(page.menu.__parent ~= page.controls, true, "but the menu stays")
 -- Someone who died, or used a portal, did not leave you.
@@ -163,5 +166,6 @@ eq(Close(), 0, "without OpenMap") eq(#Pictures("OpenMap"), 0, "none of its pictu
 W.addons = {OpenMap = true} local far, map = Close() eq(far, 3, "from afar the game's map, with the sea ready") local squares = Pictures("MapZones") eq(#squares > 0 and #squares < 40, true, "close, only the squares in view: " .. #squares)
 for _, s in ipairs(squares) do local column, row = s.__atlas:match("MapZones\\(%d+)_(%d+)$") local at = s.__points.TOPLEFT near(at[4], (column * 510 / 16 / 1002 - 0.35) / 0.825 * 912, 0.01, "column " .. column) near(-at[5], (row * 510 / 16 / 668 - 0.064) / 0.826 * 490, 0.01, "row " .. row) near(s.__w, 510 / 16 / 1002 / 0.825 * 912, 0.01, "as wide as the next is far") end
 for _, s in ipairs(Pictures("OpenMap")) do s:Hide() end W.missing = "OpenMap" Close() eq(#Pictures("OpenMap"), 0, "pictures not found: the game's map")
-W.missing = nil GetLocale = function() return "deDE" end Close() eq(#Pictures("OpenMap"), 0, "not in other languages") W.addons = nil
+W.missing = nil local rect = C_Map.GetMapRectOnMap C_Map.GetMapRectOnMap = function(m, on) if on ~= 947 then return rect(m, on) end end for _, s in ipairs(Pictures("OpenMap")) do s:Hide() end Close() eq(#Pictures("OpenMap"), 0, "an island that is not on the world map") C_Map.GetMapRectOnMap = rect
+GetLocale = function() return "deDE" end Close() eq(#Pictures("OpenMap"), 0, "not in other languages") W.addons = nil
 print(n .. " checks passed (journey)")

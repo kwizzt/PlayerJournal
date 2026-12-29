@@ -169,6 +169,7 @@ local SQUARES = {
 local function OpenMapOf(land)
 	if not C_AddOns.IsAddOnLoaded("OpenMap") or GetLocale():sub(1, 2) ~= "en" then return nil end
 	local left, right, top, bottom = C_Map.GetMapRectOnMap(land.map, WORLD)
+	if not left or right <= left then return nil end -- an island that is not on the world map
 	local world = C_Map.GetMapArtLayers(WORLD)[1]
 	local across, down = Journey.WIDTH / (right - left), land.height / (bottom - top)
 	local width, height = SQUARE / world.layerWidth, SQUARE / world.layerHeight

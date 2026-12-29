@@ -15,7 +15,8 @@ local SLIDER_GAP = 17
 local NAME_HEIGHT = 11   -- pixels of a name at a sign
 local REACH = 9          -- pixels around a dot in which you point at it
 local RESTING = 0.3      -- seconds after which a mouse that lies still points at nobody new
-local SMALL = 1800       -- yards: the view comes closer to a journey that is not wider
+local SHORT = 1800       -- yards: the view comes closer to a journey that is not wider
+local STAYS = 4          -- seconds the name of a zone stays, unless a sign needs the place
 local SETTLE = 3         -- seconds the picture may still move after the film stopped
 local NAMES = 6          -- names shown for a raid
 local SAID = 3           -- times a way of travel is said in words; after that you know its sign
@@ -241,7 +242,7 @@ end
 -- way you go next in it.
 local GRID = 12 -- pixels
 local function Traffic()
-	local zoom, more = map.zoom, {}
+	local zoom, more = journey.layZoom, {}
 	local atX, atY = Journey.At(film, journey.f)
 	for step = 1, 24 do
 		local x, y, _, s = Journey.At(film, math.min(film.walked, journey.f + step * 0.25))
@@ -279,11 +280,11 @@ local function NameSign(sign, boxes, Crossings, x, y)
 		{ 0, half + 7, "TOP", "BOTTOM", 0, -1 }, { 0, -half - 7, "BOTTOM", "TOP", 0, 1 },
 	}) do
 		local box = FreeBox(boxes, x + side[1], y + side[2], width, NAME_HEIGHT)
-		local crossings = box and Crossings(box)
+		local crossings = box and (sign.event.side == side[3] and -1 or Crossings(box)) -- best where it was
 		if box and (not fewest or crossings < fewest) then best, fewest, side.box = side, crossings, box end
 	end
 	if not best then return name:SetText("") end
-	boxes[#boxes + 1] = best.box
+	boxes[#boxes + 1], sign.event.side = best.box, best[3]
 	name:ClearAllPoints()
 	name:SetPoint(best[3], sign, best[4], best[5], best[6])
 end
@@ -292,7 +293,7 @@ end
 -- near to the middle as they can be: zone.off is how many pixels to the right and lower,
 -- or nil when there is no room.
 local function PlaceZoneNames(boxes, Crossings)
-	local zoom = map.zoom
+	local zoom = journey.layZoom
 	for _, zone in ipairs(map:Zones()) do
 		local was = zone.off
 		zone.off = nil
@@ -310,7 +311,7 @@ local function PlaceZoneNames(boxes, Crossings)
 			end
 			-- It stays where it is, or fades out and then comes up in another place.
 			if was then Try(was[1], was[2]) end
-			if fewest and fewest > 1 then best, fewest, zone.off = nil, nil, nil end
+			if fewest and fewest > 1 and journey.clock - zone.since > STAYS then best, fewest, zone.off = nil, nil, nil end
 			local moves = not best and (zone.light or 0) > 0.02
 			for step = 0, 26 do
 				if best and was or moves or fewest == 0 then break end
@@ -318,8 +319,9 @@ local function PlaceZoneNames(boxes, Crossings)
 				local row, column = math.ceil(step % 9 / 2) * (step % 2 == 0 and 1 or -1), step < 9 and 0 or step < 18 and -1 or 1
 				Try(column * reachX, row * 14)
 			end
+			if best and not was then zone.since = journey.clock end
 			-- A name with lines all over is left out.
-			if best and fewest * GRID > wide * 0.35 then best, zone.off = nil, nil end
+			if best and not was and fewest * GRID > wide * 0.35 then best, zone.off = nil, nil end
 			boxes[#boxes + 1] = best
 		end
 	end
@@ -327,14 +329,14 @@ end
 
 -- The words that rise from a place, see Pop.
 local function AddWord(boxes, pop)
-	local x, y = pop.x * map.zoom + pop.offX, pop.y * map.zoom + pop.offY
+	local x, y = pop.x * journey.layZoom + pop.offX, pop.y * journey.layZoom + pop.offY
 	local half = pop.text:GetStringWidth() / 2
 	boxes[#boxes + 1] = { x - half, x + half, y - 12, y + 6 }
 end
 
 -- Chooses the signs that have room, the most important first, and then places the names.
 local function ChooseSigns(current)
-	local taken, boxes, chosen, zoom = {}, {}, {}, map.zoom
+	local taken, boxes, chosen, zoom = {}, {}, {}, journey.layZoom
 	local function Choose(e)
 		local other = TakeSpot(taken, e.x * zoom, e.y * zoom, CROWDED, CROWDED, e)
 		if not other then
@@ -378,7 +380,9 @@ end
 local function PlaceSigns(current)
 	local at = journey.signsAt
 	current = current and (current.sign or current)
-	if not at or at.current ~= current or at.next ~= journey.nextEvent or at.land ~= map:Land() or at.lit ~= (map.lit > 0) or math.abs(map.zoom / at.zoom - 1) > 0.05 or journey.clock - at.clock > 1 then
+	-- At the end everything gets its place for the zoom the view is going to.
+	journey.layZoom = map.lit > 0 and journey.follow and journey.zoomTo or map.zoom
+	if not at or at.current ~= current or at.next ~= journey.nextEvent or at.land ~= map:Land() or at.lit ~= (map.lit > 0) or math.abs(journey.layZoom / at.zoom - 1) > 0.05 or map.lit < 1 and journey.clock - at.clock > 1 then
 		ChooseSigns(current)
 	end
 	for i = 1, signs.used do
@@ -403,7 +407,7 @@ end
 -- Finds a place for the words of a pop, clear of signs, names and other words: below, above
 -- or beside it. Without one they are left out.
 local function FindRoom(pop)
-	local boxes, x, y = journey.boxes, pop.x * map.zoom, pop.y * map.zoom
+	local boxes, x, y = journey.boxes, pop.x * journey.layZoom, pop.y * journey.layZoom
 	local wide = pop.text:GetStringWidth()
 	local beside = wide / 2 + 20
 	for _, off in ipairs({ { 0, 24 }, { 0, -20 }, { beside, 0 }, { -beside, 0 }, { 0, 38 }, { 0, -34 } }) do
@@ -730,15 +734,32 @@ local function DaysOf(way)
 	return first == last and first or first .. " to " .. last
 end
 
+local function ZoneName(land, x, y)
+	local info = C_Map.GetMapInfoAtPosition(land.map, x / WIDTH, y / land.height)
+	return info and info.name or ""
+end
+
+-- The zone all of the stretches are in, or nil.
+local function OnlyZone(stretches)
+	local name
+	for _, s in ipairs(stretches) do
+		for i = 1, s.n, math.max(1, s.n - 1) do
+			local here = ZoneName(s.land, s.x[i], s.y[i])
+			if name and here ~= name then return nil end
+			name = here
+		end
+	end
+	return name ~= "" and name or nil
+end
+
 local function WriteTitle(x, y, t, s, current)
 	local land = map:Land()
 	if journey.f > film.walked then
-		journey.title:SetText(C_Map.GetMapInfo(land.map).name)
+		journey.title:SetText(film.zone or C_Map.GetMapInfo(land.map).name)
 		return journey.day:SetText(DaysOf(film.way))
 	end
-	local info = C_Map.GetMapInfoAtPosition(land.map, x / WIDTH, y / land.height)
 	local run = current and current.kind == "run" and current.run
-	local place = run and run.name or info and info.name or ""
+	local place = run and run.name or ZoneName(land, x, y)
 	local ghost = s.kind == "g"
 	journey.title:SetText(ghost and Color("cfe6ff", place) or place)
 	local level = Journey.LevelAt(film, t)
@@ -757,11 +778,14 @@ local function DrawCard(current, elapsed)
 	elseif not current then
 		card.event = nil
 	end
-	card:SetShown(current ~= nil)
-	if not current then return end
+	local x, y = 0, 0
+	if current then x, y = map:ToScreen(current.x, current.y) end
+	-- When you move the map, it goes out of view with its sign.
+	local shown = current ~= nil and (journey.follow or x > 0 and x < WIDTH and y > 0 and y < HEIGHT and not UnderTitle(x, y))
+	card:SetShown(shown)
+	if not shown then return end
 	card.age = card.age + elapsed
 	card:SetAlpha(math.min(1, card.age * 6))
-	local x, y = map:ToScreen(current.x, current.y)
 	local right = x + 22 + card:GetWidth() < WIDTH - 8
 	card:ClearAllPoints()
 	card:SetPoint(right and "LEFT" or "RIGHT", map.view, "TOPLEFT", x + (right and 22 or -22), -Clamp(y, 80, HEIGHT - 30))
@@ -1022,11 +1046,12 @@ local function Prepare(new)
 			new.bounds[s.land] = { left = x, right = x, top = y, bottom = y }
 		end
 	end
+	new.zone = OnlyZone(new.stretches)
 	-- The faster the film goes, the further off the view stays, so that it does not swing.
 	new.closest = math.min(1, (60 / new.rate) ^ 0.5)
 	local widest = 0
 	for land, b in pairs(new.bounds) do widest = math.max(widest, (b.right - b.left) / land.perYard, (b.bottom - b.top) / land.perYardDown) end
-	if widest > SMALL then new.closest = new.closest * 0.62 end
+	if widest > SHORT then new.closest = new.closest * 0.62 end
 end
 
 local function ShowHint(text)
@@ -1255,7 +1280,7 @@ local function BuildControls(page)
 end
 
 function ns.BuildJourney(page)
-	journey = { range = "all", char = ns.charId, follow = true, clock = 0, wrote = 0, slidAt = 0, veiled = 0, settled = 0, zoomTo = 1, mouseAt = 0, boxes = {}, f = 0, heading = 0, here = {}, was = {} }
+	journey = { range = "all", char = ns.charId, follow = true, clock = 0, wrote = 0, slidAt = 0, veiled = 0, settled = 0, zoomTo = 1, layZoom = 1, mouseAt = 0, boxes = {}, f = 0, heading = 0, here = {}, was = {} }
 	ui.journey = journey
 	BuildMap(page)
 	BuildControls(page)
