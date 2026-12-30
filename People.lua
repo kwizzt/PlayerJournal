@@ -97,7 +97,8 @@ local function PersonFacts(id, p)
 	if p.levels and p.levels[2] ~= p.level then first = first .. " at level " .. p.levels[2] end
 	if p.formerly then first = first .. "  (formerly " .. p.formerly .. ")" end
 	local lines = { first, "Last seen " .. ns.Ago(p.last) .. InPlace(p.lastPlace) }
-	-- Runs are on one line, because there is room for five.
+	-- Runs are on one line, because there is room for five. Gankers are on
+	-- the other side and cannot buff you.
 	local together, against = ns.Together(id)
 	local pvp, runs = ns.PvPText(p), {}
 	if together then runs[1] = "Shared: " .. together end
@@ -108,6 +109,8 @@ local function PersonFacts(id, p)
 		lines[#lines + 1] = "No shared runs yet"
 	end
 	if pvp then lines[#lines + 1] = "PvP: " .. pvp end
+	local helped = ns.HelpText(p)
+	if helped then lines[#lines + 1] = ns.Capital(helped) end
 	local gank = ns.GankText(p)
 	if gank then lines[#lines + 1] = Color(Look.MARK.ganker.hex, "Ganker: " .. gank) end
 	return table.concat(lines, "\n")
@@ -147,6 +150,8 @@ local function RefreshBanner()
 	if tag then b.tag:SetMark(tag) end
 	b.who:SetPoint("TOPLEFT", 84, (p.guild or both) and -57 or -40)
 	b.who:SetText(ns.WhoText(p))
+	b.buffs:SetShown(ns.Gave(p) > 0)
+	b.buffs:SetCounts(p)
 
 	b.side:SetText(p.faction and Look.FactionText(p.faction) or "")
 	b.crest:SetShown(p.faction ~= nil)
@@ -233,6 +238,7 @@ ns.AddPopup("PLAYERJOURNAL_DELETE", {
 		end
 		RefreshList(true)
 		ns.RefillRun()
+		if ui.journey and ui.pages[ns.TAB.journey]:IsVisible() then ns.RefreshJourney() end -- the film shows them
 	end,
 })
 
@@ -284,6 +290,10 @@ local function CreateBanner(parent)
 	b.guild = ns.CreateGuildLink(b, "GameFontNormalLarge") -- there without a guild too, because the tags line up with it
 	b.guild:SetPoint("TOPLEFT", 84, -33)
 	b.who = b:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	b.buffs = Look.CountPill(b)
+	b.buffs:SetPoint("LEFT", b.who, "RIGHT", 9, 0)
+	b.buffs:EnableMouse(true)
+	Look.Tip(b.buffs, function() return ns.GaveText(ns.db.players[ui.personId]) end)
 	b.crest = Look.Picture(b, 38, "RIGHT", -12, 0)
 	b.side = b:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 	b.side:SetPoint("RIGHT", b.crest, "LEFT", -6, 0)

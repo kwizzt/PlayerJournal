@@ -50,6 +50,8 @@ Look.MARK = {
 	kos = { hex = "ff7a45", label = "Kill on Sight", tint = "7a2410", dark = "140503", on = "7a2410" },
 	ganker = { hex = "d9a0ff", label = "Ganker", tint = "4a235e", dark = "1d0a29" },
 }
+Look.ANSWERED = { ink = "9ff0b0", fill = "143821" } -- buffs you gave, by whether something came back
+Look.UNANSWERED = { ink = "ff9a90", fill = "4a1412" }
 Look.LABEL = { hex = "f0dcae", dark = "2b2416" }
 Look.TAGS = { "friend", "avoid", "kos" }
 Look.MARKS = { "fav", "friend", "avoid", "kos", "ganker" }
@@ -76,6 +78,7 @@ local ART = {
 	kos = { nil, "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8" },
 	ganker = { nil, "Interface\\AddOns\\PlayerJournal\\ganker.tga" },
 	label = { nil, "Interface\\AddOns\\PlayerJournal\\label.tga" },
+	sparkle = { nil, "Interface\\AddOns\\PlayerJournal\\sparkle.tga" },
 	journal = { nil, "Interface\\AddOns\\PlayerJournal\\logo.tga" },
 	check = { nil, "Interface\\Buttons\\UI-CheckBox-Check" },
 	pin = { "waypoint-mappin-minimap-untracked", "Interface\\Icons\\INV_Misc_Map_01" },
@@ -246,9 +249,10 @@ function Look.Corners(frame, out, long, thick, hex)
 end
 
 -- A flat button with a border. SetOn(true) makes it look pressed in, in gold unless
--- colors are given.
-function Look.Button(parent, width, height, text, onClick)
-	local b = CreateFrame("Button", nil, parent)
+-- colors are given. With a `template` whose click does something in the game, onClick
+-- comes after it.
+function Look.Button(parent, width, height, text, onClick, template)
+	local b = CreateFrame("Button", nil, parent, template)
 	b:SetSize(width, height)
 	b.fill = Look.Fill(b)
 	b.border = Look.Border(b, 0, 1)
@@ -256,7 +260,7 @@ function Look.Button(parent, width, height, text, onClick)
 	b.text = b:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	b.text:SetPoint("CENTER")
 	b.text:SetText(text)
-	b:SetScript("OnClick", function()
+	b:SetScript(template and "PostClick" or "OnClick", function()
 		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
 		onClick()
 	end)
@@ -305,6 +309,64 @@ function Look.Pill(parent, onRemove)
 		self:SetPill(mark, look.label:upper(), look.hex, look.dark)
 	end
 	return b
+end
+
+-- Measures the numbers of a pill. It hangs on nothing, see the one in Tooltip.lua.
+local ruler = UIParent:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+ruler:Hide()
+
+local function Counted(count, look)
+	local text = Look.Color(look.ink, count)
+	ruler:SetText(text)
+	return text, math.ceil(ruler:GetStringWidth())
+end
+
+-- A small pill in two halves: how many buffs you gave were answered, and how many were
+-- not. SetCounts(player) fills it and returns its width.
+function Look.CountPill(parent)
+	local pill = CreateFrame("Frame", nil, parent)
+	pill:SetHeight(18)
+	local function End(file, point)
+		local cap = pill:CreateTexture(nil, "ARTWORK")
+		cap:SetTexture("Interface\\AddOns\\PlayerJournal\\" .. file .. ".tga")
+		cap:SetSize(9, 18)
+		cap:SetPoint(point)
+	end
+	End("pillleft", "LEFT")
+	End("pillright", "RIGHT")
+	local line = pill:CreateTexture(nil, "OVERLAY")
+	line:SetSize(1, 18)
+	Look.Paint(line, "c9a24a")
+	-- What is between the ends: a half on each side of the line, with an edge above and below.
+	local function Half(look, from, to)
+		for i, hex in ipairs({ look.fill, "c9a24a", "c9a24a" }) do
+			local part = pill:CreateTexture(nil, i == 1 and "BORDER" or "ARTWORK")
+			local v = i == 1 and "" or i == 2 and "TOP" or "BOTTOM"
+			part:SetPoint(v .. "LEFT", from[1], v .. from[2], from[3], 0)
+			part:SetPoint(v .. "RIGHT", to[1], v .. to[2], to[3], 0)
+			part:SetHeight(i == 1 and 18 or 1)
+			Look.Paint(part, hex)
+		end
+	end
+	Half(Look.ANSWERED, { pill, "LEFT", 9 }, { line, "LEFT", 0 })
+	Half(Look.UNANSWERED, { line, "RIGHT", 0 }, { pill, "RIGHT", -9 })
+	Look.SetIcon(Look.Picture(pill, 11, "LEFT", 7, 0), "sparkle")
+	local answered = Look.Text(pill, "GameFontHighlightSmall")
+	answered:SetPoint("LEFT", 21, 0)
+	local unanswered = Look.Text(pill, "GameFontHighlightSmall")
+	unanswered:SetPoint("LEFT", line, "RIGHT", 7, 0)
+
+	function pill:SetCounts(p)
+		local left, leftWidth = Counted(p.answered or 0, Look.ANSWERED)
+		local right, rightWidth = Counted(p.unanswered or 0, Look.UNANSWERED)
+		answered:SetText(left)
+		unanswered:SetText(right)
+		line:SetPoint("LEFT", 21 + leftWidth + 7, 0)
+		local width = 21 + leftWidth + 7 + 1 + 7 + rightWidth + 9
+		self:SetWidth(width)
+		return width
+	end
+	return pill
 end
 
 -- Shows `text` when you point at the frame. It can be a function that returns the text.

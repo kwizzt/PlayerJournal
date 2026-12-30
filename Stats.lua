@@ -30,7 +30,7 @@ local function NextStep(n)
 end
 
 -- What one of your characters had with people, which only the log and the runs can tell:
--- { [id] = { first, firstPlace, messages, kills, deaths } }, as in the profiles.
+-- { [id] = { first, firstPlace, messages, kills, deaths, answered, unanswered } }, as in the profiles.
 local function PeopleOf(char, done)
 	local people = {}
 	local function Met(id, t, place)
@@ -137,7 +137,7 @@ local function Add(numbers, key) numbers[key] = (numbers[key] or 0) + 1 end
 -- `people` is every profile, or what PeopleOf found.
 local function Summarize(people, char)
 	local players = ns.db.players
-	local s = { messages = 0, kills = 0, deaths = 0 }
+	local s = { messages = 0, kills = 0, deaths = 0, gave = 0, unanswered = 0 }
 	local messages, zones, guilds, fights, met = {}, {}, {}, {}, {}
 	for id, c in pairs(people) do
 		local p = players[id]
@@ -148,6 +148,7 @@ local function Summarize(people, char)
 			met[#met + 1] = c.first
 			s.messages = s.messages + messages[id]
 			s.kills, s.deaths = s.kills + kills, s.deaths + deaths
+			s.gave, s.unanswered = s.gave + ns.Gave(c), s.unanswered + (c.unanswered or 0)
 			local place = ns.db.places[c.firstPlace or 0]
 			if place then Add(zones, place.zone) end
 			if p.guild then Add(guilds, p.guild) end
@@ -365,6 +366,7 @@ end
 local TILES = {
 	{ "people", "people met" }, { "messages", "messages kept" }, { "runs", "shared runs" },
 	{ "kills", "players you killed" }, { "deaths", "times killed by players" },
+	{ "unanswered", "buffs with nothing back" },
 }
 
 -- The page's parts by the name of the numbers they show, see Summarize.
@@ -380,7 +382,7 @@ function ns.BuildStats(parent)
 	page.since = Look.Text(parent, "GameFontHighlightSmall")
 	page.since:SetPoint("TOPRIGHT", 0, -8)
 	for i, t in ipairs(TILES) do
-		local f = Panel(parent, (i - 1) * 184, 38, 176, 54)
+		local f = Panel(parent, (i - 1) * 153, 38, 147, 54)
 		f.value = Look.Text(f, "GameFontHighlightLarge")
 		f.value:SetPoint("TOPLEFT", 12, -10)
 		local text = Look.Text(f, "GameFontHighlightSmall")
@@ -411,6 +413,7 @@ function ns.BuildStats(parent)
 			self.stats = s
 			self.since:SetText(Color(Look.GRAY, s.since and "Counted from " .. ns.Day(s.since) .. " to today" or "Nothing recorded yet"))
 			for key, f in pairs(self.tiles) do f.value:SetText(Number(s[key])) end
+			self.tiles.unanswered.value:SetText(Number(s.unanswered) .. " of " .. Number(s.gave))
 			for _, key in ipairs(PANELS) do self[key]:Fill(s[key]) end
 			self.milestones:Fill(s)
 		end)

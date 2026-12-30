@@ -59,6 +59,8 @@ local KIND = {
 	t = { "Trade", "80d0ff" }, d = { "Duel", "ff6060" }, l = { "Loot", "e6cc80" }, x = { "Crossed paths", "999999" },
 	k = { "You killed", "60ff60" }, K = { "Your group killed", "a0e0a0" }, v = { "Killed by", "ff3030" },
 	V = { "Killed group", "ff5050" }, a = { "Attacked by", "ff9060" }, h = { "Hidden", "888888" },
+	L = { "Level up", "ffd100" }, D = { "You died", "ff3030" },
+	b = { "Buffed you", "9be28a" }, B = { "You buffed", "8fd0e8" }, u = { "Revived you", "9be28a" },
 }
 
 -- Where each part of an entry goes, per page. `name` is the width of the name

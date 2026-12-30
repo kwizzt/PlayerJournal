@@ -51,6 +51,17 @@ local function ScanRoster()
 	SetCurrentRun()
 	ns.CheckGroup(present, complete)
 end
+
+-- A group can go on for hours without a change, and that is still one meeting.
+ns.On("PLAYER_LOGIN", function()
+	C_Timer.NewTicker(5 * 60, function()
+		for unit in ns.GroupUnits() do
+			local id = ns.FindPlayer(ns.WhoIs(unit))
+			if id then ns.CountMeeting(id) end
+		end
+	end)
+end)
+
 local rosterSoon = ns.Throttle(1, ScanRoster)
 ns.On("GROUP_ROSTER_UPDATE", rosterSoon)
 ns.On("UNIT_LEVEL", function(_, unit)
@@ -75,6 +86,7 @@ local function ScanScoreboard()
 					faction = side == 0 and "Horde" or side == 1 and "Alliance" or nil
 				end
 				ns.Touch(id, { class = Plain(s.classToken), race = Plain(s.raceName), faction = faction })
+				ns.FillIn(id)
 				ns.AddToRun(ns.instanceRun, id, mine ~= nil and side ~= nil and side ~= mine)
 			end
 		end

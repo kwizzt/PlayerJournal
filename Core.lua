@@ -1,7 +1,7 @@
 -- Shared helpers: events, "secret value" guards, names, group members and text.
 local _, ns = ...
 
-ns.VERSION = "0.9.3"
+ns.VERSION = "0.10.0-test6"
 
 -- The game hides some values from addons ("secret values"). Reading, comparing
 -- or saving one raises an error, so every outside value goes through here first.
@@ -41,6 +41,13 @@ frame:SetScript("OnEvent", function(_, event, ...)
 	if not ns.ready and not STARTS[event] then return end
 	for _, fn in ipairs(handlers[event]) do fn(event, ...) end
 end)
+
+-- The same for an event about units, but only when it is about you.
+function ns.OnMine(event, fn)
+	local own = CreateFrame("Frame")
+	if not pcall(own.RegisterUnitEvent, own, event, "player") then return end
+	own:SetScript("OnEvent", function(_, ...) if ns.ready then fn(...) end end)
+end
 
 -- Runs fn once after `delay`, however many times it is requested meanwhile.
 function ns.Throttle(delay, fn)

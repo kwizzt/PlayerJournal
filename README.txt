@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.9.3, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.0-test6, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -15,7 +15,8 @@ KEYS
 
 WHO GETS A PROFILE
   Anyone who talks near you, whispers you, joins your group, shares your
-  battleground, trades, duels or exchanges mail with you, or whom you target.
+  battleground, trades, duels or exchanges mail with you, or whom you target. Also
+  strangers who buff or revive you, or whom you buff.
   Both factions. Seeing someone in General chat does not create a profile.
   "Options", the gear at the top right of the window, changes this.
 
@@ -65,6 +66,7 @@ HOVERING AND GROUPS
   you last saw them. What is from Player Journal stands between the gold lines.
   When someone tagged Avoid or Kill on Sight is in your group, a box, a chat line
   and a sound tell you, once per group. Click the name in chat to open the profile.
+  With Total RP 3 the hover info is in its tooltip when that one replaces the game's.
   "Options" turns the hover info, the warning and the sound off separately.
 
   Someone you ran with, whispered with, tagged, labelled or wrote a note about gets
@@ -80,6 +82,52 @@ NAMES IN CHAT
   after you first met them. "Options" turns the icon off.
   None of this works on messages the game hides from addons, such as those sent
   during boss fights and PvP matches.
+
+GROUP FINDER
+  A journal icon stands before a listing when its leader or a member is in your
+  journal, and with it a warning sign if you tagged one of them Avoid or Kill on
+  Sight. Point at the listing for your history with them. The game names the members
+  only of groups up to 10. "Options" turns this off.
+
+BUFFS, REVIVES AND THANKS
+  This is about people outside your group in the open world, and about buffs that
+  last at least five minutes. Shields and heals do not count.
+  Buffed you, Revived you: saved with the person. A small box offers to thank them.
+  "Say thanks" makes your character use the game's /thank emote on them. The box goes
+  away after 30 seconds, and comes at most once in ten minutes for the same person.
+  You buffed: the journal waits two minutes for a buff, an emote or a word of thanks
+  from them. A buff of theirs that you still have counts too. A pill on their
+  profile and in the hover info then shows two numbers: answered, and not. Point at the
+  one on the profile for the words. Several buffs in a row count as one.
+  During a fight the game hides buffs, so they are read when it is over, and a buff
+  you gave is not judged before that. If you go through a loading screen or into a
+  dungeon while it waits, the answer is not known and the buff is not counted.
+  "Options" turns the counting and the box off separately.
+
+JOURNEY
+  The Journey tab plays back where you went, from the paths the journal saves in the
+  open world. Your way is the golden line. Friends and the rest of your party have
+  lines in the colors of their classes. In a raid, people you marked as a friend or
+  favorite, or were together with three times, have a line and the others a dot.
+  Signs: a class icon where you met someone, a skull where you died, crossed swords
+  where you killed a player, a gate for a dungeon, raid or battleground. Playback
+  pauses briefly at the most important ones. Several visits to one place are one sign.
+  When you die the map turns gray and blue, and dots show the way from the graveyard.
+  A hearthstone, a swirl, a gryphon, a boat or a zeppelin shows how you traveled. The way
+  on a boat is dotted. When the journal can't tell a portal from a teleport, it says so.
+  At the end the whole way lights up, one continent after the other.
+  Point at a sign or a companion for more: playback waits, and a click opens the entry
+  or the run.
+  Drag the slider to any moment. Turn the mouse wheel to zoom and drag to move the
+  map; "Follow the way" goes back. The menu at the bottom right picks a shorter time.
+  Time you were away is left out and long stands are shortened, so the days on the
+  slider are not evenly spaced. Up close, only the parts of a zone you explored are
+  sharp, and the rest is dark.
+  With the addon OpenMap (English game only) its map is used up close, so every zone
+  is sharp, explored or not.
+  In dungeons, raid instances and battlegrounds the game gives no positions.
+  "Options" turns saving paths off. Your level-ups and deaths are saved as well:
+  Search, "Your level-ups and deaths".
 
 AFTER A RUN
   When a battleground ends or you leave a dungeon or raid, a small box offers to
@@ -100,7 +148,8 @@ STATS
   the one you are playing. "Messages" are the lines, whispers, emotes and mail you
   have from or to someone. A group and the dungeon it did count as one run in "You
   ran with most", but both are in the total of shared runs. People you delete are
-  no longer counted. For one character, a person was met when that character first
+  no longer counted. "Buffs with nothing back" is out of all buffs you gave to people
+  outside your group of which the journal knows how they ended. For one character, a person was met when that character first
   had something with them.
 
 NOTES
@@ -115,7 +164,9 @@ SAVED DATA (for a later backup, sync or website tool)
   The game writes it when you log out or /reload. Copy it to back it up.
 
   PlayerJournalDB
-    players[id]   name, guid, class, race, faction, guild, level, note,
+    players[id]   name, guid, class, race, raceKey (the game's name for
+                  the race, the same in every language), gender (male, female, or
+                  nothing while not known), faction, guild, level, note,
                   labels = { [label] = true },
                   ganker (true while labelled), ganks = such kills, gapMin,
                   gapMax = levels above, gapHigh = some without a known level,
@@ -124,16 +175,23 @@ SAVED DATA (for a later backup, sync or website tool)
                   why = what the profile was made for (chat, whisper, target...),
                   first, last (unix time), firstPlace, lastPlace (place ids),
                   prev, prevPlace = last seen before the latest visit,
-                  levels = { time, level, time, level, ... }, met = times seen,
+                  levels = { time, level, time, level, ... }, met = "crossed paths"
+                  entries, visits = times met (all until you were apart for half
+                  an hour is one), near = when they were last around,
                   messages, meetings (other entries), shared (dungeons, raids,
                   battlegrounds, arenas), groups, kills, groupKills, deaths,
-                  groupDeaths, attacks = totals used for sorting
+                  groupDeaths, attacks = totals used for sorting,
+                  buffs, revives = theirs to you, answered, unanswered = yours
+                  to them, by whether something came back
     places[id]    zone, sub, map
     runs[id]      kind (dungeon raid bg arena scenario group), name, diff, start,
                   stop, players, foes (player ids), bosses, result, char
     chars[id]     your own characters
     labels[n]     your labels
     bnet[id]      the Battle.net friend a player belongs to
+    longBuffs     { [spell id] = true } for buffs of five minutes or more
+    paths[owner]  a list of stretches, oldest first; see "Path" below. The owner is
+                  c<char> for you or p<player> for someone in your group
     chunks[n]     up to 500 log entries, one per line
     tail[n]       the newest entries, not yet joined into a chunk
 
@@ -145,4 +203,23 @@ SAVED DATA (for a later backup, sync or website tool)
           m mail from, M mail to, t trade, d duel, l loot, x crossed paths,
           k you killed them, K your group killed them, v they killed you,
           V they killed a group member,
+          b they buffed you, u they revived you, B you buffed them (B+ when
+          something came back, B- when nothing did, B when not known),
+          L you reached a level, D you died, but not by a player (both player 0),
           a they attacked you, h messages the game hid and that could not be recovered
+
+  Path:  time;kind;how;continent;x;y;dx,dy,seconds dx,dy,seconds ...
+    One stretch of a way. It starts at x, y at that time; each step then says how far
+    and how many seconds it is to the next point. In between, someone went straight and
+    at an even pace, to within 6 yards for you, 12 for a party and 25 for a raid. 0,0 is standing still.
+    x and y are yards on the continent, as UnitPosition gives them.
+    C_Map.GetMapPosFromWorldPos turns them into a place on a map.
+    kind: w on foot or riding, g as a ghost, f on a flight path, s on a boat or zeppelin
+    how it began: C went on from the stretch before, L logged in, H hearthstone or
+          Astral Recall, T a teleport spell, P a portal, S accepted a summoning, B the
+          loading screen of a boat or zeppelin, D came out of a dungeon or battleground,
+          N your position came back after the game had not told it, J anything else that
+          is a break: a loading screen of unknown cause, the release to the graveyard,
+          someone joining the group or their position coming back
+    You died where the stretch before a ghost's ends, and came back to life where the
+    ghost's ends. The entrance of a dungeon is where the stretch before it ends.

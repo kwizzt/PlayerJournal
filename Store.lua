@@ -14,15 +14,17 @@ local db
 local byName, byGUID, placeByKey = {}, {}, {}
 
 local DEFAULTS = {
-	schema = 3,
+	schema = 4,
 	nextPlayer = 1, nextPlace = 1, nextRun = 1,
 	players = {}, places = {}, runs = {}, chars = {},
 	chunks = {}, chunkFrom = {}, chunkTo = {}, tail = {},
-	mail = {}, pending = {}, bnet = {},
-	stats = { recovered = 0, lost = 0, groupRead = 0, groupMissed = 0 },
+	mail = {}, pending = {}, bnet = {}, paths = {},
+	stats = { recovered = 0, lost = 0, groupRead = 0, groupMissed = 0, thanksSent = 0, thanksFailed = 0, buffsHidden = 0 },
+	longBuffs = {}, -- spell id -> true, for buffs that last at least five minutes
 	settings = {
 		targets = true, nearby = false, general = true, guild = true, lootAll = false, -- what is saved
 		autoTag = true, hover = true, warn = true, warnSound = true, notices = true, chatIcon = true, recap = true,
+		finder = true, buffs = true, thanks = true, paths = true,
 		sort = "recent", guildSort = "members",
 		oldest = { person = false, search = false, run = false, guild = false },
 	},
@@ -43,17 +45,22 @@ end
 -- People list never has to read the log.
 local NOT_MESSAGE = { t = true, d = true, x = true }
 local PVP_TOTAL = { k = "kills", K = "groupKills", v = "deaths", V = "groupDeaths", a = "attacks" }
+-- Buffs and revives outside groups. A buff you gave is B until it is known whether they
+-- gave something back, and counts from then on.
+local HELP_TOTAL = { b = "buffs", u = "revives", ["B+"] = "answered", ["B-"] = "unanswered" }
 local PERSONAL = { w = true, W = true, m = true, M = true, t = true, d = true }
 
-local function Bump(id, field)
+function ns.Bump(id, field)
 	local p = db.players[id]
 	if p then p[field] = (p[field] or 0) + 1 end
 end
+local Bump = ns.Bump
 
 -- The total an entry of this kind adds to.
 function ns.TotalOf(kind)
-	if kind == "l" then return nil end -- what someone picked up is not an interaction
-	return PVP_TOTAL[kind] or NOT_MESSAGE[kind] and "meetings" or "messages"
+	-- What someone picked up is not an interaction.
+	if kind == "l" or kind == "B" then return nil end
+	return PVP_TOTAL[kind] or HELP_TOTAL[kind] or NOT_MESSAGE[kind] and "meetings" or "messages"
 end
 
 local function CountEntry(id, kind)
@@ -75,9 +82,13 @@ function ns.Fights(p)
 	return (p.kills or 0) + (p.groupKills or 0) + (p.deaths or 0) + (p.groupDeaths or 0) + (p.attacks or 0)
 end
 
--- Everything between you: messages, trades, duels, meetings, runs and fights.
+-- How often they buffed or revived you, and how often you buffed them.
+function ns.Helped(p) return (p.buffs or 0) + (p.revives or 0) end
+function ns.Gave(p) return (p.answered or 0) + (p.unanswered or 0) end
+
+-- Everything between you: messages, trades, duels, meetings, runs, buffs and fights.
 function ns.Interactions(p)
-	return (p.messages or 0) + (p.meetings or 0) + (p.shared or 0) + (p.groups or 0) + ns.Fights(p)
+	return (p.messages or 0) + (p.meetings or 0) + (p.shared or 0) + (p.groups or 0) + ns.Helped(p) + ns.Gave(p) + ns.Fights(p)
 end
 
 -- Data from an older version lacks some of the totals, so they are counted once.
@@ -85,6 +96,7 @@ local function CountAll()
 	for _, p in pairs(db.players) do
 		p.messages, p.meetings, p.shared, p.groups = nil, nil, nil, nil
 		for _, field in pairs(PVP_TOTAL) do p[field] = nil end
+		for _, field in pairs(HELP_TOTAL) do p[field] = nil end
 	end
 	local function Row(row)
 		local t, id, kind = ns.ParseRow(row)
@@ -103,18 +115,55 @@ local function CountAll()
 	end
 end
 
+-- Counts a meeting, unless it is still the one from before: everything until you
+-- were apart for half an hour is one. `near` is when they were last around.
+function ns.CountMeeting(id)
+	local p, now = db.players[id], time()
+	if now - (p.near or 0) > ns.SAME_VISIT then p.visits = (p.visits or 0) + 1 end
+	p.near = now
+end
+
+-- The meetings from before they were counted, from "crossed paths" entries and runs.
+-- Someone who stayed around got such an entry every half hour or a bit later, so
+-- here it takes an hour without one to make it a new meeting.
+local function CountPastMeetings()
+	local spans = {} -- player id -> { { from, to }, ... }
+	local function Add(id, from, to)
+		if not db.players[id] then return end
+		spans[id] = spans[id] or {}
+		table.insert(spans[id], { from, to })
+	end
+	local function Read(text)
+		for t, id in ("\n" .. text):gmatch("\n(%d+);p(%d+);x;") do Add(tonumber(id), tonumber(t), tonumber(t)) end
+	end
+	for _, chunk in ipairs(db.chunks) do Read(chunk) end
+	Read(table.concat(db.tail, "\n"))
+	for _, run in pairs(db.runs) do
+		for _, id in ipairs(run.players) do Add(id, run.start, run.stop) end
+	end
+	for id, list in pairs(spans) do
+		table.sort(list, function(a, b) return a[1] < b[1] end)
+		local visits, near = 0, 0
+		for _, span in ipairs(list) do
+			if span[1] - near > 2 * ns.SAME_VISIT then visits = visits + 1 end
+			near = math.max(near, span[2])
+		end
+		local p = db.players[id]
+		p.visits, p.near = visits, near
+	end
+end
+
 local function LoadStore()
 	PlayerJournalDB = PlayerJournalDB or {}
 	db = PlayerJournalDB
-	local upgrade = db.schema and db.schema < DEFAULTS.schema
+	local from = db.schema or DEFAULTS.schema
 	Fill(db, DEFAULTS)
 	ns.db = db
 	-- Not part of the defaults, which would bring back the ones you delete.
 	db.labels = db.labels or { "crafter", "good healer", "good tank", "ninja looter" }
-	if upgrade then
-		CountAll()
-		db.schema = DEFAULTS.schema
-	end
+	if from < 3 then CountAll() end
+	if from < 4 then CountPastMeetings() end
+	db.schema = DEFAULTS.schema
 	for id, p in pairs(db.players) do
 		-- Of two characters who had the same name, the later one has it now.
 		if id > (byName[p.name] or 0) then byName[p.name] = id end
@@ -235,6 +284,8 @@ function ns.Update(id, info)
 	local now = time()
 	if info.class then p.class = info.class end
 	if info.race then p.race = info.race end
+	if info.raceKey then p.raceKey = info.raceKey end
+	if info.gender then p.gender = info.gender end
 	if info.faction then p.faction = info.faction end
 	if info.guildKnown then p.guild = info.guild end
 	local lvl = info.level
@@ -322,6 +373,13 @@ function ns.Context()
 	return { t = time(), z = ns.placeId, r = ns.runId, c = ns.charId, xy = Position() }
 end
 
+-- The same for something a moment ago. `at` is on the clock of GetTime.
+function ns.ContextAt(at)
+	local ctx = ns.Context()
+	ctx.t = ctx.t - math.floor(GetTime() - at)
+	return ctx
+end
+
 function ns.ParseRow(row)
 	local t, p, k, l, z, r, c, xy, text =
 		row:match("^(%d+);p(%d+);([^;]*);(%d*);z(%d*);r(%d*);c(%d*);([^;]*);(.*)$")
@@ -381,6 +439,7 @@ function ns.DeletePlayer(id)
 	end
 	db.tail = out
 	ns.RemoveFromRuns(id)
+	ns.ForgetPath(id)
 	for _, mails in pairs(db.mail) do
 		for i = #mails, 1, -1 do
 			if mails[i].p == id then mails[i].r = nil end

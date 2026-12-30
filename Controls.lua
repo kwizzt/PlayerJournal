@@ -10,7 +10,7 @@ ns.LEFT = 250 -- width of the list on the left of a page
 ns.INDENT = 46
 
 -- The tabs of the window, by number.
-ns.TAB = { people = 1, search = 2, runs = 3, guilds = 4, stats = 5 }
+ns.TAB = { people = 1, search = 2, runs = 3, guilds = 4, journey = 5, stats = 6 }
 
 -- A question of the game's own kind, see StaticPopup_Show.
 function ns.AddPopup(name, popup)

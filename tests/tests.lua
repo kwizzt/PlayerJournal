@@ -163,7 +163,7 @@ SlashCmdList.PLAYERJOURNAL("status")
 local function Totals() local s = {} for i = 1, NS.db.nextPlayer - 1 do local p = NS.db.players[i] s[#s + 1] = p and table.concat({p.messages or 0, p.meetings or 0, p.shared or 0, p.groups or 0, p.kills or 0, p.groupKills or 0, p.deaths or 0, p.attacks or 0}, "/") or "-" end return table.concat(s, " ") end
 local live = Totals()
 for _, p in pairs(NS.db.players) do p.messages, p.meetings, p.shared, p.groups = nil, nil, nil, nil end
-NS.db.schema, NS.db.settings.sort = 1, nil Boot(false) eq(Totals(), live, "upgrade recount") eq(NS.db.schema, 3, "schema") eq(NS.db.settings.sort, "recent", "default order")
+NS.db.schema, NS.db.settings.sort = 1, nil Boot(false) eq(Totals(), live, "upgrade recount") eq(NS.db.schema, 4, "schema") eq(NS.db.settings.sort, "recent", "default order")
 eq(NS.db.players[id].messages, #rows{playerId = id, kinds = "syeEwWprigcmM"}, "messages total") eq(NS.db.players[id].meetings, #rows{playerId = id, kinds = "tdx"}, "other total")
 SlashCmdList.PLAYERJOURNAL("") Advance(1) ui = NS.ui
 for _, s in ipairs(NS.SORTS) do

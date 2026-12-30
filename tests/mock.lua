@@ -47,6 +47,8 @@ function New2() return New("FontString") end
 KNOWN = {}
 for w in ([[SetHyperlink EnableMouse SetSpacing SetMaxLetters SetAutoFocus SetCursorPosition SetFrameStrata SetTitle SetTexCoord SetMaxLines SetVerticalScroll SetDesaturated SetAlpha SetPortraitToAsset RegisterForClicks HighlightText GenerateMenu SetFrameLevel SetMovable SetClampedToScreen EnableMouse RegisterForDrag SetID StartMoving StopMovingOrSizing OverrideText]]):gmatch("%S+") do KNOWN[w] = true end
 function M:RegisterEvent(e) W.events = W.events or {} W.events[e] = W.events[e] or {} table.insert(W.events[e], self) end
+function M:RegisterUnitEvent(e, u) self:RegisterEvent(e) self.__unit = u end
+function M:SetAttribute(k, v) assert(not W.combat, "protected") self.__attr = rawget(self, "__attr") or {} self.__attr[k] = v end
 function M:SetScript(n, f) self.__scripts[n] = f end
 function M:HookScript(n, f) local o = self.__scripts[n] self.__scripts[n] = function(...) if o then o(...) end f(...) end end
 function M:CreateTexture(_, layer) local t = New("Texture", nil, self) t.__layer = layer return t end
@@ -56,6 +58,7 @@ function M:SetPoint(p, a, b, c, d) local pt
  elseif type(a) == "string" then error("relative point without frame") else pt = {p, self.__parent, p, a or 0, b or 0} end
  self.__points = self.__points or {} self.__points[p] = pt end
 function M:SetFontObject(o) self.__fontobj = o end function M:GetFontObject() return self.__fontobj end
+function M:SetTextColor(r, g, b) assert(r and g and b) self.__rgb = {r, g, b} end function M:SetFont(f, z, how) assert(f and z > 0) self.__outline = how == "OUTLINE" end function M:GetFont() return "f", 16, "" end
 function M:SetGradient(o, a, b) assert(o == "HORIZONTAL" and a[1] and b[1]) self.__grad = {a, b} end
 function M:ClearAllPoints() self.__points = nil end
 function M:HasFocus() return self.__focus or false end
@@ -75,6 +78,7 @@ local function Seen(t) return tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|
 local function OnSecret(f) if issecretvalue(rawget(f, "__text")) then return true end
  for _, pt in pairs(rawget(f, "__points") or {}) do if OnSecret(pt[2]) then return true end end return false end
 function M:GetStringWidth() if OnSecret(self) then return Secret() end return #Seen(self.__text) * 6 end
+function M:GetWidth() return rawget(self, "__w") or self:GetStringWidth() end function M:GetHeight() return self.__h or 0 end
 function M:GetStringHeight() return math.ceil(#Seen(self.__text) * 6 / self.__w) * 12 end
 function M:SetText(t) assert(type(t) == "string" or type(t) == "number", "SetText " .. type(t)) self.__text = t if self.__scripts.OnTextChanged then self.__scripts.OnTextChanged(self) end end
 function M:GetText() return self.__text end
@@ -101,12 +105,14 @@ function M:ForEachFrame(f) for _, r in ipairs(rawget(self, "__rows") or {}) do f
 CreateFrame = New
 UIParent = New("Frame")
 DEFAULT_CHAT_FRAME = {AddMessage = function(_, m) table.insert(W.prints, m) end}
-GameTooltip = New("GameTooltip") GameTooltip.lines, GameTooltip.fonts = {}, {}
+local function NewTooltip(name) local GameTooltip = New("GameTooltip", name) GameTooltip.lines, GameTooltip.fonts = {}, {} GameTooltip.__scripts.OnTooltipCleared = function() end
 -- Rows are made once and used again, as in the game: a font set on one stays until it is set back.
 GameTooltip.GetLeftLine = function(s, n) assert(s.lines[n], "no such line") local f = s.fonts[n]
  if not f then f = New("FontString", nil, s) f.__fontobj = GameTooltipText s.fonts[n] = f if n == 1 then f:SetPoint("TOPLEFT", s, "TOPLEFT", 10, -10) else f:SetPoint("TOPLEFT", s.fonts[n - 1] or s:GetLeftLine(n - 1), "BOTTOMLEFT", 0, -2) end end f.__text = s.lines[n] return f end
 GameTooltip.SetOwner = function(s, o) s.__scripts.OnTooltipCleared() s.owner, s.lines, s.up = o, {}, true end GameTooltip.IsOwned = function(s, o) return rawget(s, "owner") == o end GameTooltip.Hide = function(s) s.up = false end GameTooltip.Show = function() end
-GameTooltip.NumLines = function(s) return #s.lines end GameTooltip.AddLine = function(s, t) assert(type(t) == "string") table.insert(s.lines, t) end
+GameTooltip.NumLines = function(s) return #s.lines end GameTooltip.AddLine = function(s, t) assert(type(t) == "string") table.insert(s.lines, t) end return GameTooltip end
+GameTooltip = NewTooltip("GameTooltip")
+tContains = function(t, v) for i, x in ipairs(t) do if x == v then return i end end return false end
 CreateFont = function(n) assert(not n:find(" ")) return {SetFont = function(s, f, z) assert(f and z > 0) s.size = z end, GetFont = function(s) return "f", s.size, "" end} end
 GameTooltipText = CreateFont("GameTooltipText") GameTooltipText:SetFont("f", 12, "") STANDARD_TEXT_FONT = "f"
 CreateColor = function(r, g, b, a) assert(r and g and b and a) return {r, g, b, a} end PixelUtil = {SetHeight = function(r, h) r:SetHeight(h) end}
@@ -115,6 +121,7 @@ CreateDataProvider = function(t) return t end
 CreateScrollBoxListLinearView = function() local v = {} v.SetElementExtent = function(_, h) v.height = function() return h end end v.SetElementExtentCalculator = function(_, f) v.height = f end v.SetElementInitializer = function(_, _, f) v.init = f end return v end
 ScrollUtil = {InitScrollBoxListWithScrollBar = function(b, _, v) b.__view = v end}
 ScrollBoxConstants = {RetainScrollPosition = true}
+W.errors = {} securecallfunction = function(f, ...) local ok, e = pcall(f, ...) if ok then return e end table.insert(W.errors, e) end
 PanelTemplates_SetNumTabs = function() end PanelTemplates_SetTab = function() end
 UISpecialFrames, StaticPopupDialogs, SlashCmdList, SOUNDKIT = {}, {}, {}, {}
 PlaySound = function(s) if s == "alarm" then W.alarms = (W.alarms or 0) + 1 end end SOUNDKIT.RAID_WARNING = "alarm"
@@ -136,7 +143,7 @@ ERR_TRADE_COMPLETE = "Trade complete."
 LE_PARTY_CATEGORY_HOME, LE_PARTY_CATEGORY_INSTANCE = 1, 2
 RegionalUniqueNamesEnabled = function() return true end
 GetNormalizedRealmName = function() return "Forever" end
--- units: {first, sur, guid, class, race, faction, level, guild}
+-- units: {first, sur, guid, class, race, faction, level, guild, sex = 1 to 3, raceKey}
 local function U(u) return W.units[u] end
 UnitExists = function(u) return U(u) ~= nil end
 UnitIsPlayer = function(u) return U(u) ~= nil and not U(u).npc end
@@ -144,7 +151,8 @@ UnitName = function(u) local x = U(u) if x then return x[1], x[2] end end
 UnitNameUnmodified = UnitName
 UnitGUID = function(u) local x = U(u) return x and x[3] end
 UnitClass = function(u) local x = U(u) return x[4], x[4] end
-UnitRace = function(u) return U(u)[5] end
+UnitRace = function(u) return U(u)[5], U(u).raceKey or U(u)[5] end
+UnitSex = function(u) return U(u).sex end
 UnitFactionGroup = function(u) return U(u)[6] end
 UnitLevel = function(u) return U(u)[7] end
 UnitIsEnemy = function(a, b) return U(a) ~= nil and U(b) ~= nil and U(a)[6] ~= U(b)[6] end
@@ -153,11 +161,19 @@ UnitIsFeignDeath = function() return false end
 UnitIsVisible = function() return true end
 GetGuildInfo = function(u) return U(u)[8] end
 UnitTokenFromGUID = function(g) for k, x in pairs(W.units) do if x[3] == g then return k end end end
-GetPlayerInfoByGUID = function(g) local x = W.known and W.known[g] if x then return x[4], x[4], x[5], x[5], 2, x[1], "", x[7] end end
+GetPlayerInfoByGUID = function(g) local x = W.known and W.known[g] if x then return x[4], x[4], x[5], x.raceKey or x[5], x.sex or 2, x[1], "", x[7] end end
 GetRealZoneText = function() return W.inst[2] ~= "none" and W.inst[1] or W.zone or "Elwynn Forest" end
 GetZoneText = GetRealZoneText
 GetSubZoneText = function() return W.sub or "Goldshire" end
-C_Map = {GetBestMapForUnit = function() return 37 end, GetPlayerMapPosition = function() return {GetXY = function() return 0.452, 0.613 end} end}
+-- W.at[unit] = {x, y, continent} in yards; a map is 10,000 yards wide. Hidden: W.at[unit] = "hidden".
+W.at, W.ghost, W.taxi = {}, {}, {}
+local function XY(x, y) return {GetXY = function() return x, y end} end
+C_Map = {GetBestMapForUnit = function() return 37 end, GetPlayerMapPosition = function(_, u) if W.inst[2] ~= "none" then return nil end local a = W.at[u] if a == "hidden" then return XY(Secret(), Secret()) end if a then return XY(a[1] / 10000, a[2] / 10000) end return u == "player" and XY(0.452, 0.613) or nil end,
+ GetWorldPosFromMapPos = function(_, p) local x, y = p:GetXY() return W.at.player and W.at.player[3] or 0, XY(x * 10000, y * 10000) end}
+-- Told in raids too. W.noPosition: this function does not work.
+UnitPosition = function(u) local a = W.at[u] if W.noPosition or not a or W.inst[2] ~= "none" then return nil end if a == "hidden" then return Secret(), Secret(), Secret(), Secret() end return a[1], a[2], 0, a[3] end
+GetUnitSpeed = function(u) return W.speed or 14 end C_SummonInfo = {ConfirmSummon = function() end}
+UnitIsGhost = function(u) return W.ghost[u] or false end UnitOnTaxi = function(u) return W.taxi[u] or false end
 IsInInstance = function() return W.inst[2] ~= "none", W.inst[2] end
 GetInstanceInfo = function() return unpack(W.inst) end
 IsInGroup = function(c) return c == 2 and W.igroup or c == 1 and W.group or false end
@@ -196,7 +212,7 @@ GetInboxHeaderInfo = function(i) return unpack(W.inbox[i], 1, 13) end
 GetInboxText = function(i) return W.inbox[i].body end
 GetSendMailItem = function() end GetSendMailMoney = function() return 0 end GetSendMailCOD = function() return 0 end
 SendMail = function() end StartDuel = function() end InboxFrame_OnClick = function() end
-hooksecurefunc = function(n, f) local o = _G[n] _G[n] = function(...) o(...) f(...) end end
+hooksecurefunc = function(t, n, f) if type(t) == "string" then t, n, f = _G, t, n end local o = t[n] assert(o, n) t[n] = function(...) o(...) f(...) end end
 COMBATLOG_HONORGAIN = "%s dies, honorable kill Rank: %s (Estimated Honor Points: %d)" COMBATLOG_HONORGAIN_NO_RANK = "%s dies, honorable kill (%d Honor Points)" UNKNOWN = "Unknown"
 Enum = {TooltipDataType = {Unit = 2}, DamageMeterType = {DamageDone = 0, DamageTaken = 7, Deaths = 9}}
 W.cvar, W.fights = false, {}
@@ -206,7 +222,31 @@ W.recaps, W.deaths = {}, {}
 C_DeathRecap = {HasRecapEvents = function(i) if i then return W.recaps[i] ~= nil end return W.recap ~= nil end, GetRecapEvents = function(i) if i then return W.recaps[i] end return W.recap end}
 C_DamageMeter = {IsDamageMeterAvailable = function() return true, "" end, GetCombatSessionFromID = function(i, t) assert(t == 9) if W.combat then return Secret() end return {combatSources = W.deaths[i] or {}} end, GetCombatSessionSourceFromID = function(i, t, g) assert(t == 7 and g == "Player-1-ME") if W.combat then return Secret() end return W.fights[i] end}
 C_Spell = {GetSpellName = function(i) return ({"Frostbolt", "Fire Blast"})[i] end}
-function Fire(e, ...) for _, f in ipairs(W.events[e] or {}) do f.__scripts.OnEvent(f, e, ...) end end
+-- auras: unit -> list of {name, spellId, caster GUID, duration, expirationTime, id}. Hidden in a fight.
+W.auras, W.helpful = {player = {}}, {}
+local function Aura(a) return a and {name = a[1], spellId = a[2], duration = a[4], expirationTime = a[5], auraInstanceID = a[6]} end
+C_Secrets = {ShouldAurasBeSecret = function() return W.combat or false end}
+C_UnitAuras = {GetBuffDataByIndex = function(u, i) if W.combat then return Secret() end return Aura(W.auras[u][i]) end,
+ GetAuraCasterGUID = function(u, n) for _, a in ipairs(W.auras[u]) do if a[6] == n then return a[3] end end end,
+ GetAuraDataBySpellName = function(u, n, f) assert(f == "HELPFUL") if W.combat then return Secret() end for _, a in ipairs(W.auras[u] or {}) do if a[1] == n then return Aura(a) end end end}
+W.spells = {[21562] = "Fortitude", [1126] = "Mark of the Wild", [1459] = "Arcane Intellect", [139] = "Renew"}
+C_Spell.IsSpellHelpful = function(i) return W.spells[i] ~= nil end local oldName = C_Spell.GetSpellName C_Spell.GetSpellName = function(i) return W.spells[i] or oldName(i) end
+AcceptResurrect = function() end MAXEMOTEINDEX, EMOTE1_TOKEN, EMOTE1_CMD1, EMOTE2_TOKEN, EMOTE2_CMD1 = 2, "WAVE", "/wave", "THANK", "/thank"
+-- The group finder: W.listings[id] = {leaderName, numMembers, members = {names}, hasSelf}
+W.listings = {}
+C_LFGList = {GetSearchResultInfo = function(i) if W.locked then return Secret() end local l = W.listings[i] return l and {leaderName = l[1], numMembers = l[2], hasSelf = l.hasSelf or false} end,
+ GetSearchResultPlayerInfo = function(i, n) if W.locked then return Secret() end return {name = W.listings[i].members and W.listings[i].members[n]} end}
+function OpenFinder()
+ LFGBrowseSearchEntry_Update = function(e) if W.locked then return end e.Name:SetText(W.listings[e.resultID][1]) e.Name:SetWidth(100) end
+ LFGBrowseSearchEntryTooltip_UpdateAndShow = function(t) t:SetWidth(200) t:SetHeight(100) t:Show() end
+ Fire("ADDON_LOADED", "Blizzard_GroupFinder_VanillaStyle")
+ local tip = New("Frame") tip.Comment = New("FontString", nil, tip) tip.Comment:Hide() tip.Comment:SetHeight(0) return tip end
+function FinderEntry(i) local e = New("Button") e.resultID, e.NameMaxWidth, e.Name, e.NewPlayerFriendlyIcon = i, 176, New("FontString", nil, e), New("Texture", nil, e) e.NewPlayerFriendlyIcon:Hide() e.NewPlayerFriendlyIcon:SetWidth(16) return e end
+-- Total RP 3: fills its own tooltip for the unit under the mouse and hides the game's.
+function AddTRP3() TRP3_CharacterTooltip = NewTooltip("TRP3_CharacterTooltip") TRP3_CharacterTooltip:Hide() TRP3_CharacterTooltip.IsShown = function(s) return s.up or false end W.trpHides = true
+ AddOn_TotalRP3 = {Enums = {UNIT_TYPE = {CHARACTER = "CHARACTER"}}} TRP3_API = {ui = {tooltip = {shouldHideGameTooltip = function() return W.trpHides end}}} TRP3_CharacterTooltip.Show = function(s) s.up = true s.shows = (s.shows or 0) + 1 end end
+function ShowTRP3(unit) local t = TRP3_CharacterTooltip t:Hide() t:SetOwner(GameTooltip) t.targetType, t.targetMode, t.isFading = unit, "CHARACTER", false t:AddLine("RP name") t:Show() if W.trpHides then GameTooltip:Hide() end end
+function Fire(e, ...) for _, f in ipairs(W.events[e] or {}) do if not rawget(f, "__unit") or f.__unit == ... then f.__scripts.OnEvent(f, e, ...) end end end
 LINE = 100
 function Chat(e, text, name, guid, zone, base)
  LINE = LINE + 1 W.lines[LINE] = {text, name, guid}
@@ -214,3 +254,40 @@ function Chat(e, text, name, guid, zone, base)
  Fire("CHAT_MSG_" .. e, text, name, "", base or "", "", "", zone or 0, 0, base or "", 0, LINE, guid, 0)
 end
 function Load(dir, files, src) local ns = {} for i, f in ipairs(files) do assert(loadstring(src[i], "@" .. f))("PlayerJournal", ns) end NS = ns Fire("ADDON_LOADED", "PlayerJournal") return ns end
+-- The Journey tab: scaled frames, lines and masks. Each region counts how often it is set, for the benches.
+for w in ([[SetFrameLevel AddMaskTexture SetBlendMode EnableMouseWheel SetDesaturation SetClipsChildren]]):gmatch("%S+") do KNOWN[w] = nil end
+function M:SetFrameLevel(n) self.__level = n end function M:GetFrameLevel() return rawget(self, "__level") or self.__parent and self.__parent:GetFrameLevel() + 1 or 1 end
+function M:SetScale(s) assert(s > 0) self.__scale = s end function M:SetClipsChildren() self.__clips = true end function M:SetParent(p) self.__parent = p table.insert(p.__kids, self) for i, k in ipairs(p.__kids) do if k == self and i < #p.__kids then table.remove(p.__kids, i) end end end
+function M:GetEffectiveScale() return 1 end function M:GetLeft() return 0 end function M:GetTop() return 0 end
+function M:EnableMouseWheel() end
+function M:CreateLine(_, layer, _, sub) assert(self.__kind == "Frame") local t = New("Line", nil, self) t.__layer, t.__sub = layer, sub return t end
+function M:CreateMaskTexture() local t = New("Mask", nil, self) return t end function M:AddMaskTexture(m) assert(m.__kind == "Mask") self.__mask = m end
+local texture = M.CreateTexture function M:CreateTexture(n, layer, tpl, sub) local t = texture(self, n, layer) t.__sub = sub return t end
+function M:SetStartPoint(p, to, x, y) assert(p == "TOPLEFT" and to and x == x and y == y) self.__from = {to, x, y} end
+function M:SetEndPoint(p, to, x, y) assert(p == "TOPLEFT" and to and x == x and y == y) self.__to = {to, x, y} end
+function M:SetThickness(t) assert(t > 0) self.__thick = t end
+function M:SetVertexColor(r, g, b, a) assert(r and g and b) self.__tint = {r, g, b, a or 1} end
+function M:SetBlendMode(b) assert(b == "ADD" or b == "BLEND") self.__blend = b end
+function M:SetRotation(r) self.__turn = r end function M:SetDesaturation(d) self.__dull = d end
+function M:SetAlpha(a) assert(type(a) == "number") self.__alpha = a end
+function M:SetTexCoord(a, b, c, d) self.__coord = {a, b, c, d} end
+function M:SetTexture(a) assert(type(a) == "string" or type(a) == "number") self.__atlas = a return not (W.missing and tostring(a):find(W.missing)) end
+function GetLocale() return "enUS" end
+W.cursor = {0, 0} function GetCursorPosition() return W.cursor[1], -W.cursor[2] end
+function CreateVector2D(x, y) return {GetXY = function() return x, y end} end
+Enum.UIMapType = {Cosmic = 0, World = 1, Continent = 2, Zone = 3}
+-- Two continents (maps 1000 and 1001), 20,000 yards wide, with the zones of W.zones: {map, name, left, right, top, bottom}, as parts of the continent's map.
+W.wide, W.high, W.west, W.north = 20000, 20000 * 490 / 912, 10000, 5400
+W.zones = {{1010, "Elwynn Forest", 0.3, 0.6, 0.2, 0.5}, {1011, "Westfall", 0.05, 0.35, 0.35, 0.7}, {1012, "Duskwood", 0.45, 0.8, 0.5, 0.75}, {1013, "Stranglethorn Vale", 0.4, 0.75, 0.72, 1}, {1014, "Redridge Mountains", 0.6, 0.95, 0.1, 0.35}}
+local function ZoneOf(x, y) for _, z in ipairs(W.zones) do if x >= z[3] and x <= z[4] and y >= z[5] and y <= z[6] then return z end end end
+C_Map.GetMapPosFromWorldPos = function(c, p) local x, y = p:GetXY() if c > 1 then return nil end local z = ZoneOf((W.west - y) / W.wide, (W.north - x) / W.high) return z and z[1] or 1000 + c, p end
+C_Map.GetMapInfo = function(m) if m == 1000 or m == 1001 then return {mapID = m, mapType = 2, parentMapID = 947, name = m == 1000 and "Eastern Kingdoms" or "Kalimdor"} end for _, z in ipairs(W.zones) do if z[1] == m then return {mapID = m, mapType = 3, parentMapID = 1000, name = z[2]} end end end
+local before = C_Map.GetWorldPosFromMapPos
+C_Map.GetWorldPosFromMapPos = function(m, p) if m ~= 1000 and m ~= 1001 then return before(m, p) end local x, y = p:GetXY() return m - 1000, CreateVector2D(W.north - y * W.high, W.west - x * W.wide) end
+C_Map.GetMapArtLayers = function(m) if m == 947 then return {{layerWidth = 1002, layerHeight = 668}} end if m < 1010 then return {{layerWidth = 912, layerHeight = 490, tileWidth = 256, tileHeight = 256}} end return {{layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256}} end
+C_Map.GetMapArtLayerTextures = function(m) local t = {} for i = 1, 8 do t[i] = m * 100 + i end return t end
+C_Map.GetMapChildrenInfo = function(m, kind) assert(kind == 3) local out = {} if m == 1000 then for i, z in ipairs(W.zones) do out[i] = {mapID = z[1], name = z[2]} end end return out end
+W.onWorld = {0.35, 1.175, 0.064, 0.89} -- where the continent is on the map of the world
+C_Map.GetMapRectOnMap = function(z, on) if on == 947 then return unpack(W.onWorld) end for _, a in ipairs(W.zones) do if a[1] == z then return a[3], a[4], a[5], a[6] end end end
+C_Map.GetMapInfoAtPosition = function(m, x, y) local z = m == 1000 and ZoneOf(x, y) return z and C_Map.GetMapInfo(z[1]) or C_Map.GetMapInfo(m) end
+C_MapExplorationInfo = {GetExploredMapTextures = function(m) return {{textureWidth = 300, textureHeight = 200, offsetX = 100, offsetY = 50, fileDataIDs = {m * 100 + 1, m * 100 + 2}}, {textureWidth = 100, textureHeight = 100, offsetX = 0, offsetY = 0, fileDataIDs = {1}, isShownByMouseOver = true}} end}

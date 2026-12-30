@@ -11,6 +11,7 @@ ns.CATEGORIES = {
 	{ key = "channel", label = "General and other channels", kinds = "c" },
 	{ key = "mail", label = "Mail", kinds = "mM" },
 	{ key = "deal", label = "Trades and duels", kinds = "td" },
+	{ key = "help", label = "Buffs and revives", kinds = "bBu" },
 	{ key = "loot", label = "Loot", kinds = "l" },
 	{ key = "pvp", label = "PvP: everything", kinds = "kKvVa" },
 	{ key = "kill", label = "PvP: you killed", kinds = "k" },
@@ -18,6 +19,7 @@ ns.CATEGORIES = {
 	{ key = "death", label = "PvP: killed you", kinds = "v" },
 	{ key = "groupdeath", label = "PvP: killed your group", kinds = "V" },
 	{ key = "attack", label = "PvP: attacked you", kinds = "a" },
+	{ key = "self", label = "Your level-ups and deaths", kinds = "LD" },
 	{ key = "met", label = "Crossed paths", kinds = "x" },
 	{ key = "hidden", label = "Hidden messages", kinds = "h" },
 }
@@ -162,7 +164,8 @@ function ns.Search(q, slot, done)
 	Step()
 end
 
--- Reads the whole log a little per frame: each(time, player, kind, place, character).
+-- Reads the whole log a little per frame: each(time, player, kind, place, character,
+-- entry), with the entry as it is saved.
 -- Calls done() at the end, unless a newer call with the same `slot` came between.
 function ns.ReadLog(slot, each, done)
 	local token = {}
@@ -170,7 +173,7 @@ function ns.ReadLog(slot, each, done)
 	local db, i = ns.db, 1
 	local function Row(row)
 		local t, p, k, z, c = row:match("^(%d+);p(%d+);([^;]*);%d*;z(%d*);r%d*;c(%d*)")
-		if t then each(tonumber(t), tonumber(p), k, tonumber(z), tonumber(c)) end
+		if t then each(tonumber(t), tonumber(p), k, tonumber(z), tonumber(c), row) end
 	end
 	local function Step()
 		if current[slot] ~= token then return end
@@ -201,6 +204,8 @@ ns.SORTS = {
 	{ id = "most", label = "Most interactions", key = ns.Interactions, show = ns.Interactions },
 	{ id = "messages", label = "Most messages", key = Total("messages"), show = Total("messages") },
 	{ id = "shared", label = "Most dungeons and battlegrounds", key = Total("shared"), show = Total("shared") },
+	{ id = "help", label = "Buffed or revived you most", key = ns.Helped, show = ns.Helped },
+	{ id = "gave", label = "Buffed by you most", key = ns.Gave, show = ns.Gave },
 	{ id = "killed", label = "Killed by you most", key = Total("kills"), show = Total("kills") },
 	{ id = "killer", label = "Killed you most", key = Total("deaths"), show = Total("deaths") },
 	{ id = "fights", label = "Most PvP fights", key = ns.Fights, show = ns.Fights },

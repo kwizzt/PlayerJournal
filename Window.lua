@@ -17,6 +17,10 @@ local OPTIONS = {
 	{ "notices", "Tell me in chat when I meet someone again" },
 	{ "chatIcon", "Show a journal icon in chat before people I have a history with" },
 	{ "recap", "Offer who was there after a dungeon or battleground" },
+	{ "finder", "Show people I know in the group finder" },
+	{ "buffs", "Count buffs and revives between me and people outside my group" },
+	{ "thanks", "Offer to thank strangers who buff or revive me" },
+	{ "paths", "Save where I go, and where my party or raid goes" },
 }
 
 -- `refresh` brings a page up to date when it is opened, `marked` after a mark or label
@@ -26,8 +30,22 @@ local TABS = {
 	[ns.TAB.search] = { label = "Search", build = ns.BuildSearch, refresh = ns.RefreshSearch },
 	[ns.TAB.runs] = { label = "Shared runs", build = ns.BuildRuns, refresh = ns.RefreshRuns, marked = function() ui.runs.who:Refresh() end },
 	[ns.TAB.guilds] = { label = "Guilds", build = ns.BuildGuilds, refresh = ns.RefreshGuilds, marked = ns.RefreshGuilds },
+	[ns.TAB.journey] = { label = "Journey", build = ns.BuildJourney, refresh = ns.RefreshJourney },
 	[ns.TAB.stats] = { label = "Stats", build = ns.BuildStats, refresh = ns.RefreshStats },
 }
+
+local startTab -- the added tab that stands first and that the journal opens on, if any
+
+-- Adds a tab of another addon. Its errors must not keep the journal from opening.
+function ns.AddTab(label, build, refresh, isStart)
+	assert(not ui.frame, "Player Journal: add tabs before the journal is first opened")
+	TABS[#TABS + 1] = {
+		label = label,
+		build = function(page) securecallfunction(build, page) end,
+		refresh = function() if refresh then securecallfunction(refresh) end end,
+	}
+	if isStart then startTab = #TABS end
+end
 
 -- Files a note that is still being written under Shared runs, and closes the card.
 local function LeavePage()
@@ -80,7 +98,23 @@ local function BuildTab(f, i)
 		PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
 		ShowTab(i)
 	end)
-	if i == 1 then tab:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, 2) end
+end
+
+local function PlaceTabs(f)
+	local order = {}
+	for i in ipairs(TABS) do
+		if i ~= startTab then order[#order + 1] = i end
+	end
+	if startTab then table.insert(order, 1, startTab) end
+	for n, i in ipairs(order) do
+		local tab = f.Tabs[i]
+		tab:ClearAllPoints()
+		if n == 1 then
+			tab:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, 2)
+		else
+			tab:SetPoint("TOPLEFT", f.Tabs[order[n - 1]], "TOPRIGHT", 3, 0)
+		end
+	end
 end
 
 local function Build()
@@ -100,10 +134,11 @@ local function Build()
 	BuildOptions(f)
 	for i in ipairs(TABS) do BuildTab(f, i) end
 	PanelTemplates_SetNumTabs(f, #TABS)
+	PlaceTabs(f)
 	for i, tab in ipairs(TABS) do tab.build(ui.pages[i]) end
 
 	f:SetScript("OnShow", function()
-		local n = ui.tab or ns.TAB.people
+		local n = ui.tab or startTab or ns.TAB.people
 		ui.tab = nil
 		ShowTab(n)
 		if n == ns.TAB.people and ui.personId then ns.OpenPerson(ui.personId) end
@@ -149,9 +184,15 @@ local function Bad(text) return Look.Color("ff6060", text) end
 
 local function PrintStatus()
 	local db = ns.db
-	local people = 0
-	for _ in pairs(db.players) do people = people + 1 end
+	local people, gendered = 0, 0
+	for _, p in pairs(db.players) do
+		people = people + 1
+		if p.gender then gendered = gendered + 1 end
+	end
 	ns.Print(people .. " people, " .. ns.CountEntries() .. " entries.")
+	local target = db.players[ns.Snapshot("target")]
+	ns.Print("Gender known for " .. gendered .. " of " .. ns.Count(people, "person", "people")
+		.. (target and ". Your target " .. target.name .. ": " .. (target.gender or "not known") or "") .. ".")
 	ns.Print("Chat right now: " .. (ns.ChatLocked() and Bad("hidden by the game") or Good("readable"))
 		.. ". Waiting to be read: " .. #db.pending
 		.. ". Recovered so far: " .. db.stats.recovered .. ". Lost: " .. db.stats.lost .. ".")
@@ -160,6 +201,17 @@ local function PrintStatus()
 	local read, deaths = db.stats.groupRead, db.stats.groupRead + db.stats.groupMissed
 	ns.Print("Who killed your group members: "
 		.. (deaths == 0 and "no death seen yet" or "read for " .. read .. " of " .. deaths .. " deaths") .. ".")
+	local leaders, known, short = ns.FinderCounts()
+	ns.Print("Group finder: " .. (leaders == 0 and "no leader's name read yet" or "read " .. ns.Count(leaders, "leader") .. ", " .. known .. " in your journal"
+		.. (short > 0 and ", " .. short .. " without a surname" or "")) .. ".")
+	local tried = db.stats.thanksSent + db.stats.thanksFailed
+	ns.Print("Thank-you button: " .. (tried == 0 and "not used yet" or "worked " .. db.stats.thanksSent .. " of " .. ns.Count(tried, "time"))
+		.. ". Buffs you gave to someone the game did not name: " .. db.stats.buffsHidden .. ".")
+	local mine, others, group, seen, me = ns.PathStatus()
+	ns.Print(("Paths saved: %d KB of yours, %d KB of others. Your position right now: "):format(math.ceil(mine / 1024), math.ceil(others / 1024))
+		.. (me and Good("readable") .. " (" .. me .. ")" or Bad("not given by the game")) .. ". Others in your group: " .. group .. ", placed by UnitPosition: " .. seen.UnitPosition .. ", by the map: " .. seen.map .. ".")
+	local move = ns.lastMove
+	ns.Print("Last teleport or loading screen: " .. (move and "saved as " .. move.how .. ", after the spell " .. (move.spell or "none") or "none since you logged in") .. ".")
 	local spy = ns.SpyCount()
 	ns.Print("Spy's Kill on Sight list: " .. (spy and ns.Count(spy, "player") or "not found, Spy is not running") .. ".")
 end

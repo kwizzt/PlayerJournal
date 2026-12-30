@@ -138,7 +138,9 @@ function ns.MeterOn()
 end
 
 local function Hit(e)
-	local spell = Plain(e.spellName)
+	-- Falling, drowning and the like have no spell.
+	local around = Plain(e.environmentalType)
+	local spell = around and _G["ACTION_ENVIRONMENTAL_DAMAGE_" .. around:upper()] or Plain(e.spellName)
 	local amount = Plain(e.amount)
 	return (spell or "Melee") .. (amount and " for " .. amount or "")
 end
@@ -162,7 +164,11 @@ local function ReadDeath(ctx, myLevel, try)
 	-- The recap can arrive a moment after the death; until then it is empty or
 	-- still shows the previous one.
 	if not last or (stamp and stamp == lastDeath) then
-		if try < 3 then C_Timer.After(1, function() ReadDeath(ctx, myLevel, try + 1) end) end
+		if try < 3 then
+			C_Timer.After(1, function() ReadDeath(ctx, myLevel, try + 1) end)
+		else
+			ns.Log("D", 0, "The game did not tell how", ctx)
+		end
 		return
 	end
 	lastDeath = stamp
@@ -182,6 +188,10 @@ local function ReadDeath(ctx, myLevel, try)
 	-- A pet's owner is not named. With a single opponent there is no doubt.
 	local lastGUID = Plain(last.sourceGUID)
 	local byPet = IsPetGUID(lastGUID) and #players == 1
+	if not byPet and not (players[1] and players[1].killer) then
+		local name = Plain(last.sourceName)
+		ns.Log("D", 0, (name and "Killed by " .. name .. ": " or "") .. Hit(last), ctx)
+	end
 	for _, p in ipairs(players) do
 		if p.killer or byPet then
 			hurtAt[p.id] = GetTime()

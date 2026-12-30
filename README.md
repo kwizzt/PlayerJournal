@@ -31,9 +31,45 @@ The files load in the order of `PlayerJournal.toc`. They share one table, `ns`.
 | `Look`, `Text`, `Controls`, `Lists`, `Card` | Building blocks of the window |
 | `People`, `SearchPage`, `RunsPage`, `Guild`, `Stats` | One tab each. `Recap` has "Who was there" and the box after a run |
 | `Window` | The window itself, its options, commands and keys |
-| `Alerts`, `Chat` | Outside the window: hover info, group warning, names in chat |
+| `API` | What other addons can use |
+| `Path` | Saves where you and your group went |
+| `Journey`, `JourneyMap`, `JourneyPage` | The Journey tab: the film made from the paths, the map with its lines, and the page that plays it. The pictures are in `journey/` |
+| `Alerts`, `Tooltip`, `Chat`, `GroupFinder` | Outside the window: group warning, hover info, names in chat, known people in the group finder |
+| `Buffs`, `Thanks` | Buffs and revives between you and strangers, and the thank-you box |
 
 Values that come from the game can be hidden during fights, and using one raises an error. Pass them through `ns.Plain` first.
+
+## For other addons
+
+List Player Journal under `## Dependencies` in your TOC and use the global `PlayerJournalAPI`. Everything else, the saved data included, can change with any version.
+
+`AddTab` must be called while your addon loads. Call the rest from `PLAYER_LOGIN` on.
+
+| Function | What it does |
+| --- | --- |
+| `GetPeople()` | A list of everyone in the journal, in no particular order. It goes through the whole journal, so call it when your page opens, not every frame. |
+| `GetPerson(id)` | One person, or nil once their profile is deleted. Also asks the game for details that are missing, which can be there on a later call. |
+| `OpenPerson(id)` | Opens the journal on someone's profile. |
+| `OpenPeople()` | Opens the People tab with everyone. |
+| `AddTab(label, build, refresh, isStart)` | Adds a tab to the window. `build(page)` runs once, with an empty frame of about 912 by 557. `refresh()` runs each time the tab opens and may be left out. With `isStart` the tab stands first and the journal opens on it. |
+| `VERSION` | 1. Goes up when functions or fields are added. |
+
+A person is a new table each time, so changing it changes nothing in the journal:
+
+| Field | Value |
+| --- | --- |
+| `id`, `name`, `guid` | `id` stays the same for as long as the profile exists. `guid` can be missing. |
+| `class`, `raceKey` | The game's own names, such as `MAGE` and `NightElf`, the same in every language. |
+| `race` | The race in the player's language. |
+| `gender` | `"male"` or `"female"` |
+| `faction`, `guild`, `level` | `faction` is `"Alliance"` or `"Horde"`. |
+| `tag` | `"friend"`, `"avoid"`, `"kos"` or nil |
+| `favorite`, `ganker` | true or false |
+| `labels` | A list of the labels, sorted by name |
+| `timesMet` | How often you met, in the world or on the same side of a group, dungeon or battleground. Everything until you were apart for half an hour is one meeting. 0 for someone you only heard from. |
+| `firstMet`, `lastSeen` | Unix times |
+
+Class, race, `raceKey`, gender, faction, guild and level are nil while not known.
 
 ## Test
 
@@ -41,6 +77,7 @@ Values that come from the game can be hidden during fights, and using one raises
 pip install lupa
 python tests/run.py   # checks, in a simulated game
 python tests/b.py     # speed
+python tests/drawjourney.py OUT MAP.jpg  # pictures of the Journey tab, with any picture as the map
 ```
 
 GitHub runs the checks on every push.
@@ -50,6 +87,8 @@ GitHub runs the checks on every push.
 Change the version in `PlayerJournal.toc`, `Core.lua` and `README.txt`, add what is new to `CHANGELOG.md`, and push to `main`. Players see the changelog on CurseForge.
 
 When the checks pass, GitHub tags the version, builds the zip, attaches it to a GitHub release and sends it to CurseForge. Pushes that keep the version are not published.
+
+Only published versions get a number. Builds to try before that are named after the next one, such as `0.10.0-test1`, and share its section in `CHANGELOG.md`. `bash tests/version.sh --test` checks them. They are never published: the tag job stops at that name.
 
 `## X-Release-Type` in `PlayerJournal.toc` is `beta` or `release`. Changing it from `beta` to `release` publishes the same version again as a full release.
 
