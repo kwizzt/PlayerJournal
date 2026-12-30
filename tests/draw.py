@@ -143,7 +143,7 @@ def draw(n):
             put(r,'background:#2a241b;border:1px solid #7a6a45;box-sizing:border-box;color:#ffd100;font:500 11px/23px Inter;padding-left:8px;overflow:hidden;white-space:nowrap;',html.escape(lab)+'<span style="position:absolute;right:6px">▾</span>')
         if tpl=='UIPanelIconDropdownButtonTemplate': c=((r[0]+r[2])/2,(r[1]+r[3])/2); put((c[0]-8,c[1]-9,c[0]+8,c[1]+9),'color:#d9c48a;font:15px/18px DejaVu Sans,sans-serif;text-align:center;','⚙')
         if tpl=='UIPanelButtonTemplate': put(r,'background:#6d1410;border:1px solid #a33;box-sizing:border-box;color:#ffd100;font:500 11px/19px Inter;text-align:center;',str(rg(f,'__text')))
-        if tpl=='InputBoxTemplate': put((r[0]-5,r[1],r[2],r[3]),'background:#0b0a08;border:1px solid #6b6253;box-sizing:border-box;')
+        if tpl=='InputBoxTemplate': put((r[0]-5,r[1],r[2],r[3]),'background:#0b0a08;border:1px solid #6b6253;box-sizing:border-box;color:#fff;font:500 12px/20px Inter;padding-left:6px;white-space:nowrap;overflow:hidden;',html.escape(str(rg(f,'__text') or '')))
         if tpl=='InputScrollFrameTemplate':
             put((r[0]-5,r[1]-5,r[2]+5,r[3]+5),'background:#0b0a08;border:1px solid #6b6253;box-sizing:border-box;')
             put(r,'color:#fff;font:500 12px/14px Inter;white-space:pre-wrap;overflow:hidden;',html.escape(str(f.EditBox.GetText(f.EditBox))) or '<span style="color:#888">'+str(rg(rg(f.EditBox,'Instructions'),'__text'))+'</span>'); return
@@ -159,9 +159,9 @@ def draw(n):
         for t in sorted([k for k in kids if rg(k,'__kind') in('Texture','FontString')],key=lambda k:LAY.get(rg(k,'__layer'),2)): walk(t,clip)
         for k in kids:
             if rg(k,'__kind') not in('Texture','FontString') and rg(k,'__tpl')!='PanelTabButtonTemplate': walk(k,clip)
-    walk(G.NS.warning if n==8 else G.NS.recap if n==14 else G.GameTooltip if 17<n<22 or n==29 else G.PICTURE if n in (24,25,26) else ui().frame,None)
+    walk(G.NS.warning if n==8 else G.NS.recap if n==14 else G.GameTooltip if 17<n<22 or n==29 else G.PICTURE if n in (24,25,26,30,31,32) else ui().frame,None)
     for f in late: f()
-    if ui() and ui().frame and rg(ui().frame,'__shown') and n not in (8,14,18,19,20,21,24,25,26,29):
+    if ui() and ui().frame and rg(ui().frame,'__shown') and n not in (8,14,18,19,20,21,24,25,26,29,30,31):
         fr=solve(ui().frame,memo); x=fr[0]+12
         for i,tab in enumerate(ui().frame.Tabs.values(),1):
             nm=str(rg(tab,'__text')); on=ui().tab==i; w=font(11).getlength(nm)+34

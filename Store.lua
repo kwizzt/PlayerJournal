@@ -24,7 +24,7 @@ local DEFAULTS = {
 	settings = {
 		targets = true, nearby = false, general = true, guild = true, lootAll = false, -- what is saved
 		autoTag = true, hover = true, warn = true, warnSound = true, notices = true, chatIcon = true, recap = true,
-		finder = true, buffs = true, thanks = true, paths = true,
+		finder = true, buffs = true, thanks = true, paths = true, debug = false,
 		sort = "recent", guildSort = "members",
 		oldest = { person = false, search = false, run = false, guild = false },
 	},
@@ -451,11 +451,13 @@ function ns.DeletePlayer(id)
 	db.bnet[id] = nil
 end
 
+local counted = {} -- chunk -> its entries, because the debug panel asks every two seconds
 function ns.CountEntries()
 	local n = #db.tail
 	for _, chunk in ipairs(db.chunks) do
 		if chunk ~= "" then
-			n = n + 1 + select(2, chunk:gsub("\n", ""))
+			counted[chunk] = counted[chunk] or 1 + select(2, chunk:gsub("\n", ""))
+			n = n + counted[chunk]
 		end
 	end
 	return n

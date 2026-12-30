@@ -15,6 +15,7 @@
 - Paths are kept from this version on, so the map starts empty. An hour of play takes about 1 to 2 KB, and about 56 KB in an open world raid of 40. Paths stay on your computer, and a companion's path goes when you delete their profile. "Save where I go, and where my party or raid goes" under Options turns it off.
 - Your level-ups and your deaths to monsters are now saved too. Find them on the Search tab under "Your level-ups and deaths".
 - The journal now saves whether someone's character is male or female, when the game shows it. Nothing in the window changes. People you already have get it when you see or hear from them again, or open their profile while the game still knows them. `/pj status` says for how many it is known.
+- New under Options, off by default: a debug panel for finding bugs in Player Journal. It shows what `/pj status` says, a log of recent events and errors, and a report to copy that leaves out chat and the names of people in your journal.
 - Other addons can now read the people in your journal and add a tab to its window.
 - For those addons, the journal counts how often you met someone: everything until you were apart for half an hour is one meeting. Past meetings are counted once from what is saved.
 

@@ -47,6 +47,7 @@ function New2() return New("FontString") end
 KNOWN = {}
 for w in ([[SetHyperlink EnableMouse SetSpacing SetMaxLetters SetAutoFocus SetCursorPosition SetFrameStrata SetTitle SetTexCoord SetMaxLines SetVerticalScroll SetDesaturated SetAlpha SetPortraitToAsset RegisterForClicks HighlightText GenerateMenu SetFrameLevel SetMovable SetClampedToScreen EnableMouse RegisterForDrag SetID StartMoving StopMovingOrSizing OverrideText]]):gmatch("%S+") do KNOWN[w] = true end
 function M:RegisterEvent(e) W.events = W.events or {} W.events[e] = W.events[e] or {} table.insert(W.events[e], self) end
+function M:UnregisterAllEvents() for _, l in pairs(W.events) do for i = #l, 1, -1 do if l[i] == self then table.remove(l, i) end end end end
 function M:RegisterUnitEvent(e, u) self:RegisterEvent(e) self.__unit = u end
 function M:SetAttribute(k, v) assert(not W.combat, "protected") self.__attr = rawget(self, "__attr") or {} self.__attr[k] = v end
 function M:SetScript(n, f) self.__scripts[n] = f end
@@ -190,7 +191,8 @@ C_Texture = {GetAtlasInfo = function(a) return W.atlas and {} or nil end}
 GetClassAtlas = function(c) return "classicon-" .. c end
 UnitIsUnit = function(a, b) return W.units[a] ~= nil and W.units[a] == W.units[b] end
 TooltipDataProcessor = {AddTooltipPostCall = function(t, f) assert(t == 2) W.tooltip = f end}
-EventRegistry = {RegisterCallback = function(_, e, f, o) if e == "SetItemRef" then W.link = function(l) f(o, l) end return end
+EventRegistry = {UnregisterCallback = function(_, e, o) assert(e and o) W[e] = nil end, RegisterCallback = function(_, e, f, o) if e == "SetItemRef" then W.link = function(l) f(o, l) end return end
+ if e == "BugGrabber.BugGrabbed" then W[e] = function(...) f(o, ...) end return end
  assert(o and (e == "ChatFrame.OnHyperlinkEnter" or e == "ChatFrame.OnHyperlinkLeave")) W[e] = function(...) f(o, ...) end end}
 ChatFrameUtil = {AddSenderNameFilter = function(f) W.senderName = function(name) local shown = type(name) == "string" and "<" .. name .. ">" or "?" return f("CHAT_MSG_SAY", shown, "text", name) or shown end end}
 FACTION_ALLIANCE, FACTION_HORDE = "Alliance", "Horde"
@@ -291,3 +293,9 @@ W.onWorld = {0.35, 1.175, 0.064, 0.89} -- where the continent is on the map of t
 C_Map.GetMapRectOnMap = function(z, on) if on == 947 then return unpack(W.onWorld) end for _, a in ipairs(W.zones) do if a[1] == z then return a[3], a[4], a[5], a[6] end end end
 C_Map.GetMapInfoAtPosition = function(m, x, y) local z = m == 1000 and ZoneOf(x, y) return z and C_Map.GetMapInfo(z[1]) or C_Map.GetMapInfo(m) end
 C_MapExplorationInfo = {GetExploredMapTextures = function(m) return {{textureWidth = 300, textureHeight = 200, offsetX = 100, offsetY = 50, fileDataIDs = {m * 100 + 1, m * 100 + 2}}, {textureWidth = 100, textureHeight = 100, offsetX = 0, offsetY = 0, fileDataIDs = {1}, isShownByMouseOver = true}} end}
+-- For the debug panel. LuaError(text, stack) is what the game does with an error of any addon.
+ScriptErrorsFrame = {DisplayMessageInternal = function() W.shownErrors = (W.shownErrors or 0) + 1 end}
+function LuaError(text, stack) pcall(function() ScriptErrorsFrame:DisplayMessageInternal(text, 0, stack, "locals") end) end
+GetBuildInfo = function() return "1.60.1", "71619", "Dec 1 2026", 16001 end IsMacClient = function() return false end
+UpdateAddOnMemoryUsage = function() end GetAddOnMemoryUsage = function() return 1234.5 end
+C_AddOns.GetNumAddOns = function() return 3 end C_AddOns.GetAddOnMetadata = function(n) return "1.0" end

@@ -31,6 +31,7 @@ The files load in the order of `PlayerJournal.toc`. They share one table, `ns`.
 | `Look`, `Text`, `Controls`, `Lists`, `Card` | Building blocks of the window |
 | `People`, `SearchPage`, `RunsPage`, `Guild`, `Stats` | One tab each. `Recap` has "Who was there" and the box after a run |
 | `Window` | The window itself, its options, commands and keys |
+| `Status`, `Debug`, `DebugPanel` | The lines of `/pj status`, the log of the debug panel, and the panel with its report. `ns.Debug(kind, text, ...)` adds a line to the log; it does nothing while the panel is off. Never pass it a name or chat. |
 | `API` | What other addons can use |
 | `Path` | Saves where you and your group went |
 | `Journey`, `JourneyMap`, `JourneyPage` | The Journey tab: the film made from the paths, the map with its lines, and the page that plays it. The pictures are in `journey/` |

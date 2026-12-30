@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Player Journal
 ## Notes: Remembers the players you meet: what they said, where, and the dungeons, battlegrounds and groups you shared.
-## Version: 0.10.0-test6
+## Version: 0.10.0-test8
 ## Category: Social
 ## SavedVariables: PlayerJournalDB
 ## IconTexture: Interface\AddOns\PlayerJournal\logo.tga
@@ -38,6 +38,9 @@ JourneyTravel.lua
 JourneyMap.lua
 JourneyPage.lua
 Stats.lua
+Status.lua
+Debug.lua
+DebugPanel.lua
 Window.lua
 Alerts.lua
 Tooltip.lua
