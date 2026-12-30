@@ -82,37 +82,53 @@ local function Facts()
 	return table.concat(out, "\n")
 end
 
--- Letters, digits and everything outside plain English.
-local WORD = "()([%w\128-\255]+)()"
-
--- Names of people in your group, who may have no profile.
-local function GroupNames()
-	local names = {}
+-- The names to leave out, in small letters: whole ones, with what stands in their place,
+-- and first names and surnames alone. `close` has only the single names of you and your
+-- group, for texts of the game, where a word like Path is seldom a person.
+local function Names()
+	local names = { whole = {}, single = {}, close = {} }
+	local function Add(name, as, isClose)
+		names.whole[name:lower():gsub("%-", " ")] = as
+		for word in name:gmatch("[^ %-]+") do
+			names.single[word] = as
+			if isClose then names.close[word] = as end
+		end
+	end
+	for _, p in pairs(ns.db.players) do Add(p.name, "[player]") end
 	for unit in ns.GroupUnits() do
 		local name = ns.CanonName(UnitName(unit))
-		if name then names[name] = true end
+		if name then Add(name, "[player]", true) end
 	end
+	for _, c in pairs(ns.db.chars) do Add(c.name, "[you]", true) end
 	return names
 end
 
--- Takes out colors and icons, ids of characters, and the names of everyone in your
--- journal, your group and of your own characters.
-local function Clean(text)
-	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|[TA].-|[ta]", ""):gsub("|[Kk]%w*", ""):gsub("|", "/")
+-- Letters, digits and everything outside plain English, with where it begins and ends.
+local WORD = "()([%w\128-\255]+)()"
+
+-- Takes out colors, icons and links, ids of characters, and names. A single name counts
+-- with its capital, and not in the path of a file.
+local function Clean(text, names, single)
+	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|[TA].-|[ta]", ""):gsub("|H.-|h", ""):gsub("|h", "")
+		:gsub("|n", " "):gsub("|[Kk]%w*", ""):gsub("|", "/"):gsub("\\n(%u)", " %1")
 	text = text:gsub("Player%-%d+%-%x+", "[player id]")
-	local group, words = GroupNames(), {}
+	local words = {}
 	for from, word, after in text:gmatch(WORD) do words[#words + 1] = { from, word, after } end
 	local out, at, i = {}, 1, 1
 	while i <= #words do
 		local a, b = words[i], words[i + 1]
-		local gap = b and text:sub(a[3], b[1] - 1)
-		if gap == " " or gap == "-" then
-			local name = a[2] .. " " .. b[2]
-			local mine = ns.IsMine(name)
-			if mine or group[name] or ns.FindPlayer(name) or ns.FindPlayer(a[2] .. "-" .. b[2]) then
-				out[#out + 1] = text:sub(at, a[1] - 1) .. (mine and "[you]" or "[player]")
-				at, i = b[3], i + 1
-			end
+		local as, after
+		if b and text:sub(a[3], b[1] - 1):find("^[%s_%-]+$") then
+			as, after = names.whole[a[2]:lower() .. " " .. b[2]:lower()], b[3]
+		end
+		if as then
+			i = i + 1
+		elseif not text:sub(a[1] - 1, a[1] - 1):find("[/\\._]") and not text:sub(a[3]):find("^[/\\_]") and not text:sub(a[3]):find("^%.%a") then
+			as, after = single[a[2]], a[3]
+		end
+		if as then
+			out[#out + 1] = text:sub(at, a[1] - 1) .. as
+			at = after
 		end
 		i = i + 1
 	end
@@ -158,6 +174,7 @@ local function BuildLive()
 		row.text:SetText(RowText(d))
 	end, nil, function(row, d)
 		GameTooltip:SetOwner(row, "ANCHOR_BOTTOMLEFT")
+		GameTooltip:AddLine(date("%Y-%m-%d %H:%M:%S", d.t), 0.7, 0.7, 0.7)
 		GameTooltip:AddLine(d.text, 1, 1, 1, true)
 		if d.stack then GameTooltip:AddLine(d.stack, 0.7, 0.7, 0.7, true) end
 		GameTooltip:Show()
@@ -188,7 +205,7 @@ local function BuildReport()
 	doing:SetAutoFocus(false)
 	doing:SetMaxLetters(1000)
 	doing:SetScript("OnEnterPressed", doing.ClearFocus)
-	local note = Small(report, "This is the whole report. Names of people in your journal or group, your own names and chat are left out. Read it before you share it.")
+	local note = Small(report, "This is the whole report. Chat and the names the journal knows are left out, yours too. An error or your own words can still hold a name, so read it before you share it.")
 	note:SetPoint("TOPLEFT", 0, -48)
 	note:SetPoint("TOPRIGHT", 0, -48)
 
@@ -202,14 +219,16 @@ local function BuildReport()
 	edit:SetFontObject("GameFontHighlightSmall")
 	edit:SetMaxLetters(0)
 
-	local text = ""
+	local text, typed, copied = "", "", false
 	local function Select()
 		edit:SetFocus()
 		edit:HighlightText()
 	end
 	local function Update()
-		local said = strtrim(doing:GetText())
-		text = Clean("What happened: " .. (said ~= "" and said or "(not filled in)") .. "\n\n" .. report.facts)
+		typed = doing:GetText()
+		local said = strtrim(typed)
+		text = "What happened: " .. (said ~= "" and Clean(said, report.names, report.names.single) or "(not filled in)") .. "\n\n" .. report.facts
+		report.hint:SetText("") -- nothing is selected anymore
 		edit:SetText(text)
 		edit:SetCursorPosition(0)
 	end
@@ -219,12 +238,15 @@ local function BuildReport()
 		edit:SetText(text)
 		edit:HighlightText()
 	end)
-	doing:HookScript("OnTextChanged", ns.Throttle(0.3, function() if report:IsShown() then Update() end end))
+	doing:HookScript("OnTextChanged", ns.Throttle(0.3, function()
+		if report:IsShown() and doing:GetText() ~= typed then Update() end
+	end))
 
 	report.copy = Look.Button(report, 130, 25, Color(Look.GOLD, "Copy the report"), function()
 		Update()
 		Select()
-		report.hint:SetText(Color(Look.ANSWERED.ink, "All of it is selected. Now press " .. (IsMacClient() and "Cmd+C." or "Ctrl+C.")))
+		copied = true
+		report.hint:SetText(Color(Look.ANSWERED.ink, "The whole report is selected. Press " .. (IsMacClient() and "Cmd+C" or "Ctrl+C") .. ", then Escape."))
 	end)
 	report.copy:SetOn(true, "7c1a10", "b0813a")
 	report.copy:SetPoint("BOTTOMLEFT")
@@ -234,9 +256,10 @@ local function BuildReport()
 	report.hint:SetPoint("LEFT", report.back, "RIGHT", 12, 0)
 
 	function report:Fill()
-		self.facts = Facts()
-		doing:SetText("")
-		self.hint:SetText("")
+		self.names = Names()
+		self.facts = Clean(Facts(), self.names, self.names.close)
+		if copied then doing:SetText("") end -- a new report; else you only had a look at the log
+		copied = false
 		Update()
 	end
 	return report
@@ -260,7 +283,9 @@ local function Build()
 		if panel:IsShown() and live:IsShown() then live.status:SetText(table.concat(ns.StatusLines(), "\n")) end
 	end
 	local function UpdateLog()
-		if ns.db.debug and panel:IsShown() and live:IsShown() then live.list:Fill(ns.DebugLog(), true) end
+		if not ns.db.debug or not panel:IsShown() or not live:IsShown() then return end
+		if live.list:IsMouseOver() then return ns.DebugChanged() end -- later, or it takes away what you read
+		live.list:Fill(ns.DebugLog(), true)
 	end
 	ns.DebugChanged = ns.Throttle(0.2, UpdateLog)
 

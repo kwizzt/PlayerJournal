@@ -294,7 +294,8 @@ C_Map.GetMapRectOnMap = function(z, on) if on == 947 then return unpack(W.onWorl
 C_Map.GetMapInfoAtPosition = function(m, x, y) local z = m == 1000 and ZoneOf(x, y) return z and C_Map.GetMapInfo(z[1]) or C_Map.GetMapInfo(m) end
 C_MapExplorationInfo = {GetExploredMapTextures = function(m) return {{textureWidth = 300, textureHeight = 200, offsetX = 100, offsetY = 50, fileDataIDs = {m * 100 + 1, m * 100 + 2}}, {textureWidth = 100, textureHeight = 100, offsetX = 0, offsetY = 0, fileDataIDs = {1}, isShownByMouseOver = true}} end}
 -- For the debug panel. LuaError(text, stack) is what the game does with an error of any addon.
-ScriptErrorsFrame = {DisplayMessageInternal = function() W.shownErrors = (W.shownErrors or 0) + 1 end}
+debugstack = function() return "stack" end
+ScriptErrorsFrame = {errorData = {}, DisplayMessageInternal = function() W.shownErrors = (W.shownErrors or 0) + 1 end}
 function LuaError(text, stack) pcall(function() ScriptErrorsFrame:DisplayMessageInternal(text, 0, stack, "locals") end) end
 GetBuildInfo = function() return "1.60.1", "71619", "Dec 1 2026", 16001 end IsMacClient = function() return false end
 UpdateAddOnMemoryUsage = function() end GetAddOnMemoryUsage = function() return 1234.5 end

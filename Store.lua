@@ -453,12 +453,13 @@ end
 
 local counted = {} -- chunk -> its entries, because the debug panel asks every two seconds
 function ns.CountEntries()
-	local n = #db.tail
+	local n, now = #db.tail, {}
 	for _, chunk in ipairs(db.chunks) do
 		if chunk ~= "" then
-			counted[chunk] = counted[chunk] or 1 + select(2, chunk:gsub("\n", ""))
-			n = n + counted[chunk]
+			now[chunk] = counted[chunk] or 1 + select(2, chunk:gsub("\n", ""))
+			n = n + now[chunk]
 		end
 	end
+	counted = now
 	return n
 end

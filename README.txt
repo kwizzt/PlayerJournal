@@ -163,17 +163,20 @@ WHAT IS NEVER SAVED
 DEBUG PANEL
   For finding bugs in this addon. It is off until you pick "Debug panel" under
   "Options". Then a "Debug" button stands next to the version at the top of the
-  journal, and the panel comes back after a /reload if it was open.
+  journal. The button and /pj debug open and close the panel, and a panel you left open
+  is there again after a /reload or the next login.
   It shows what /pj status says, kept up to date, and a log: teleports, boats, loading
   screens, saved paths, what the game hides, and errors of this addon with the calls
   that led to them. Point at a line to read all of it.
-  "Make a report" puts all that in one text with your game version, place, group,
-  options and some other addons. "Copy the report" selects it, and Ctrl+C copies it.
-  An addon can't send anything, so nothing leaves your computer until you paste it.
+  "Make a report" puts the status, the errors and the newest 150 lines of the log in
+  one text, with your game version, place, group, options and some other addons.
+  "Copy the report" selects it, and Ctrl+C (Cmd+C on a Mac) copies it. The journal
+  doesn't send the report anywhere: it stays on your computer until you paste it.
   The report leaves out chat, your own names and the names of people in your journal
-  or your group. A name the journal doesn't know could still be in the text of an
-  error or in what you type, so read it before you share it.
-  The log keeps the newest 300 lines and 20 errors. Turning the panel off deletes it.
+  or your group. The text of an error can still hold chat or a name the journal doesn't
+  know, and so can what you type. Read the report before you share it.
+  The log keeps the newest 300 lines and 20 errors. Closing the panel keeps the log;
+  turning the panel off under "Options" deletes it.
 
 SAVED DATA (for a later backup, sync or website tool)
   File: WTF\Account\<account>\SavedVariables\PlayerJournal.lua

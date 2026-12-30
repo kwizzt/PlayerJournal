@@ -56,13 +56,22 @@ end
 -- from them.
 local function Seen(text, stack)
 	text, stack = Plain(text), Plain(stack)
-	if type(text) ~= "string" then return end
+	if type(text) ~= "string" or text:find("ADDON_ACTION_", 1, true) then return end -- those come as events
 	if text:find(OURS) or stack and stack:find(OURS) then WriteError(text, stack) end
 end
 
 -- Listens along with whoever shows the errors, the game or BugGrabber, and leaves the
 -- game's error handler alone.
 local hooked, listener = false, {}
+
+-- The errors from before the log was on, such as those while the files were loading.
+local function ReadPast()
+	for _, e in ipairs(ScriptErrorsFrame.errorData or {}) do Seen(e.message, e.stack) end
+	for _, e in ipairs(BugGrabber and BugGrabber:GetDB() or {}) do
+		if e.session == BugGrabber:GetSessionId() then Seen(e.message, e.stack) end
+	end
+end
+
 local function CatchErrors()
 	EventRegistry:RegisterCallback("BugGrabber.BugGrabbed", function(_, id)
 		local e = BugGrabber:GetErrorByID(id)
@@ -91,9 +100,11 @@ local function States()
 end
 
 local states, ticker = {}, nil
+local groupAt -- when the group's line was written; members go in and out of reach all the time
 local function Watch()
 	for name, text in pairs(States()) do
-		if states[name] ~= text then
+		if states[name] ~= text and (name ~= "Group" or not groupAt or GetTime() - groupAt >= 60) then
+			if name == "Group" then groupAt = GetTime() end
 			states[name] = text
 			Write("State", text)
 		end
@@ -114,7 +125,7 @@ local EVENTS = {
 	PLAYER_LEAVING_WORLD = function() Write("Session", "Loading screen, /reload or logging out") end,
 	ZONE_CHANGED_NEW_AREA = function() Write("Zone", "Now in " .. Place()) end,
 	ADDON_ACTION_BLOCKED = function(addon, what)
-		if addon == ADDON then WriteError("The game blocked a protected action: " .. (Plain(what) or "unknown")) end
+		if addon == ADDON then WriteError("The game blocked a protected action: " .. (Plain(what) or "unknown"), Plain(debugstack(3))) end
 	end,
 }
 EVENTS.ADDON_ACTION_FORBIDDEN = EVENTS.ADDON_ACTION_BLOCKED
@@ -131,6 +142,7 @@ local function Start()
 		frame:SetScript("OnEvent", function(_, event, ...) EVENTS[event](...) end)
 	end
 	for event in pairs(EVENTS) do frame:RegisterEvent(event) end
+	ReadPast()
 	CatchErrors()
 	wipe(states)
 	ticker = C_Timer.NewTicker(EVERY, Watch)
