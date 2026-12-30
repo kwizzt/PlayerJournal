@@ -12,8 +12,8 @@ local function People(target, hideName)
 		if p.gender then gendered = gendered + 1 end
 	end
 	local p = ns.db.players[target]
-	return people .. " people, " .. ns.CountEntries() .. " entries.",
-		"Gender known for " .. gendered .. " of " .. ns.Count(people, "person", "people")
+	return ns.Count(people, "person", "people") .. ", " .. ns.Count(ns.CountEntries(), "entry", "entries") .. ".",
+		"Gender known for " .. ns.Number(gendered) .. " of " .. ns.Count(people, "person", "people")
 			.. (p and ". Your target" .. (hideName and "" or " " .. p.name) .. ": " .. (p.gender or "not known") or "") .. "."
 end
 
@@ -48,10 +48,12 @@ local function Thanks()
 		.. ". Buffs you gave to someone the game did not name: " .. stats.buffsHidden .. "."
 end
 
+local BY = { UnitPosition = "coordinates", map = "the map" }
+
 local function Paths()
 	local mine, others, group, seen, me = ns.PathStatus()
 	return ("Paths saved: %d KB of yours, %d KB of others. Your position right now: "):format(math.ceil(mine / 1024), math.ceil(others / 1024))
-		.. (me and Good("readable") .. " (" .. me .. ")" or Bad("not given by the game")) .. ". Others in your group: " .. group .. ", placed by UnitPosition: " .. seen.UnitPosition .. ", by the map: " .. seen.map .. "."
+		.. (me and Good("readable") .. " (by " .. BY[me] .. ")" or Bad("not given by the game")) .. ". Others in your group: " .. group .. ", placed by coordinates: " .. seen.UnitPosition .. ", by the map: " .. seen.map .. "."
 end
 
 local function LastMove()

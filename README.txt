@@ -40,9 +40,10 @@ PVP
 
 FRIENDS, AVOID, KILL ON SIGHT AND FAVORITES
   The star next to a name makes that person a favorite. The Friend, Avoid
-  and Kill on Sight buttons on a profile set a tag, one at a time. The four small
-  buttons above the People list show only the people with that mark. Avoid is for
-  people you do not want to group with again. Only you set it.
+  and Kill on Sight buttons on a profile set a tag, one at a time. The five small
+  buttons above the People list show only your favorites, friends, people to avoid,
+  Kill on Sight or Gankers, in that order. Avoid is for people you do not want to
+  group with again. Only you set it.
   Tags also come by themselves: Friend from your friends lists, Kill on Sight
   from the Spy addon's list for this character while Spy is running. A tag you set
   or remove yourself wins. The journal never changes those lists.

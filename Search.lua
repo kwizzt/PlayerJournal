@@ -90,6 +90,15 @@ local function Prepare(q)
 	return f
 end
 
+-- A saved line as you read it: links and colors have codes in them, which "item" would match.
+local function Readable(text)
+	return (text:gsub("|H.-|h(.-)|h", "%1"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn.-:", ""):gsub("|r", ""))
+end
+
+local function Has(text, word)
+	return text:lower():find(word, 1, true) and (not text:find("|", 1, true) or Readable(text):lower():find(word, 1, true))
+end
+
 local function Test(f, row, n)
 	if f.tag and not row:find(f.tag, 1, true) then return nil end
 	if f.players and not f.players[tonumber(row:match("^%d+;p(%d+)"))] then return nil end
@@ -100,7 +109,7 @@ local function Test(f, row, n)
 	if f.to and t >= f.to then return nil end
 	if f.places and not f.places[z] then return nil end
 	if f.runs and not f.runs[r] then return nil end
-	if f.text and not text:lower():find(f.text, 1, true) then return nil end
+	if f.text and not Has(text, f.text) then return nil end
 	return { t = t, p = p, k = k, l = l, z = z, r = r, c = c, xy = xy, text = text, n = n }
 end
 

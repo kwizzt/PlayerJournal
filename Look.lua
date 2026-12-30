@@ -385,12 +385,13 @@ function Look.CountPill(parent)
 	return pill
 end
 
--- Shows a text in full when it had to be cut.
-function Look.ShowCut(owner, text)
-	if not text:IsTruncated() then return end
+-- Shows those of the texts in full that had to be cut.
+function Look.ShowCut(owner, ...)
 	GameTooltip:SetOwner(owner, "ANCHOR_TOPLEFT")
-	GameTooltip:AddLine(text:GetText(), 1, 1, 1, true)
-	GameTooltip:Show()
+	for _, text in ipairs({ ... }) do
+		if text:IsTruncated() then GameTooltip:AddLine(text:GetText(), 1, 1, 1, true) end
+	end
+	GameTooltip:Show() -- without a line it stays hidden
 end
 
 -- Shows `text` when you point at the frame. It can be a function that returns the text.

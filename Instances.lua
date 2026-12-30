@@ -169,7 +169,7 @@ ns.On("PVP_MATCH_COMPLETE", function(_, winner)
 	local mine = Plain(GetBattlefieldArenaFaction())
 	winner = Plain(winner)
 	if winner == 0 or winner == 1 then
-		run.result = winner == mine and "Won" or "Lost"
+		run.result = mine and (winner == mine and "Won" or "Lost") -- unknown without your side
 	else
 		run.result = "Draw"
 	end

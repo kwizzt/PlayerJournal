@@ -58,7 +58,7 @@ function ns.CreatePeopleList(parent, width, note, isOpen, onClick)
 		row.bottom:SetText(ns.LevelAndClass(p) or Color(Look.GRAY, "Level unknown"))
 		row.guild:SetGuild(p.guild, width - 60 - row.bottom:GetStringWidth())
 	end
-	list = ns.CreateScrollList(parent, PERSON_H, BuildPersonRow, Init, onClick, function(row) Look.ShowCut(row, row.top) end)
+	list = ns.CreateScrollList(parent, PERSON_H, BuildPersonRow, Init, onClick, function(row) Look.ShowCut(row, row.top, row.guild.text) end)
 	-- Shows which one is chosen now, without filling the list again.
 	function list:Repaint() self:ForEachFrame(Paint) end
 	return list
@@ -199,6 +199,12 @@ end
 
 local NOBODY = "Your journal is empty.\nPeople appear here when they talk near you, whisper you, join your group or trade with you, and when you target them. Then you can write notes about them and see what you did together."
 
+-- In place of a profile, when none is open.
+local function ShowNobody()
+	ui.personNone:SetText(next(ns.db.players) and "Choose someone on the left" or NOBODY)
+	ui.personNone:Show()
+end
+
 -- The page as it is now, after a change here or elsewhere.
 function ns.RefreshPeople()
 	RefreshList(true)
@@ -243,8 +249,7 @@ function ns.ShowPeople()
 	if id then
 		ShowPerson(id)
 	else
-		ui.personNone:SetText(next(ns.db.players) and "Choose someone on the left" or NOBODY)
-		ui.personNone:Show()
+		ShowNobody()
 	end
 end
 
@@ -285,8 +290,7 @@ ns.AddPopup("PLAYERJOURNAL_DELETE", {
 		if ui.personId == id then
 			ui.personId = nil
 			ui.person:Hide()
-			ui.personNone:SetText("Choose someone on the left")
-			ui.personNone:Show()
+			ShowNobody()
 		end
 		RefreshList(true)
 		ns.RefillRun()

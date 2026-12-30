@@ -48,8 +48,8 @@ local function SetView(view)
 end
 
 local function ShowPeople(run, view)
-	local people = ns.BestKnown(run.players)
-	for _, foe in ipairs(ns.BestKnown(run.foes)) do
+	local people = ns.BestKnown(run, run.players)
+	for _, foe in ipairs(ns.BestKnown(run, run.foes)) do
 		foe.foe = true
 		people[#people + 1] = foe
 	end

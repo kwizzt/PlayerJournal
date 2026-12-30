@@ -81,7 +81,8 @@ local function History(p, d)
 	if p.kills then return "killed by you " .. p.kills end
 	if p.groupKills then return "group killed " .. p.groupKills end
 	if d.times > 1 then return "together " .. d.times .. " times" end
-	return d.against > 1 and "against you " .. d.against .. " times" or "new"
+	if d.against > 1 then return "against you " .. d.against .. " times" end
+	return d.new and "new" or "met before"
 end
 
 local function InitShort(row, d)
@@ -94,14 +95,14 @@ local function InitShort(row, d)
 	ns.PaintMarkButton(row.fav, d.id, "fav")
 end
 
--- People you know best come first.
-local function Items(ids)
+-- The people of a run, or its enemies. Those you know best come first.
+local function Items(run, ids)
 	local items = {}
 	local with, against = ns.AllTimes()
 	for _, id in ipairs(ids) do
 		local p = ns.db.players[id]
 		if p then items[#items + 1] = { id = id, times = with[id] or 0, against = against[id] or 0,
-			known = (with[id] or 0) + (against[id] or 0), name = p.name } end
+			known = (with[id] or 0) + (against[id] or 0), new = p.first >= run.start, name = p.name } end
 	end
 	table.sort(items, function(a, b)
 		if a.known ~= b.known then return a.known > b.known end
@@ -131,9 +132,9 @@ local function CreateSide(who, x, title, look)
 	s.list = ns.CreateScrollList(s, SHORT, BuildShort, InitShort, function(d) ns.OpenPerson(d.id) end)
 	s.list:SetPoint("TOPLEFT", 0, -26)
 	s.list:SetPoint("BOTTOMRIGHT", -20, 0)
-	function s:SetPeople(ids)
+	function s:SetPeople(run, ids)
 		count:SetText(Color(look.ink, #ids))
-		self.list:Fill(Items(ids))
+		self.list:Fill(Items(run, ids))
 	end
 	return s
 end
@@ -161,10 +162,10 @@ function ns.CreateWho(parent)
 		self.foes:SetShown(pvp)
 		self.hint:SetShown(pvp)
 		if pvp then
-			self.mine:SetPeople(run.players)
-			self.foes:SetPeople(run.foes)
+			self.mine:SetPeople(run, run.players)
+			self.foes:SetPeople(run, run.foes)
 		else
-			self.all:Fill(Items(run.players))
+			self.all:Fill(Items(run, run.players))
 		end
 	end
 
