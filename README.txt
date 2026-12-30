@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.10.0-test6, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.0-test7, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -115,7 +115,8 @@ JOURNEY
   When you die the map turns gray and blue, and dots show the way from the graveyard.
   A hearthstone, a swirl, a gryphon, a boat or a zeppelin shows how you traveled. The way
   on a boat is dotted. When the journal can't tell a portal from a teleport, it says so.
-  At the end the whole way lights up, one continent after the other.
+  As playback goes on, earlier lines and signs fade, so the newest part stands out. At the
+  end the whole way lights up, one continent after the other, the oldest part faintest.
   Point at a sign or a companion for more: playback waits, and a click opens the entry
   or the run.
   Drag the slider to any moment. Turn the mouse wheel to zoom and drag to move the
