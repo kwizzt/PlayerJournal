@@ -17,6 +17,9 @@ local BLEND = 0.5        -- seconds that takes
 local FADES = 3.2        -- seconds in which a line loses most of its glow
 local YOUNG = 9          -- and after which it has none left
 local OLD = 0.12         -- the light that stays
+local FRESH = 4          -- seconds before a way begins to fade away itself
+local TRACE = 0.22       -- to what stays of it
+local FIRST = 0.3        -- what the oldest way has when all of it is lit up at the end; the newest has all
 local MINE, THEIRS = 1200, 700 -- lines drawn at once, the newest first
 local MANY = 400         -- after so many new ones all are drawn anew, without those walked again
 local BRIEF = 400        -- of yours while the slider is dragged
@@ -24,7 +27,7 @@ local CELL = 7           -- pixels: a way walked again this close to a newer one
 local BESIDE = 8         -- but so many lines in a row are, or a bend would have gaps
 local GLOW = 5           -- how much wider than its line the glow is
 local GLOWS = 500        -- so many lines glow, the newest; at the end all do
-local TURNS = 4          -- the glow of a line is brought up to date every so many frames
+local TURNS, SLOW = 4, 24 -- the glow of a line is brought up to date every so many frames, and how far it faded
 local MARGIN = 0.6       -- lines are drawn this far around the view, in views
 local DOTTED, DOT_GAP = 60, 5.5 -- walks from the graveyard and rides on boats drawn at once, pixels between two dots
 local DOTS = { g = { 0.62, 0.82, 1 }, s = { 1, 0.9, 0.62 } }
@@ -407,9 +410,25 @@ function Journey.CreateMap(parent, width, height)
 
 	local pieces, young = {}, {} -- the lines drawn, and those of them that still lose light
 
+	-- How much there is to see of what you did at a moment, from 1 down to TRACE. At the end
+	-- it depends on when in your time on this continent it was.
+	function map:Fresh(f)
+		local age = now - f - FRESH
+		local fresh = age > 0 and Mix(TRACE, 1, math.exp(-age / film.fades)) or 1
+		if self.lit == 0 then return fresh end
+		local bounds = film.bounds[land]
+		return Mix(fresh, Mix(FIRST, 1, ((f - bounds.from) / math.max(1, bounds.to - bounds.from)) ^ 1.5), self.lit)
+	end
+
+	-- The same for signs, which fade less, and not at the end.
+	function map:FreshSign(f) return Mix(Mix(0.4, 1, self:Fresh(f)), 1, self.lit) end
+
 	local function PaintPiece(p, light)
-		local ink, dark = p.ink, Mix(0.62, 1, light)
-		p.core:SetVertexColor(ink[1] * dark, ink[2] * dark, ink[3] * dark, p.flight and 0.55 or 1)
+		local ink, dark, fresh = p.ink, Mix(0.62, 1, light), map:Fresh(p.f)
+		light = light * fresh
+		p.core:SetVertexColor(ink[1] * dark, ink[2] * dark, ink[3] * dark, (p.flight and 0.55 or 1) * fresh)
+		if p.edge and p.fresh ~= fresh then p.edge:SetVertexColor(0.08, 0.05, 0.01, 0.55 * fresh) end
+		p.fresh = fresh
 		if p.glow then
 			p.glow:SetVertexColor(ink[1], ink[2], ink[3], 0.5 * light)
 			p.hot:SetVertexColor(1, 0.98, 0.88, 0.85 * light)
@@ -435,7 +454,6 @@ function Journey.CreateMap(parent, width, height)
 		Place(p.core, p.x1, p.y1, p.x2, p.y2, p.size, 1)
 		if p.edge then
 			Place(p.edge, p.x1, p.y1, p.x2, p.y2, p.size + 2.6)
-			p.edge:SetVertexColor(0.08, 0.05, 0.01, 0.55)
 		end
 		if p.glow then
 			Place(p.glow, p.x1, p.y1, p.x2, p.y2, p.size * GLOW, 0.3)
@@ -530,6 +548,8 @@ function Journey.CreateMap(parent, width, height)
 		table.sort(marks, function(a, b) return a.f < b.f end)
 	end
 
+	local function PaintMark(g) g.drawn:SetAlpha(g.tomb and map:FreshSign(g.f) or map:Fresh(g.f)) end
+
 	local function DrawDots()
 		while marks[markAt + 1] and marks[markAt + 1].f <= now do
 			markAt = markAt + 1
@@ -538,6 +558,8 @@ function Journey.CreateMap(parent, width, height)
 			local size = (g.tomb and TOMB or DOT) / map.zoom
 			mark:SetSize(size, size)
 			if g.ink then mark:SetVertexColor(g.ink[1], g.ink[2], g.ink[3]) end
+			g.drawn = mark
+			PaintMark(g)
 			mark:SetPoint("CENTER", canvas, "TOPLEFT", g.x, -g.y)
 		end
 	end
@@ -596,7 +618,7 @@ function Journey.CreateMap(parent, width, height)
 	end
 
 	-- Draws the lines up to a moment. `again` draws everything anew.
-	local litAt, turn = 0, 0
+	local litAt, turn, slow = 0, 0, 0
 	function map:DrawLines(f, again)
 		local back = f < now
 		now = f
@@ -622,10 +644,18 @@ function Journey.CreateMap(parent, width, height)
 				else
 					p.glow:Hide()
 					p.hot:Hide()
+					p.glow, p.hot = nil, nil
 					PaintPiece(p, OLD)
 				end
 			end
 			young = kept
+			slow = slow % SLOW + 1
+			for i = slow, #pieces, SLOW do
+				local p = pieces[i]
+				if self.lit > 0 or not p.faint and not p.glow then PaintPiece(p, LightOf(p)) end
+				p.faint = now - p.f > FRESH + 4 * film.fades -- it fades no further
+			end
+			for i = slow, markAt, SLOW do PaintMark(marks[i]) end
 		end
 		litAt = self.lit
 		lines:SetAlpha((1 - 0.35 * self.spirit) * self.dimmed)

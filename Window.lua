@@ -21,6 +21,7 @@ local OPTIONS = {
 	{ "buffs", "Count buffs and revives between me and people outside my group" },
 	{ "thanks", "Offer to thank strangers who buff or revive me" },
 	{ "paths", "Save where I go, and where my party or raid goes" },
+	{ "debug", "Debug panel, for finding bugs in Player Journal" },
 }
 
 -- `refresh` brings a page up to date when it is opened, `marked` after a mark or label
@@ -70,12 +71,33 @@ function ns.PersonChanged()
 	ns.RefreshCard()
 end
 
+local debugButton -- opens the debug panel; made when that is first turned on
+
+local function ShowDebugButton()
+	local on = ns.db.settings.debug
+	if on and not debugButton then
+		debugButton = Look.Button(ui.frame.TitleContainer, 52, 17, "Debug", ns.ToggleDebug)
+		debugButton:SetPoint("RIGHT", ui.version, "LEFT", -8, 0)
+		ui.debugButton = debugButton
+	end
+	if debugButton then debugButton:SetShown(on) end
+end
+
+local function SwitchDebug()
+	local on = not ns.db.settings.debug
+	if not on then ns.CloseDebug() end
+	ns.SetDebug(on)
+	if on then ns.OpenDebug() end
+	ShowDebugButton()
+end
+
 local function BuildOptions(f)
 	local options = CreateFrame("DropdownButton", nil, f.TitleContainer, "UIPanelIconDropdownButtonTemplate") -- a gear
 	options:SetupMenu(function(_, root)
 		for _, option in ipairs(OPTIONS) do
 			local key = option[1]
 			root:CreateCheckbox(option[2], function() return ns.db.settings[key] end, function()
+				if key == "debug" then return SwitchDebug() end
 				ns.db.settings[key] = not ns.db.settings[key]
 				if key == "autoTag" then ns.RefreshPeople() end
 			end)
@@ -127,11 +149,13 @@ local function Build()
 	local version = f.TitleContainer:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	version:SetPoint("RIGHT", -32, 0)
 	version:SetText("v" .. ns.VERSION)
+	ui.version = version
 	f:SetPortraitToAsset("Interface\\AddOns\\PlayerJournal\\corner.tga")
 	Look.MakeWindow(f)
 	table.insert(UISpecialFrames, "PlayerJournalFrame") -- closes with Escape
 
 	BuildOptions(f)
+	ShowDebugButton()
 	for i in ipairs(TABS) do BuildTab(f, i) end
 	PanelTemplates_SetNumTabs(f, #TABS)
 	PlaceTabs(f)
@@ -179,43 +203,6 @@ BINDING_NAME_PLAYERJOURNAL_TOGGLE = "Open the journal"
 
 -- Commands -----------------------------------------------------------------------
 
-local function Good(text) return Look.Color("60ff60", text) end
-local function Bad(text) return Look.Color("ff6060", text) end
-
-local function PrintStatus()
-	local db = ns.db
-	local people, gendered = 0, 0
-	for _, p in pairs(db.players) do
-		people = people + 1
-		if p.gender then gendered = gendered + 1 end
-	end
-	ns.Print(people .. " people, " .. ns.CountEntries() .. " entries.")
-	local target = db.players[ns.Snapshot("target")]
-	ns.Print("Gender known for " .. gendered .. " of " .. ns.Count(people, "person", "people")
-		.. (target and ". Your target " .. target.name .. ": " .. (target.gender or "not known") or "") .. ".")
-	ns.Print("Chat right now: " .. (ns.ChatLocked() and Bad("hidden by the game") or Good("readable"))
-		.. ". Waiting to be read: " .. #db.pending
-		.. ". Recovered so far: " .. db.stats.recovered .. ". Lost: " .. db.stats.lost .. ".")
-	ns.Print("Attackers you survive: " .. (ns.MeterOn() and Good("saved")
-		or Bad("not saved") .. ", because the game's damage meter is off. Type /pj meter to turn it on") .. ".")
-	local read, deaths = db.stats.groupRead, db.stats.groupRead + db.stats.groupMissed
-	ns.Print("Who killed your group members: "
-		.. (deaths == 0 and "no death seen yet" or "read for " .. read .. " of " .. deaths .. " deaths") .. ".")
-	local leaders, known, short = ns.FinderCounts()
-	ns.Print("Group finder: " .. (leaders == 0 and "no leader's name read yet" or "read " .. ns.Count(leaders, "leader") .. ", " .. known .. " in your journal"
-		.. (short > 0 and ", " .. short .. " without a surname" or "")) .. ".")
-	local tried = db.stats.thanksSent + db.stats.thanksFailed
-	ns.Print("Thank-you button: " .. (tried == 0 and "not used yet" or "worked " .. db.stats.thanksSent .. " of " .. ns.Count(tried, "time"))
-		.. ". Buffs you gave to someone the game did not name: " .. db.stats.buffsHidden .. ".")
-	local mine, others, group, seen, me = ns.PathStatus()
-	ns.Print(("Paths saved: %d KB of yours, %d KB of others. Your position right now: "):format(math.ceil(mine / 1024), math.ceil(others / 1024))
-		.. (me and Good("readable") .. " (" .. me .. ")" or Bad("not given by the game")) .. ". Others in your group: " .. group .. ", placed by UnitPosition: " .. seen.UnitPosition .. ", by the map: " .. seen.map .. ".")
-	local move = ns.lastMove
-	ns.Print("Last teleport or loading screen: " .. (move and "saved as " .. move.how .. ", after the spell " .. (move.spell or "none") or "none since you logged in") .. ".")
-	local spy = ns.SpyCount()
-	ns.Print("Spy's Kill on Sight list: " .. (spy and ns.Count(spy, "player") or "not found, Spy is not running") .. ".")
-end
-
 local function TurnMeterOn()
 	C_CVar.SetCVar("damageMeterEnabled", "1")
 	ns.Print(ns.MeterOn() and "The game's damage meter is on. Players who attack you will now be saved."
@@ -223,7 +210,8 @@ local function TurnMeterOn()
 end
 
 local COMMANDS = {
-	[""] = PlayerJournal_Toggle, status = PrintStatus, target = PlayerJournal_OpenTarget, meter = TurnMeterOn,
+	[""] = PlayerJournal_Toggle, status = ns.PrintStatus, target = PlayerJournal_OpenTarget, meter = TurnMeterOn,
+	debug = ns.ToggleDebug,
 }
 
 SLASH_PLAYERJOURNAL1 = "/pj"

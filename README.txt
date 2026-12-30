@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.10.0-test6, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.0-test8, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -6,6 +6,7 @@ COMMANDS
   /pj target    open the player you target, or point at
   /pj meter     turn on the game's damage meter (see PVP)
   /pj status    counts, and whether the game is hiding chat right now
+  /pj debug     open or close the debug panel, once it is turned on (see DEBUG PANEL)
 
 KEYS
   In the game's Key Bindings, under Player Journal: "Open your target's entry" and
@@ -115,7 +116,8 @@ JOURNEY
   When you die the map turns gray and blue, and dots show the way from the graveyard.
   A hearthstone, a swirl, a gryphon, a boat or a zeppelin shows how you traveled. The way
   on a boat is dotted. When the journal can't tell a portal from a teleport, it says so.
-  At the end the whole way lights up, one continent after the other.
+  As playback goes on, earlier lines and signs fade, so the newest part stands out. At the
+  end the whole way lights up, one continent after the other, the oldest part faintest.
   Point at a sign or a companion for more: playback waits, and a click opens the entry
   or the run.
   Drag the slider to any moment. Turn the mouse wheel to zoom and drag to move the
@@ -159,6 +161,24 @@ NOTES
 WHAT IS NEVER SAVED
   Trade, Services and group-finder channels.
 
+DEBUG PANEL
+  For finding bugs in this addon. It is off until you pick "Debug panel" under
+  "Options". Then a "Debug" button stands next to the version at the top of the
+  journal. The button and /pj debug open and close the panel, and a panel you left open
+  is there again after a /reload or the next login.
+  It shows what /pj status says, kept up to date, and a log: teleports, boats, loading
+  screens, saved paths, what the game hides, and errors of this addon with the calls
+  that led to them. Point at a line to read all of it.
+  "Make a report" puts the status, the errors and the newest 150 lines of the log in
+  one text, with your game version, place, group, options and some other addons.
+  "Copy the report" selects it, and Ctrl+C (Cmd+C on a Mac) copies it. The journal
+  doesn't send the report anywhere: it stays on your computer until you paste it.
+  The report leaves out chat, your own names and the names of people in your journal
+  or your group. The text of an error can still hold chat or a name the journal doesn't
+  know, and so can what you type. Read the report before you share it.
+  The log keeps the newest 300 lines and 20 errors. Closing the panel keeps the log;
+  turning the panel off under "Options" deletes it.
+
 SAVED DATA (for a later backup, sync or website tool)
   File: WTF\Account\<account>\SavedVariables\PlayerJournal.lua
   The game writes it when you log out or /reload. Copy it to back it up.
@@ -192,6 +212,7 @@ SAVED DATA (for a later backup, sync or website tool)
     longBuffs     { [spell id] = true } for buffs of five minutes or more
     paths[owner]  a list of stretches, oldest first; see "Path" below. The owner is
                   c<char> for you or p<player> for someone in your group
+    debug         the log of the debug panel; only there while that is on
     chunks[n]     up to 500 log entries, one per line
     tail[n]       the newest entries, not yet joined into a chunk
 

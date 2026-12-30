@@ -159,6 +159,9 @@ page.menu:Menu()["Whole journey"]() Advance(1) local stop, stops = nil, 0 for _,
 eq(stops, 1, "one stop for both") eq(#stop.with, 1, "with the other") for _, id in ipairs(two) do NS.db.players[id] = nil end
 local st = page.film.stretches local a, b = st[#st - 1], st[#st] eq(b.how, "C", "it goes on") if b.t - a.stop <= 10 then eq(b.x[1], a.x[a.n], "from there") else eq(true, false, "too far apart") end
 page.menu:Menu()["Whole journey"]() Advance(1) end
+-- What is long ago fades to a trace, a sign less, and at the end signs have all their light.
+do local map, film = page.canvas, page.film page.Seek(film.walked) Play(0.1) local old, new = map:Fresh(0), map:Fresh(film.walked) eq(new, 1, "the newest is all there") eq(old < new and old > 0.1, true, "the oldest is faint") eq(map:FreshSign(0) > old, true, "its sign less")
+page.Seek(film.length) Play(0.1) eq(map:FreshSign(0), 1, "signs at the end") eq(map:Fresh(0) < map:Fresh(film.walked), true, "the oldest is faintest") end
 -- The end picture has its names also when you jump there or come back.
 page.Seek(0) page.SetPlaying(true) Play(0.5) page.Seek(page.film.length) Play(1) eq(page.zones.used > 0, true, "zones are named") NS.OpenTab(NS.TAB.people) NS.OpenTab(NS.TAB.journey) Advance(1) Play(1) eq(page.zones.used > 0, true, "also after coming back")
 -- A time without a walk leaves the choice of another.

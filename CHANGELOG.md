@@ -8,13 +8,14 @@
 - The hover info now also shows in Total RP 3's tooltip.
 - New filter "Buffs and revives" for messages, and two new orders for the People list.
 - The group finder, the buff counts and the thank-you button each have a switch under Options.
-- The journal now saves where you go in the open world, and where the people in your party or raid go. The new Journey tab plays it back on the game's map: your way as a golden line, your companions in the colors of their classes, and signs where you met someone, died, killed another player or entered a dungeon. When you die, the map turns gray and blue until you are back at your body.
+- The journal now saves where you go in the open world, and where the people in your party or raid go. The new Journey tab plays it back on the game's map: your way as a golden line, your companions in the colors of their classes, and signs where you met someone, died, killed another player or entered a dungeon. Earlier lines and signs fade as it plays. When you die, the map turns gray and blue until you are back at your body.
 - It also shows how you traveled: hearthstone, teleport, portal, summoning, flight path, boat, zeppelin and the Deeprun Tram each look different. Trips from earlier test builds may only say "Portal or teleport".
 - On that map, point at a sign or a companion to see who or what it was, and click it to open the profile or the run. Drag the slider to any moment, or drag and zoom the map yourself. In a raid, people you know have a line and the others are dots.
 - If you have the addon OpenMap and play in English, the Journey tab uses its map when you zoom in, so every zone is sharp.
 - Paths are kept from this version on, so the map starts empty. An hour of play takes about 1 to 2 KB, and about 56 KB in an open world raid of 40. Paths stay on your computer, and a companion's path goes when you delete their profile. "Save where I go, and where my party or raid goes" under Options turns it off.
 - Your level-ups and your deaths to monsters are now saved too. Find them on the Search tab under "Your level-ups and deaths".
 - The journal now saves whether someone's character is male or female, when the game shows it. Nothing in the window changes. People you already have get it when you see or hear from them again, or open their profile while the game still knows them. `/pj status` says for how many it is known.
+- New under Options, off by default: a debug panel for finding bugs in Player Journal. It shows what `/pj status` says, a log of recent events and errors, and a report to copy. The report leaves out chat and the names of people in your journal, but read it before you share it: the text of an error can still hold a name.
 - Other addons can now read the people in your journal and add a tab to its window.
 - For those addons, the journal counts how often you met someone: everything until you were apart for half an hour is one meeting. Past meetings are counted once from what is saved.
 

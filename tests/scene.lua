@@ -89,7 +89,19 @@ local function Roleplay()
  g:SetOwner(UIParent) for i, t in ipairs(lines) do g:AddLine(t) g:GetLeftLine(i) end NS.AddJournal(g, who, false, true)
  local w, h = 0, 18 for i = 1, #g.lines do w = math.max(w, math.min(330, MEASURE_W(g:GetLeftLine(i)))) end
  for i = 1, #g.lines do local f = g:GetLeftLine(i) f:SetWidth(w) h = h + MEASURE_H(f) + 2 end g:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -20) g:SetSize(w + 20, h) g.__shown = true PICTURE = g end
+-- The debug panel (30), its report (31), and the journal with the button and the open options (32).
+local function Debugging(n)
+ ANCHOR = nil W.at.player = {1000, 1000, 0} W.group, W.members, W.units.party1 = true, 2, P[2] W.at.party1 = {1010, 1000, 0} W.addons = {OpenMap = true, Spy = true}
+ PlayerJournal_Toggle() local gear = NS.ui.frame.TitleContainer.__kids[2] local function Menu() return gear:Menu() end Menu()["Debug panel, for finding bugs in Player Journal"]()
+ local function Walk(dx, looks) for _ = 1, looks do W.at.player[1] = W.at.player[1] + dx W.at.party1[1] = W.at.player[1] + 10 Advance(2) end end
+ Walk(14, 12) Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 8690) W.at.player[1] = 9000 Walk(14, 9) Walk(60, 8) Fire("PLAYER_LEAVING_WORLD") W.at.player[3] = 1 W.zone, W.sub = "Durotar", "Zeppelin tower" Fire("PLAYER_ENTERING_WORLD", false, false) Fire("ZONE_CHANGED_NEW_AREA") Walk(14, 6)
+ for _ = 1, 3 do LuaError("Interface/AddOns/PlayerJournal/JourneyPage.lua:412: attempt to index field 'stretch' (a nil value)", "[Interface/AddOns/PlayerJournal/JourneyPage.lua]:412: in function 'Seek'\n[Interface/AddOns/PlayerJournal/JourneyPage.lua]:988: in function <Interface/AddOns/PlayerJournal/JourneyPage.lua:982>") end Walk(14, 3)
+ local f = NS.debugPanel f:ClearAllPoints() f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -20) PICTURE = f
+ if n == 31 then f.live.make.__scripts.OnClick() f.report.doing:SetText("Took the zeppelin to Durotar and opened the Journey tab.") Advance(1) f.report.copy.__scripts.OnClick() REPORT = f.report.box.EditBox:GetText() end
+ if n == 32 then PICTURE = NS.ui.frame Advance(1) local L, items = NS.Look, Menu() local m = CreateFrame("Frame", nil, PICTURE) m:SetPoint("TOPRIGHT", -8, -24) m:SetSize(440, #items * 20 + 16) L.Fill(m, "15120d", 0.98) L.Border(m, 0, 1):Paint("8a6a3a")
+  for i, item in ipairs(items) do local b = CreateFrame("Frame", nil, m) b:SetPoint("TOPLEFT", 12, -10 - (i - 1) * 20) b:SetSize(13, 13) L.Border(b, 0, 1):Paint("9a8a65") if item[2] then L.SetIcon(L.Picture(b, 13, "TOPLEFT", 0, 0), "check") end Label(m, i == #items and "GameFontNormal" or "GameFontHighlight", item[1], 34, 10 + (i - 1) * 20) end end end
 function Scene(n)
+ if n >= 30 then return Debugging(n) end
  if n == 29 then Buffs() return Tooltip(2) elseif n == 24 then return Finder() elseif n == 26 then return Roleplay() elseif n == 25 then local _, anna = Buffs() Advance(700) NS.OfferThanks(anna, "b", "Power Word: Fortitude, Shadow Protection", GetTime()) PICTURE = NS.thanksBox return
  elseif n == 27 then local _, anna = Buffs() NS.OpenPerson(anna) return Advance(1) elseif n == 28 then Buffs() NS.OpenTab(NS.TAB.stats) return Advance(1) end
  if n == 22 then Guilds() NS.OpenGuild("Knights of the Vale") return Advance(1) elseif n == 23 then NS.OpenGuild("Night Harvest") NS.ui.guilds.page.views.log.__scripts.OnClick() return Advance(1) end

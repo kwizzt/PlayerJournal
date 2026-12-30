@@ -23,6 +23,13 @@ local MOUNTED = 14    -- yards a second, when the game does not tell your speed
 local SLIP = 12       -- yards you may be further than your speed explains
 local ABOARD = 100    -- yards around you in which the others are on your boat
 
+-- The letters of README.txt in words, for /pj status and the debug panel.
+local KINDS = { w = "on foot or riding", g = "as a ghost", f = "on a flight path", s = "on a boat or zeppelin" }
+local HOW = {
+	C = "went on", L = "logged in", H = "hearthstone", T = "teleport", P = "portal", S = "summoned",
+	B = "boat or zeppelin", D = "out of a dungeon", N = "position came back", J = "cause unknown",
+}
+
 local recorders = {}  -- owner -> the stretch being made; an owner is c<character> or p<player>
 local begins = "L"    -- how your next stretch begins, see README.txt
 local magic = { at = -math.huge } -- what may take you elsewhere: how, and when it was cast
@@ -58,7 +65,9 @@ local function UpdateCarried(r, continent, x, y, now)
 	local dx, dy, reach = x - last[1], y - last[2], fastest * (now - last[3]) + SLIP
 	local fast = not Plain(UnitOnTaxi("player")) and dx * dx + dy * dy > reach * reach
 	-- Once can be a leap.
+	local was = carried
 	carried, swift = fast and swift, fast
+	if carried ~= was then ns.Debug("Travel", carried and "Something carries you: a boat or a zeppelin" or "Nothing carries you anymore") end
 end
 
 -- w on foot or riding, g as a ghost, f on a flight path, s on a boat or a zeppelin.
@@ -92,6 +101,8 @@ local function Begin(owner, kind, how, continent, x, y, now)
 	recorders[owner] = r
 end
 
+local function IsMine(r) return r.owner:sub(1, 1) == "c" end
+
 local function Latest(r) return r.between[#r.between] or r.kept end
 
 -- Returns how a stretch that goes on from here begins. A single look is nothing to draw
@@ -103,6 +114,7 @@ local function Finish(r)
 	local paths = ns.db.paths
 	paths[r.owner] = paths[r.owner] or {}
 	table.insert(paths[r.owner], r.head .. table.concat(r.steps, " "))
+	if IsMine(r) then ns.Debug("Path", "Saved your way: %s, began as %s (%s), %d points, %d seconds", KINDS[r.kind], r.how, HOW[r.how], #r.steps + 1, r.t) end
 	return "C"
 end
 
@@ -145,6 +157,12 @@ local function HowMoved()
 	return how
 end
 
+-- For /pj status and the debug panel.
+local function Moved(how)
+	ns.lastMove = { how = how, means = HOW[how], spell = lastSpell }
+	ns.Debug("Travel", "A leap or a loading screen, saved as %s (%s), last spell %s", how, HOW[how], lastSpell or "none")
+end
+
 local function Look(owner, unit, mine)
 	local continent, x, y = WhereIs(unit)
 	if not continent then return end
@@ -168,7 +186,7 @@ local function Look(owner, unit, mine)
 			how = kind == "g" and "J" or goesOn
 		elseif mine then
 			how = HowMoved()
-			ns.lastMove = { how = how, spell = lastSpell }
+			Moved(how)
 		end
 	elseif mine then
 		how, begins = begins, "N"
@@ -181,7 +199,10 @@ end
 local function LookAround()
 	local now = GetTime()
 	for _, r in pairs(recorders) do
-		if now - Latest(r)[3] > LOST then Finish(r) end
+		if now - Latest(r)[3] > LOST then
+			if IsMine(r) then ns.Debug("Path", "The game has not told your position for %d seconds", LOST) end
+			Finish(r)
+		end
 	end
 	if not ns.db.settings.paths or IsInInstance() then return end
 	Look("c" .. ns.charId, "player", true)
@@ -205,7 +226,7 @@ ns.On("PLAYER_ENTERING_WORLD", function(_, login, reload)
 		begins = "C"
 	else
 		begins = leaving == "J" and wasInside and "D" or leaving
-		ns.lastMove = { how = begins, spell = lastSpell }
+		Moved(begins)
 	end
 	wasInside = IsInInstance()
 	if wasInside then carried = false end
@@ -232,9 +253,15 @@ ns.OnMine("UNIT_SPELLCAST_SUCCEEDED", function(_, _, _, spell)
 	if not spell then return end
 	lastSpell = spell
 	local how = HowCasts(spell)
-	if how then magic = { how = how, at = GetTime() } end
+	if how then
+		magic = { how = how, at = GetTime() }
+		ns.Debug("Travel", "Cast the spell %s, which counts as %s (%s)", spell, how, HOW[how])
+	end
 end)
-hooksecurefunc(C_SummonInfo, "ConfirmSummon", function() magic = { how = "S", at = GetTime() } end)
+hooksecurefunc(C_SummonInfo, "ConfirmSummon", function()
+	magic = { how = "S", at = GetTime() }
+	ns.Debug("Travel", "Accepted a summoning")
+end)
 
 -- For the rest of the addon ---------------------------------------------------------------
 
