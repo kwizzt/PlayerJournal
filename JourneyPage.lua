@@ -299,7 +299,7 @@ local function PlaceZoneNames(boxes, Crossings)
 		local was = zone.off
 		zone.off = nil
 		local width, height = zone.width * zoom, zone.height * zoom
-		if width > 90 then
+		if width > 90 and not (map.lit > 0 and zone.name == film.zone) then -- the title says that one
 			journey.ruler:SetText(zone.name)
 			local wide = journey.ruler:GetStringWidth()
 			zone.wide = wide
@@ -338,6 +338,9 @@ end
 -- Chooses the signs that have room, the most important first, and then places the names.
 local function ChooseSigns(current)
 	local taken, boxes, chosen, zoom = {}, {}, {}, journey.layZoom
+	if map.lit > 0 and journey.signsAt and not journey.signsAt.lit then -- at the end the zones are named anew
+		for _, zone in ipairs(map:Zones()) do zone.light, zone.off = 0, nil end
+	end
 	local function Choose(e)
 		local other = TakeSpot(taken, e.x * zoom, e.y * zoom, CROWDED, CROWDED, e)
 		if not other then
