@@ -22,7 +22,17 @@ function ns.CreateSearchBox(parent, hint, width, changed)
 	local box = CreateFrame("EditBox", nil, parent, "SearchBoxTemplate")
 	box:SetSize(width, 22)
 	box.Instructions:SetText(hint)
-	box:HookScript("OnTextChanged", ns.Throttle(0.25, changed))
+	local known = "" -- the text the page shows the results of
+	box:HookScript("OnTextChanged", ns.Throttle(0.25, function()
+		if box:GetText() == known then return end
+		known = box:GetText()
+		changed()
+	end))
+	-- Changes the text without a search, for when the page is about to be filled anyway.
+	function box:SetQuietly(text)
+		known = text
+		self:SetText(text)
+	end
 	return box
 end
 
@@ -104,10 +114,19 @@ function ns.CreateCount(page)
 	return count
 end
 
--- A gray text in the middle of `over`, for when there is nothing to show.
-function ns.CreateHint(parent, over, text)
+-- A gray text in the middle of `over`, for when there is nothing to show. `width` is
+-- where it wraps.
+function ns.CreateHint(parent, over, text, width)
 	local hint = parent:CreateFontString(nil, "ARTWORK", "GameFontDisable")
 	hint:SetPoint("CENTER", over)
-	hint:SetText(text)
+	if width then hint:SetWidth(width) end
+	hint:SetJustifyH("CENTER")
+	hint:SetSpacing(4)
+	hint:SetText(text or "")
 	return hint
+end
+
+-- What a list of entries says when it is empty. `filtered`: something was searched for.
+function ns.NothingText(filtered)
+	return filtered and "Nothing found. Try another word or filter." or "Nothing recorded here yet"
 end

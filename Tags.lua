@@ -158,10 +158,13 @@ local function Existing(name)
 	end
 end
 
+-- A label's name without what the game would not show, or nil if nothing is left.
 local function Clean(name)
 	name = strtrim((name:gsub("[|%c]", ""):gsub("%s+", " ")))
 	return name ~= "" and name or nil
 end
+
+ns.CleanLabel = Clean
 
 function ns.LabelsOf(id)
 	local out = {}
@@ -190,7 +193,6 @@ end
 
 -- Without a new name the label is deleted. Renaming to one that exists joins them.
 function ns.ChangeLabel(old, new)
-	new = new and Clean(new)
 	for i, l in ipairs(ns.db.labels) do
 		if l == old then table.remove(ns.db.labels, i) break end
 	end

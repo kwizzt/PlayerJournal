@@ -133,9 +133,9 @@ def draw(n):
             wrap=rg(f,'__wrap') is not False
             nat=width(s,z); fixed=r[2]-r[0]
             ws='pre-wrap' if wrap and nat>fixed+1 else 'pre'
-            just='center' if fixed-nat<1 else 'left'
+            j=rg(f,'__justify'); just=(j or ('center' if fixed-nat<1 else 'left')).lower()
             lh=z+(4 if rg(f,'__spacing') else 0)
-            put((r[0],r[1],r[2]+1,r[3]+4),f"font:500 {z}px/{lh}px Inter;color:{base};white-space:{ws};overflow:hidden;text-overflow:ellipsis;text-shadow:1px 1px 1px #000;",t,clip); return
+            put((r[0],r[1],r[2]+1,r[3]+4),f"font:500 {z}px/{lh}px Inter;color:{base};text-align:{just};white-space:{ws};overflow:hidden;text-overflow:ellipsis;text-shadow:1px 1px 1px #000;",t,clip); return
         if kind=='GameTooltip': put(r,'background:#111;border:2px solid #8d6e52;border-radius:4px;box-sizing:border-box;')
         if tpl=='PortraitFrameTemplate': put(r,'background:#1b1712;border:2px solid #6b6253;box-sizing:border-box;'); put((r[0],r[1],r[2],r[1]+22),'background:#332b20;color:#ffd100;font:500 12px/22px Inter;text-align:center;','Player Journal')
         if tpl=='PortraitFrameTemplate': late.append(lambda: (put((r[0]-5,r[1]-7,r[0]+57,r[1]+55),f'background:url({CORNER}) center/100%;border:3px solid #c9a24a;border-radius:50%;box-sizing:border-box;'), put((r[2]-23,r[1]+1,r[2]-3,r[1]+21),'background:#7a1510;border:1px solid #c9a24a;border-radius:3px;box-sizing:border-box;color:#ffd100;font:bold 12px/18px sans-serif;text-align:center;','✕')))

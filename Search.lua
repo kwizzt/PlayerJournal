@@ -32,7 +32,7 @@ function ns.KindsOf(category)
 end
 
 local SLICE_MS = 5 -- of work per frame
-local LIMIT = 1000 -- entries in one result
+ns.MOST_FOUND = 1000 -- entries in one result
 
 local function Newest(a, b)
 	if a.t ~= b.t then return a.t > b.t end
@@ -114,7 +114,7 @@ function ns.Search(q, slot, done)
 	local f = Prepare(q)
 	if not f then return done({}, false) end
 	local db, out = ns.db, {}
-	local limit = q.limit or LIMIT
+	local limit = q.limit or ns.MOST_FOUND
 	local function Add(row, n)
 		local hit = Test(f, row, n)
 		if hit then out[#out + 1] = hit end
@@ -230,7 +230,8 @@ local function Has(value, text) return value ~= nil and value:lower():find(text,
 
 -- Whether `text`, in small letters, is in someone's name, note, guild, class or labels.
 local function Matches(p, text)
-	if Has(p.name, text) or Has(p.note, text) or Has(p.guild, text) or Has(p.class, text) then return true end
+	if Has(p.name, text) or Has(p.note, text) or Has(p.guild, text) or Has(p.class, text)
+		or Has(LOCALIZED_CLASS_NAMES_MALE[p.class or ""], text) then return true end
 	if p.labels then
 		for label in pairs(p.labels) do
 			if Has(label, text) then return true end

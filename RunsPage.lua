@@ -16,21 +16,22 @@ local FILTERS = {
 local function RefreshList(keep)
 	local items = {}
 	for i, id in ipairs(ns.ListRuns(ui.runs.kinds)) do items[i] = { id = id } end
+	ui.runs.items = items
 	ui.runs.list:Fill(items, keep)
 	ui.runs.count:SetText(ns.Count(#items, "run"))
+	ui.runs.nothing:SetShown(#items == 0 and ui.runs.id ~= nil)
+	ui.runs.none:SetShown(#items == 0 and ui.runs.id == nil)
 end
 
 local function RefreshLog()
 	local r = ui.runs
 	if not r.id then return end
-	ns.Search({ runId = r.id, kinds = ns.KindsOf(r.state.category), oldest = ns.db.settings.oldest.run }, "run", function(rows)
-		r.log:Fill(ns.WithHeadings(rows, true))
+	local oldest = ns.db.settings.oldest.run
+	ns.Search({ runId = r.id, kinds = ns.KindsOf(r.state.category), oldest = oldest }, "run", function(rows, more)
+		r.log:Fill(ns.WithHeadings(rows, true, more, oldest))
+		r.empty:SetShown(r.view == "log" and #rows == 0)
+		r.empty:SetText(r.state.category and ns.NothingText(true) or "No messages were saved from this run")
 	end)
-end
-
-function ns.RefreshRuns()
-	RefreshList(true)
-	if ui.runs.view == "who" then ui.runs.who:Refresh() end
 end
 
 -- "who" lists the people with their marks, labels and notes; "log" is what was said.
@@ -42,34 +43,65 @@ local function SetView(view)
 	for v, b in pairs(r.views) do b:SetOn(v == view) end
 	for _, part in ipairs({ r.people, r.log, r.order, r.category }) do part:SetShown(view == "log") end
 	r.who:SetShown(view == "who")
+	r.empty:Hide()
 	if view == "who" then r.who:SetRun(ns.db.runs[r.id]) else RefreshLog() end
 end
 
 local function ShowPeople(run, view)
-	local people = {}
-	for _, id in ipairs(run.players) do people[#people + 1] = { id = id } end
-	for _, id in ipairs(run.foes) do people[#people + 1] = { id = id, foe = true } end
+	local people = ns.BestKnown(run.players)
+	for _, foe in ipairs(ns.BestKnown(run.foes)) do
+		foe.foe = true
+		people[#people + 1] = foe
+	end
 	ui.runs.people:Fill(people)
 	SetView(view)
 end
 
 local function PaintRow(row) Look.PaintRow(row, nil, nil, ui.runs.id == row.data.id) end
 
--- `view` is "who" or "log", or nil for the one that was open last.
-function ns.OpenRun(id, view)
-	local run = ns.db.runs[id]
-	ns.OpenTab(ns.TAB.runs)
-	local r = ui.runs
+local function ShowRun(id, view)
+	local run, r = ns.db.runs[id], ui.runs
 	r.id = id
 	r.detail:Show()
 	r.name:SetText(ns.RunTitle(run))
 	local mine = ns.db.chars[run.char]
-	r.facts:SetText(ns.RUN_KIND[run.kind] .. (run.diff and ", " .. run.diff or "") .. ", " .. ns.When(run.start) .. ", "
-		.. ns.Duration(run) .. (mine and ", on " .. mine.name or ""))
+	local place = run.kind == "group" and ns.PlaceText(run.place)
+	local diff = run.diff ~= PLAYER_DIFFICULTY1 and run.diff -- "Normal" goes without saying
+	r.facts:SetText(ns.RUN_KIND[run.kind] .. (diff and ", " .. diff or "") .. ", " .. ns.When(run.start)
+		.. (place and " in " .. place or "") .. ", " .. ns.Duration(run) .. (mine and ", on " .. mine.name or ""))
 	r.bosses:SetText(#run.bosses > 0 and "Defeated: " .. table.concat(run.bosses, ", ") or "")
 	r.bar:SetPoint("TOPLEFT", 0, #run.bosses > 0 and -88 or -66)
 	r.list:ForEachFrame(PaintRow)
 	ShowPeople(run, view or r.view)
+end
+
+local function InList(id)
+	for _, item in ipairs(ui.runs.items) do
+		if item.id == id then return true end
+	end
+	return false
+end
+
+-- `view` is "who" or "log", or nil for the one that was open last. The run is also
+-- brought into view in the list.
+function ns.OpenRun(id, view)
+	ns.OpenTab(ns.TAB.runs)
+	local r = ui.runs
+	if not InList(id) then
+		r.kinds = nil
+		r.filter:GenerateMenu()
+		RefreshList()
+	end
+	ShowRun(id, view)
+	r.list:ScrollToElementDataByPredicate(function(item) return item.id == id end)
+end
+
+-- The list and the open run as they are now. The first time, the latest one is open.
+function ns.RefreshRuns()
+	RefreshList(true)
+	local r = ui.runs
+	local id = r.id or r.items[1] and r.items[1].id
+	if id then ShowRun(id) end
 end
 
 -- Called after a profile was deleted, which takes the player out of the open run too.
@@ -92,7 +124,7 @@ local function BuildList(page)
 	r.list = ns.CreateScrollList(page, RUN_H, function(row)
 		row.top = Look.Text(row, "GameFontHighlight")
 		row.top:SetPoint("TOPLEFT", 10, -5)
-		row.top:SetPoint("TOPRIGHT", -6, -5)
+		row.top:SetPoint("TOPRIGHT", -8, -5)
 		row.bottom = Look.Text(row, "GameFontHighlightSmall")
 		row.bottom:SetPoint("BOTTOMLEFT", 10, 5)
 		row.bottom:SetPoint("BOTTOMRIGHT", -6, 5)
@@ -101,10 +133,11 @@ local function BuildList(page)
 		row.top:SetText(ns.RunTitle(run))
 		row.bottom:SetText(Color(Look.GRAY, ns.When(run.start) .. " · " .. ns.Count(ns.RunSize(run), "other")))
 		PaintRow(row)
-	end, function(item) ns.OpenRun(item.id) end)
+	end, function(item) ShowRun(item.id) end, function(row) Look.ShowCut(row, row.top) end)
 	r.list:SetPoint("TOPLEFT", 0, -30)
 	r.list:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", LEFT, 20)
 	r.count = ns.CreateCount(page)
+	r.nothing = ns.CreateHint(page, r.list, "No runs of this kind yet", LEFT - 40)
 end
 
 local function BuildDetail(page)
@@ -114,14 +147,16 @@ local function BuildDetail(page)
 	detail:SetPoint("BOTTOMRIGHT")
 	detail:Hide()
 	r.detail = detail
+	r.none = ns.CreateHint(page, r.detail, "No shared runs yet.\nDungeons, raids, battlegrounds and groups are listed here once you have been in one with other players.", 420)
 	local head = CreateFrame("Frame", nil, detail)
 	head:SetPoint("TOPLEFT")
 	head:SetPoint("TOPRIGHT")
 	head:SetHeight(58)
 	Look.Fill(head, Look.PLACE.fill)
 	Look.Border(head, 0, 2):Paint(Look.PLACE.edge)
-	r.name = head:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+	r.name = Look.Text(head, "GameFontNormalLarge")
 	r.name:SetPoint("TOPLEFT", 14, -11)
+	r.name:SetPoint("TOPRIGHT", -14, -11)
 	r.facts = head:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	r.facts:SetPoint("BOTTOMLEFT", 14, 11)
 	r.bosses = Look.Text(detail, "GameFontHighlightSmall")
@@ -139,7 +174,7 @@ local function BuildDetail(page)
 	r.order:SetPoint("RIGHT", r.bar, "RIGHT", 0, 0)
 	r.category = ns.CreateDropdown(detail, 190, ns.CategoryMenu(r.state, RefreshLog))
 	r.category:SetPoint("RIGHT", r.order, "LEFT", -8, 0)
-	r.people = ns.CreatePeopleList(detail, function(item) return item.foe and Color(Look.AGAINST, "opponent") or "" end,
+	r.people = ns.CreatePeopleList(detail, 206, function(item) return item.foe and Color(Look.AGAINST, "opponent") or "" end,
 		function() return false end, function(item) ns.OpenPerson(item.id) end)
 	r.people:SetPoint("TOPLEFT", r.bar, "BOTTOMLEFT", 0, -7)
 	r.people:SetPoint("BOTTOMRIGHT", detail, "BOTTOMLEFT", 206, 4)
@@ -148,6 +183,7 @@ local function BuildDetail(page)
 	end)
 	r.log:SetPoint("TOPLEFT", r.bar, "BOTTOMLEFT", 230, -7)
 	r.log:SetPoint("BOTTOMRIGHT", -22, 4)
+	r.empty = ns.CreateHint(detail, r.log, nil, 340)
 end
 
 function ns.BuildRuns(page)

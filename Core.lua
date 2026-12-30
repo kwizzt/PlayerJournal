@@ -118,9 +118,17 @@ end
 
 -- Text -----------------------------------------------------------------------
 
+-- 1234567 to "1,234,567".
+function ns.Number(n)
+	local s = tostring(n)
+	local left = #s % 3
+	local out = s:sub(left + 1):gsub("(%d%d%d)", ",%1")
+	return s:sub(1, left) .. (left == 0 and out:sub(2) or out)
+end
+
 -- "1 person", "3 people". Without `many` an "s" is added.
 function ns.Count(n, one, many)
-	return n .. " " .. (n == 1 and one or many or one .. "s")
+	return ns.Number(n) .. " " .. (n == 1 and one or many or one .. "s")
 end
 
 function ns.Capital(text) return (text:gsub("^%l", string.upper)) end

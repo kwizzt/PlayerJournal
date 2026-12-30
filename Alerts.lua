@@ -5,13 +5,20 @@ local Plain, Look = ns.Plain, ns.Look
 local Color, Icon = Look.Color, Look.Icon
 
 ns.NOTE_CHARS = 120 -- about two lines
+local WARN_CHARS = 300 -- in the warning, which is the place to know all of it
 
--- The note on one line, cut after a whole character.
+-- The note on one line, cut after a whole word, or a whole character of a long one.
 local function ShortNote(p, limit)
 	if not p.note then return nil end
 	local s = p.note:gsub("%s+", " ")
 	if #s > limit then
-		s = s:sub(1, limit):gsub("[\128-\191]*$", ""):gsub("[\192-\255|]+$", "") .. "..."
+		local cut = s:sub(1, limit + 1)
+		local space = cut:find(" %S*$")
+		if space and space > limit - 24 then
+			s = cut:sub(1, space - 1) .. "..."
+		else
+			s = cut:sub(1, limit):gsub("[\128-\191]*$", ""):gsub("[\192-\255|]+$", "") .. "..."
+		end
 	end
 	return "\"" .. s .. "\""
 end
@@ -32,11 +39,10 @@ local function Link(id) return "|Haddon:PlayerJournal:" .. id .. "|h[" .. ns.Col
 -- Hovering over or grouping with someone already counts as seeing them, so this
 -- is about the time before.
 local function LastSeen(p)
-	local t, place = p.last, p.lastPlace
-	if time() - t < ns.SAME_VISIT then t, place = p.prev, p.prevPlace end
-	if not t then return "First met " .. ns.Ago(p.first) end
-	place = ns.PlaceText(place)
-	return "First met " .. ns.Day(p.first) .. ", last seen " .. ns.Ago(t) .. (place and " in " .. place or "")
+	local t, place, far = p.last, p.lastPlace, p.far
+	if time() - t < ns.SAME_VISIT then t, place, far = p.prev, p.prevPlace, p.prevFar end
+	if not t then return ns.FirstText(p, ns.Ago(p.first)) end
+	return ns.FirstText(p, ns.Day(p.first)) .. ", " .. ns.LastText(t, place, far)
 end
 
 -- What there was between you before now, a line each: runs, fights, and when you met.
@@ -125,8 +131,9 @@ function ShowNext()
 	box.name:SetText(ns.ColorName(id))
 	box.who:SetText(ns.WhoText(p) .. (p.guild and "  " .. Color(Look.GOLD, "<" .. p.guild .. ">") or ""))
 	local lines = {}
-	local note = ShortNote(p, ns.NOTE_CHARS)
-	if note then lines[1] = Color(Look.NOTE, note) end
+	if p.labels then lines[1] = LabelText(id) end
+	local note = ShortNote(p, WARN_CHARS)
+	if note then lines[#lines + 1] = Color(Look.NOTE, note) end
 	for _, line in ipairs(HistoryLines(id)) do lines[#lines + 1] = Color("c9c4b8", line) end
 	box.text:SetText(table.concat(lines, "\n"))
 	box.ok.text:SetText(#queue > 1 and "Next (" .. #queue - 1 .. " more)" or "OK")

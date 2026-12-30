@@ -27,7 +27,7 @@ local OPTIONS = {
 -- `refresh` brings a page up to date when it is opened, `marked` after a mark or label
 -- of someone changed while it is open.
 local TABS = {
-	[ns.TAB.people] = { label = "People", build = ns.BuildPeople, refresh = ns.RefreshPeople, marked = ns.RefreshPeople },
+	[ns.TAB.people] = { label = "People", build = ns.BuildPeople, refresh = ns.ShowPeople, marked = ns.RefreshPeople },
 	[ns.TAB.search] = { label = "Search", build = ns.BuildSearch, refresh = ns.RefreshSearch },
 	[ns.TAB.runs] = { label = "Shared runs", build = ns.BuildRuns, refresh = ns.RefreshRuns, marked = function() ui.runs.who:Refresh() end },
 	[ns.TAB.guilds] = { label = "Guilds", build = ns.BuildGuilds, refresh = ns.RefreshGuilds, marked = ns.RefreshGuilds },
@@ -165,7 +165,6 @@ local function Build()
 		local n = ui.tab or startTab or ns.TAB.people
 		ui.tab = nil
 		ShowTab(n)
-		if n == ns.TAB.people and ui.personId then ns.OpenPerson(ui.personId) end
 	end)
 	f:SetScript("OnHide", LeavePage)
 end
@@ -219,6 +218,6 @@ SLASH_PLAYERJOURNAL2 = "/playerjournal"
 -- "/pj Name" opens that person, or lists the matches.
 SlashCmdList.PLAYERJOURNAL = function(text)
 	text = strtrim(text)
-	local command = COMMANDS[text]
+	local command = COMMANDS[text:lower()]
 	if command then command() else ns.LookUp(text) end
 end

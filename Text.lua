@@ -107,9 +107,22 @@ function ns.RunText(run)
 	return run.result and name .. " (" .. run.result .. ")" or name
 end
 
--- The same in the color of the kind of run.
+local MOST_NAMES = 6
+
+-- The same, but a group goes by who was in it: "Group with Anna, Roland".
+local function RunHeading(run)
+	if run.kind ~= "group" then return ns.RunText(run) end
+	local names = {}
+	for i, id in ipairs(run.players) do
+		if i > MOST_NAMES then names[i] = "..." break end
+		names[i] = ns.db.players[id].name:match("^[^ %-]+")
+	end
+	return #names > 0 and "Group with " .. table.concat(names, ", ") or "Group"
+end
+
+-- That in the color of the kind of run.
 function ns.RunTitle(run)
-	return Color(run.kind == "group" and Look.TEXT or Look.PLACE.ink, ns.RunText(run))
+	return Color(run.kind == "group" and Look.TEXT or Look.PLACE.ink, RunHeading(run))
 end
 
 -- Times ------------------------------------------------------------------------
@@ -130,6 +143,28 @@ end
 local UNITS = {
 	{ 86400 * 60, 86400 * 30, "month" }, { 86400 * 14, 86400 * 7, "week" }, { 86400, 86400, "day" }, { 3600, 3600, "hour" },
 }
+
+-- Whether you first heard from someone by whisper or mail, wherever they were.
+function ns.MetFar(p) return p.why == "whisper" or p.why == "mail" end
+
+local function InPlace(id)
+	local place = ns.PlaceText(id)
+	return place and " in " .. place or ""
+end
+
+-- "First met 2026-01-05 in Goldshire, Elwynn Forest"; `when` is the time in words.
+function ns.FirstText(p, when, place)
+	if ns.MetFar(p) then return "First contact " .. when .. (p.why == "mail" and ", by mail" or ", by whisper") end
+	return "First met " .. when .. InPlace(place)
+end
+
+-- "last seen 2 h ago", or "last heard from 2 h ago".
+function ns.LastAgo(t, far) return (far and "last heard from " or "last seen ") .. ns.Ago(t) end
+
+-- The same with the place: "last seen 2 h ago in Goldshire, Elwynn Forest".
+function ns.LastText(t, place, far)
+	return ns.LastAgo(t, far) .. InPlace(place)
+end
 
 -- "6 days ago", for sentences.
 function ns.LongAgo(t)

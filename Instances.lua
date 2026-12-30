@@ -32,6 +32,7 @@ local function ScanRoster()
 	local home = IsInGroup(LE_PARTY_CATEGORY_HOME)
 	local instanceGroup = IsInGroup(LE_PARTY_CATEGORY_INSTANCE)
 	if not home then
+		if ns.groupRun then ns.db.runs[ns.groupRun].stop = time() end
 		ns.groupRun, ns.char.group = nil, nil
 	end
 	local present, complete = {}, true
@@ -52,9 +53,12 @@ local function ScanRoster()
 	ns.CheckGroup(present, complete)
 end
 
--- A group can go on for hours without a change, and that is still one meeting.
+-- A group can go on for hours without a change, and that is still one meeting and one run.
 ns.On("PLAYER_LOGIN", function()
 	C_Timer.NewTicker(5 * 60, function()
+		local group, instance = ns.db.runs[ns.groupRun or 0], CurrentInstance()
+		if group then group.stop = time() end
+		if instance and not instance.result then instance.stop = time() end
 		for unit in ns.GroupUnits() do
 			local id = ns.FindPlayer(ns.WhoIs(unit))
 			if id then ns.CountMeeting(id) end

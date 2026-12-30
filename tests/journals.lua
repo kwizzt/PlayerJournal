@@ -75,7 +75,7 @@ local function Settle() for _ = 1, 40 do Advance(0.3) end end
 local function RunOf(kind) local best for i, r in pairs(NS.db.runs) do if r.kind == kind and (not best or r.start > NS.db.runs[best].start) then best = i end end return best end
 -- What the tooltip of the game says over a row, a button or a picture.
 local function Point(at) GameTooltip.lines, GameTooltip.up = {}, false at.__scripts.OnEnter(at) TIP = {at, GameTooltip.lines} end
-local function Text(f, font, text, x, y, w) local t = f:CreateFontString(nil, "ARTWORK", font) t:SetPoint("TOPLEFT", x, -y) t:SetText(text) if w then t:SetWidth(w) t:SetWordWrap(true) end return t end
+local function Text(f, font, text, x, y, w) local t = f:CreateFontString(nil, "ARTWORK", font) t:SetPoint("TOPLEFT", x, -y) t:SetJustifyH("LEFT") t:SetText(text) if w then t:SetWidth(w) t:SetWordWrap(true) end return t end
 -- The chat window: what others said, and the lines the journal prints.
 local function ChatWindow(lines) local f = CreateFrame("Frame") f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -20) f:SetSize(560, 14 + #lines * 34) NS.Look.Fill(f, "000000", 0.6) local y = 8 for _, l in ipairs(lines) do local t = Text(f, "GameFontHighlight", l, 10, y, 540) y = y + MEASURE_H(t) + 5 end f:SetSize(560, y + 6) return f end
 local function Hover(who) local p = NS.db.players[id(who)] local g = GameTooltip g:SetOwner(UIParent) g.lines = {p.name, (p.guild or "") ~= "" and p.guild or nil} table.insert(g.lines, "Level " .. (p.high and "??" or p.level) .. " " .. p.race .. " " .. LOCALIZED_CLASS_NAMES_MALE[p.class] .. " (Player)") table.insert(g.lines, p.faction)
@@ -83,6 +83,7 @@ local function Hover(who) local p = NS.db.players[id(who)] local g = GameTooltip
  for i = 1, #g.lines do local f = g:GetLeftLine(i) f:Show() f:SetWidth(w) h = h + MEASURE_H(f) + 2 end g.__points = nil g:SetPoint("TOPLEFT", 20, -20) g:SetSize(w + 20, h) return g end
 local S = {}
 function S.people() SlashCmdList.PLAYERJOURNAL("") end
+function S.people_nobody() SlashCmdList.PLAYERJOURNAL("Xyzzy") end
 function S.friend() NS.OpenPerson(id("Anselm Thornwood")) end
 function S.friend_note() S.friend() Settle() ui().note:SetFocus() end
 function S.friend_oldest() S.friend() Settle() ui().personOrder.__scripts.OnClick() end
@@ -138,5 +139,5 @@ function S.status() W.prints = {} SlashCmdList.PLAYERJOURNAL("status") return Ch
 function S.chat_first() return ChatWindow(#W.prints > 0 and W.prints or {"(the journal prints nothing when it is new)"}) end
 function Scene(name) MENU, TIP = nil, nil local shown = S[name]() Settle() return shown end
 PAGES = {empty = "people options search runs guilds stats status chat_first", day = "people once_met search runs guilds guild_history stats",
- year = "people friend friend_note friend_oldest friend_nothing long_name hunted avoided unknown once people_none people_mark people_mark_none people_label people_sort people_card people_tip people_entry_tip people_crowd options search search_word search_none search_kind search_place search_loot runs run_who run_log run_bg run_bg_log run_raid run_group run_card guilds guild_history guild_enemy guild_enemy_members guild_none stats stats_mine hover_friend hover_enemy hover_avoid hover_stranger warning recap thanks chat status"}
+ year = "people people_nobody friend friend_note friend_oldest friend_nothing long_name hunted avoided unknown once people_none people_mark people_mark_none people_label people_sort people_card people_tip people_entry_tip people_crowd options search search_word search_none search_kind search_place search_loot runs run_who run_log run_bg run_bg_log run_raid run_group run_card guilds guild_history guild_enemy guild_enemy_members guild_none stats stats_mine hover_friend hover_enemy hover_avoid hover_stranger warning recap thanks chat status"}
 function S.once_met() NS.OpenPerson(id("Mira Dawnfield")) end

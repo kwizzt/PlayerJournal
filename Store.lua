@@ -267,14 +267,20 @@ function ns.GetPlayer(name, guid, why)
 	return id, p
 end
 
--- Updates what is known about a player. Every field is optional.
-function ns.Touch(id, info)
+-- Updates what is known about a player. Every field is optional. `far`: you heard from
+-- them without seeing them, so where they are is not known.
+function ns.Touch(id, info, far)
 	local p = db.players[id]
 	local now = time()
+	local again = now - p.last > ns.SAME_VISIT
 	-- The time before is kept, to say when you last saw someone you are with now.
-	if now - p.last > ns.SAME_VISIT then p.prev, p.prevPlace = p.last, p.lastPlace end
+	if again then p.prev, p.prevPlace, p.prevFar = p.last, p.lastPlace, p.far end
 	p.last = now
-	p.lastPlace = ns.placeId
+	if not far then
+		p.lastPlace, p.far = ns.placeId, nil
+	elseif again or not p.lastPlace then
+		p.lastPlace, p.far = nil, true
+	end
 	if info then ns.Update(id, info) end
 end
 
@@ -452,6 +458,8 @@ function ns.DeletePlayer(id)
 end
 
 local counted = {} -- chunk -> its entries, because the debug panel asks every two seconds
+function ns.HasEntries() return #db.tail > 0 or #db.chunks > 0 end
+
 function ns.CountEntries()
 	local n, now = #db.tail, {}
 	for _, chunk in ipairs(db.chunks) do

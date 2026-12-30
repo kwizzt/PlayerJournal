@@ -31,9 +31,9 @@ W.cvar, W.group, W.members, W.units.party1 = true, true, 2, P[2] Fire("GROUP_ROS
 W.recaps[1] = {E("Player-1-V", "Vexa Gravewhisper", "Eviscerate", 604)} W.deaths[1] = {{sourceGUID = "Player-1-L", name = "Anna Lake", deathRecapID = 1}} W.combat = true Fire("UNIT_DIED", "Player-1-L") Fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 9, 1) W.combat = false Fire("PLAYER_REGEN_ENABLED") Advance(10)
 W.group, W.members, W.units.party1 = false, 0, nil Fire("GROUP_ROSTER_UPDATE") Advance(4000)
 NS.SetLabel(id("Roland Ironvale"), "good tank", true) NS.SetLabel(id("Roland Ironvale"), "crafter", true) NS.SetLabel(id("Anna Lake"), "good healer", true) NS.db.players[id("Vexa Gravewhisper")].note = "Waits near the Raven Hill graveyard."
-W.inst = {"Warsong Gulch", "pvp", 0, "", 10, 0, false, 489} Fire("PLAYER_ENTERING_WORLD", false, false) for i, p in ipairs({P[1], P[2], P[4], P[3], V}) do W.scores[i] = {name = p[1] .. " " .. p[2], guid = p[3], faction = p[6] == "Horde" and 0 or 1, classToken = p[4], raceName = p[5]} end
+W.sub, W.zone = "", "Warsong Gulch" W.inst = {"Warsong Gulch", "pvp", 0, "", 10, 0, false, 489} Fire("PLAYER_ENTERING_WORLD", false, false) for i, p in ipairs({P[1], P[2], P[4], P[3], V}) do W.scores[i] = {name = p[1] .. " " .. p[2], guid = p[3], faction = p[6] == "Horde" and 0 or 1, classToken = p[4], raceName = p[5]} end
 for i, x in ipairs({"Hollis Marrow", "Isolde Fairweather", "Dunmor Coalhand", "Urzog Bonebreak", "Sivara Ashveil", "Tharok Mistcaller"}) do W.scores[#W.scores + 1] = {name = x, guid = "Player-1-X" .. i, faction = i > 3 and 0 or 1, classToken = ({"MAGE", "PRIEST", "HUNTER"})[i % 3 + 1], raceName = i > 3 and "Orc" or "Human"} end
-Advance(1300) Fire("PVP_MATCH_COMPLETE", 0, 60) Advance(5) W.inst = {"Elwynn Forest", "none", 0, "", 0, 0, false, 0} Fire("PLAYER_ENTERING_WORLD", false, false) Advance(3000)
+Advance(1300) Fire("PVP_MATCH_COMPLETE", 0, 60) Advance(5) W.sub, W.zone = "Raven Hill", "Duskwood" W.inst = {"Elwynn Forest", "none", 0, "", 0, 0, false, 0} Fire("PLAYER_ENTERING_WORLD", false, false) Advance(3000)
 local function Run(kind) for i, r in pairs(NS.db.runs) do if r.kind == kind then return i end end end
 -- The tooltip as the game lays it out: rows below each other, 2 apart. TipTac empties
 -- the faction row after us, which leaves about 6 of its height, and adds rows below.

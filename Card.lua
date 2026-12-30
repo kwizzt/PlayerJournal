@@ -92,7 +92,7 @@ function ns.CreateLabelRow(parent, width, addText)
 			x, shown = x + w, i
 		end
 		for i, pill in ipairs(self.pills) do pill:SetShown(i <= shown) end
-		if shown < #names then addWidth = SetAddText(#names - shown .. " more, " .. addText) end
+		if shown < #names then addWidth = SetAddText(#names - shown .. " more, " .. addText:sub(3):lower()) end
 		self.add:SetWidth(addWidth)
 		self.add:SetPoint("LEFT", x, 0)
 	end
@@ -109,8 +109,8 @@ local function AskName(old)
 end
 
 local function Rename(old, edit)
-	local new = strtrim(edit:GetText())
-	if new ~= "" and new ~= old then ns.LabelChanged(old, ns.ChangeLabel(old, new)) end
+	local new = ns.CleanLabel(edit:GetText())
+	if new and new ~= old then ns.LabelChanged(old, ns.ChangeLabel(old, new)) end
 end
 
 ns.AddPopup("PLAYERJOURNAL_RENAME", {

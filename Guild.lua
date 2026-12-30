@@ -53,7 +53,7 @@ local function Collect(only)
 			g.set[id] = true
 			g.faction = g.faction or p.faction
 			g.first = math.min(g.first or p.first, p.first)
-			if not g.last or p.last > g.last then g.last, g.lastPlace = p.last, p.lastPlace end
+			if not g.last or p.last > g.last then g.last, g.lastPlace, g.far = p.last, p.lastPlace, p.far end
 			for _, column in ipairs(RECORD) do
 				local field = column[1]
 				g[field] = g[field] + (p[field] or 0)
@@ -162,7 +162,7 @@ local function CreateHead(page)
 			facts:SetText("You have not met anyone from this guild")
 		else
 			local place = ns.db.places[g.lastPlace or 0]
-			facts:SetText(ns.Count(#g.ids, "member") .. " met since " .. ns.Day(g.first) .. ", last seen " .. ns.Ago(g.last)
+			facts:SetText(ns.Count(#g.ids, "member") .. " met since " .. ns.Day(g.first) .. ", " .. ns.LastAgo(g.last, g.far)
 				.. (place and " in " .. place.zone or ""))
 		end
 		crest:SetShown(g.faction ~= nil)
@@ -212,15 +212,14 @@ local function CreateRecord(page)
 	record.list = ns.CreateScrollList(record, ROW_H, function(row)
 		row.fill:Hide()
 		row.icon = Look.Picture(row, 18, "LEFT", 10, 0)
-		row.name = Look.Text(row, "GameFontHighlight")
+		row.name = Look.NameText(row, "GameFontHighlight")
 		row.name:SetPoint("LEFT", 35, 0)
-		row.name:SetWidth(200)
 		row.cells = CreateCells(row, "GameFontHighlight")
 	end, function(row, item)
 		local p = ns.db.players[item.id]
 		if not p then return end -- deleted since
 		Look.SetClassIcon(row.icon, p)
-		row.name:SetText(ns.ColorName(item.id) .. Look.Marks(item.id, 13))
+		row.name:SetPerson(item.id, 200)
 		FillCells(row.cells, p)
 	end, function(item) ns.OpenPerson(item.id) end)
 	record.list:SetPoint("TOPLEFT", 0, -ROW_H)
@@ -262,9 +261,8 @@ local function CreateMembers(page)
 	local list
 	list = ns.CreateScrollList(page, 30, function(row)
 		row.icon = Look.Picture(row, 20, "LEFT", 8, 0)
-		row.name = Look.Text(row, "GameFontHighlight")
+		row.name = Look.NameText(row, "GameFontHighlight")
 		row.name:SetPoint("LEFT", 36, 0)
-		row.name:SetWidth(184)
 		row.who = Look.Text(row, "GameFontHighlightSmall")
 		row.who:SetPoint("LEFT", 224, 0)
 		row.who:SetWidth(84)
@@ -279,11 +277,11 @@ local function CreateMembers(page)
 		ns.FillIn(item.id)
 		Look.PaintRow(row, Look.Tint(item.id), 0.4)
 		Look.SetClassIcon(row.icon, p)
-		row.name:SetText(ns.ColorName(item.id) .. Look.Marks(item.id, 13))
+		row.name:SetPerson(item.id, 184)
 		row.who:SetText(ns.LevelAndClass(p) or "")
 		row.between:SetText(Between(p, list.with[item.id], list.against[item.id]))
 		row.seen:SetText(Color(Look.GRAY, ns.Ago(p.last)))
-	end, function(item) ns.OpenPerson(item.id) end)
+	end, function(item) ns.OpenPerson(item.id) end, function(row) Look.ShowCut(row, row.between) end)
 	list:SetPoint("TOPLEFT", 0, -TOP)
 	list:SetPoint("BOTTOMRIGHT", -22, 4)
 
@@ -321,8 +319,9 @@ local function CreateGuildPage(parent)
 		local set, oldest = page.set, ns.db.settings.oldest.guild
 		ns.Search({ players = set, kinds = ns.KindsOf(filter.category), oldest = oldest }, "guild", function(rows, more)
 			if not filter.category then ns.MixInRuns(rows, more, oldest, GuildRuns(set)) end
-			page.list:Fill(ns.WithHeadings(rows))
+			page.list:Fill(ns.WithHeadings(rows, false, more, oldest))
 			page.empty:SetShown(page.view == "log" and #rows == 0)
+			page.empty:SetText(ns.NothingText(filter.category))
 		end)
 	end
 	page.order = ns.CreateOrderButton(bar, "guild", RefreshHistory)
@@ -339,7 +338,7 @@ local function CreateGuildPage(parent)
 		end
 	end)
 	page.list:SetPoint("BOTTOMRIGHT", -22, 4)
-	page.empty = ns.CreateHint(page, page.list, "Nothing recorded here yet")
+	page.empty = ns.CreateHint(page, page.list)
 
 	-- `keep` leaves the list where you scrolled it.
 	function page:Refresh(keep)
@@ -390,7 +389,10 @@ function ns.BuildGuilds(page)
 	G.side:SetPoint("TOPLEFT", 146, -27)
 
 	local function Paint(row) Look.PaintRow(row, nil, nil, G.page.guild == row.data.name) end
-	G.list = ns.CreateScrollList(page, 42, function(row) ns.BuildTwoLines(row, 26, 12) end, function(row, g)
+	G.list = ns.CreateScrollList(page, 42, function(row) 
+		ns.BuildTwoLines(row, 26, 12)
+		row.top:SetPoint("TOPRIGHT", row.right, "TOPLEFT", -5, 1)
+	end, function(row, g)
 		Paint(row)
 		Look.Paint(row.stripe, Look.Faction(g).edge)
 		row.icon:SetShown(g.faction ~= nil)
@@ -408,13 +410,15 @@ function ns.BuildGuilds(page)
 	G.page = CreateGuildPage(page)
 	G.page:SetPoint("TOPLEFT", left + 34, 0)
 	G.page:SetPoint("BOTTOMRIGHT")
-	G.none = ns.CreateHint(page, G.page, "You have not met anyone from a guild yet")
+	G.none = ns.CreateHint(page, G.page, "You have not met anyone from a guild yet.\nGuilds are listed here once you meet one of their members.", 420)
+	G.nothing = ns.CreateHint(page, G.list, "No guild found", left - 40)
 
 	function G:RefreshList(keep)
 		local items = ns.ListGuilds(self.search:GetText(), faction)
 		-- The first time, the guild on top is open.
 		if not self.page.guild and items[1] then self.page.guild = items[1].name end
 		self.list:Fill(items, keep)
+		self.nothing:SetShown(#items == 0 and self.page.guild ~= nil)
 		self.count:SetText(ns.Count(#items, "guild"))
 	end
 
@@ -439,7 +443,7 @@ function ns.BuildGuilds(page)
 	function G:Open(name)
 		faction = nil
 		self.side:GenerateMenu()
-		self.search:SetText("")
+		self.search:SetQuietly("")
 		self.page.view = "members"
 		self:RefreshList()
 		self:Show(name)

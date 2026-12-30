@@ -5,32 +5,33 @@ local Color, Icon = Look.Color, Look.Icon
 local LEFT, INDENT = ns.LEFT, ns.INDENT
 
 local PERSON_H = 42
-local NOTE_H, NOTE_BIG_H = 34, 170
+local FACTS_Y = 95 -- where the facts below the banner start
+local NOTE_H, NOTE_BIG_H = 27, 170 -- two lines, and room to write
 
 -- Lists of people --------------------------------------------------------------
 
--- The parts of a row with a colored strip, a picture and two lines of text.
-function ns.BuildTwoLines(row, size, left)
+-- The parts of a row with a colored strip, a picture and two lines of text. `top` is the
+-- text of the first line, if it is not a plain one.
+function ns.BuildTwoLines(row, size, left, top)
 	row.stripe = Look.Stripe(row)
 	row.icon = Look.Picture(row, size, "LEFT", left, 0)
 	row.right = Look.Text(row, "GameFontHighlightSmall")
 	row.right:SetPoint("TOPRIGHT", -7, -7)
-	row.top = Look.Text(row, "GameFontHighlight")
+	row.top = top or Look.Text(row, "GameFontHighlight")
 	row.top:SetPoint("TOPLEFT", 46, -6)
-	row.top:SetPoint("TOPRIGHT", row.right, "TOPLEFT", -5, 1)
 	row.bottom = Look.Text(row, "GameFontHighlightSmall")
 	row.bottom:SetPoint("BOTTOMLEFT", 46, 7)
 end
 
 local function BuildPersonRow(row)
-	ns.BuildTwoLines(row, 28, 11)
+	ns.BuildTwoLines(row, 28, 11, Look.NameText(row, "GameFontHighlight"))
 	row.guild = ns.CreateGuildLink(row)
 	row.guild:SetPoint("LEFT", row.bottom, "RIGHT", 7, 0)
 end
 
--- A list of { id = player } items. `note(item, player)` is the text at the right end of
+-- A list, `width` wide, of { id = player } items. `note(item, player)` is the text at the right end of
 -- a row, and `isOpen(id)` tells which one is chosen.
-function ns.CreatePeopleList(parent, note, isOpen, onClick)
+function ns.CreatePeopleList(parent, width, note, isOpen, onClick)
 	local list
 	local function Paint(row)
 		local id = row.data.id
@@ -43,7 +44,7 @@ function ns.CreatePeopleList(parent, note, isOpen, onClick)
 		row.icon:SetShown(p ~= nil)
 		row.stripe:SetShown(p ~= nil)
 		if not p then -- deleted since
-			row.top:SetText("")
+			row.top:SetPerson(nil, width)
 			row.bottom:SetText("")
 			row.right:SetText("")
 			row.guild:SetGuild(nil)
@@ -52,25 +53,46 @@ function ns.CreatePeopleList(parent, note, isOpen, onClick)
 		ns.FillIn(item.id)
 		Look.Paint(row.stripe, Look.Faction(p).edge)
 		Look.SetClassIcon(row.icon, p)
-		row.top:SetText(ns.ColorName(item.id) .. Look.Marks(item.id, 13))
 		row.right:SetText(note(item, p))
-		row.bottom:SetText(ns.LevelAndClass(p) or ns.UNKNOWN_PERSON)
-		row.guild:SetGuild(p.guild, LEFT - 60 - row.bottom:GetStringWidth())
+		row.top:SetPerson(item.id, width - 58 - row.right:GetStringWidth())
+		row.bottom:SetText(ns.LevelAndClass(p) or Color(Look.GRAY, "Level unknown"))
+		row.guild:SetGuild(p.guild, width - 60 - row.bottom:GetStringWidth())
 	end
-	list = ns.CreateScrollList(parent, PERSON_H, BuildPersonRow, Init, onClick)
+	list = ns.CreateScrollList(parent, PERSON_H, BuildPersonRow, Init, onClick, function(row) Look.ShowCut(row, row.top) end)
 	-- Shows which one is chosen now, without filling the list again.
 	function list:Repaint() self:ForEachFrame(Paint) end
 	return list
 end
 
+local function IsFiltered()
+	return ui.onlyThese ~= nil or ui.only ~= nil or ui.label ~= nil or ui.peopleSearch:GetText() ~= ""
+end
+
 local function RefreshList(keep)
 	local items = {}
 	for i, id in ipairs(ns.ListPlayers(ui.peopleSearch:GetText(), ui.only, ui.label, ui.onlyThese)) do items[i] = { id = id } end
+	ui.people = items
 	ui.peopleList:Fill(items, keep)
+	local filtered = IsFiltered()
+	ui.peopleEmpty:SetShown(#items == 0 and filtered)
 	ui.peopleCount:SetText(ns.Count(#items, "person", "people")
 		.. (ui.onlyThese and " you met before" or ui.label and " with this label" or ""))
-	ui.peopleAll:SetShown(ui.onlyThese ~= nil)
+	ui.peopleAll:SetShown(ui.onlyThese ~= nil or #items == 0 and filtered)
 	for mark, b in pairs(ui.onlyButtons) do b:SetOn(ui.only == mark) end
+end
+
+-- Shows everyone again.
+local function ClearFilters()
+	ui.onlyThese, ui.only, ui.label = nil, nil, nil
+	ui.peopleLabel:GenerateMenu()
+	ui.peopleSearch:SetQuietly("")
+end
+
+local function InList(id)
+	for _, item in ipairs(ui.people) do
+		if item.id == id then return true end
+	end
+	return false
 end
 
 -- The profile ------------------------------------------------------------------
@@ -82,26 +104,22 @@ local function RefreshTimeline()
 	local oldest = ns.db.settings.oldest.person
 	ns.Search({ playerId = id, text = text, kinds = ns.KindsOf(category), oldest = oldest }, "person", function(rows, more)
 		if not category and text == "" then ns.MixInRuns(rows, more, oldest, ns.RunsWith(id)) end
-		ui.timeline:Fill(ns.WithHeadings(rows))
+		ui.timeline:Fill(ns.WithHeadings(rows, false, more, oldest))
 		ui.timelineEmpty:SetShown(#rows == 0)
+		ui.timelineEmpty:SetText(ns.NothingText(category or text ~= ""))
 	end)
 end
 
-local function InPlace(id)
-	local place = ns.PlaceText(id)
-	return place and " in " .. place or ""
-end
-
 local function PersonFacts(id, p)
-	local first = "First met " .. ns.When(p.first) .. InPlace(p.firstPlace)
+	local first = ns.FirstText(p, ns.When(p.first), p.firstPlace)
 	if p.levels and p.levels[2] ~= p.level then first = first .. " at level " .. p.levels[2] end
 	if p.formerly then first = first .. "  (formerly " .. p.formerly .. ")" end
-	local lines = { first, "Last seen " .. ns.Ago(p.last) .. InPlace(p.lastPlace) }
+	local lines = { first, ns.Capital(ns.LastText(p.last, p.lastPlace, p.far)) }
 	-- Runs are on one line, because there is room for five. Gankers are on
 	-- the other side and cannot buff you.
 	local together, against = ns.Together(id)
 	local pvp, runs = ns.PvPText(p), {}
-	if together then runs[1] = "Shared: " .. together end
+	if together then runs[1] = "Together: " .. together end
 	if against then runs[#runs + 1] = "Against you: " .. against end
 	if #runs > 0 then
 		lines[#lines + 1] = table.concat(runs, "   ")
@@ -166,6 +184,8 @@ local function RefreshPerson()
 	if not p then return end
 	RefreshBanner()
 	ui.personFacts:SetText(PersonFacts(ui.personId, p))
+	-- What is below moves down when there is more to tell than usual.
+	ui.personBelow:SetPoint("TOPLEFT", 0, -math.max(164, FACTS_Y + math.ceil(ui.personFacts:GetStringHeight()) + 8))
 	if not ui.note:HasFocus() then ui.note:SetText(p.note or "") end
 end
 
@@ -177,19 +197,25 @@ local function SetNoteOpen(open)
 	if not open then ui.noteBox:SetVerticalScroll(0) end
 end
 
+local NOBODY = "Your journal is empty.\nPeople appear here when they talk near you, whisper you, join your group or trade with you, and when you target them. Then you can write notes about them and see what you did together."
+
 -- The page as it is now, after a change here or elsewhere.
 function ns.RefreshPeople()
 	RefreshList(true)
 	RefreshPerson()
 end
 
-function ns.OpenPerson(id)
-	if not ns.db.players[id] then return end
-	ns.OpenTab(ns.TAB.people)
+local function ShowPerson(id)
 	ui.note:ClearFocus() -- files the note under the person it was written for
 	ns.CloseCard()
 	ns.FillIn(id)
+	if ui.personId ~= id then
+		ui.personSearch:SetQuietly("")
+		ui.personFilter.category = nil
+		ui.personDropdown:GenerateMenu()
+	end
 	ui.personId = id
+	ui.personNone:Hide()
 	ui.person:Show()
 	RefreshPerson()
 	ui.note:SetCursorPosition(0)
@@ -198,26 +224,50 @@ function ns.OpenPerson(id)
 	RefreshTimeline()
 end
 
+-- Opens someone's profile and brings them into view in the list.
+function ns.OpenPerson(id)
+	if not ns.db.players[id] then return end
+	ns.OpenTab(ns.TAB.people)
+	if not InList(id) then
+		ClearFilters()
+		RefreshList()
+	end
+	ShowPerson(id)
+	ui.peopleList:ScrollToElementDataByPredicate(function(item) return item.id == id end)
+end
+
+-- The tab as it is now, when it is opened. The first time, the one on top is shown.
+function ns.ShowPeople()
+	RefreshList(true)
+	local id = ui.personId or ui.people[1] and ui.people[1].id
+	if id then
+		ShowPerson(id)
+	else
+		ui.personNone:SetText(next(ns.db.players) and "Choose someone on the left" or NOBODY)
+		ui.personNone:Show()
+	end
+end
+
 -- Shows only the people in `set`, until "Show all" is pressed.
 function ns.OpenPeople(set)
 	ns.OpenTab(ns.TAB.people)
-	ui.onlyThese, ui.only, ui.label = set, nil, nil
-	ui.peopleLabel:GenerateMenu()
-	ui.peopleSearch:SetText("")
+	ClearFilters()
+	ui.onlyThese = set
 	RefreshList()
 end
 
 -- Shows the people `text` is found for, and opens the one whose name starts with it.
 function ns.LookUp(text)
 	ns.OpenTab(ns.TAB.people)
-	ui.onlyThese = nil
-	ui.peopleSearch:SetText(text)
+	ClearFilters()
+	ui.peopleSearch:SetQuietly(text)
+	RefreshList()
 	local found = ns.ListPlayers(text)
 	local pick = found[1]
 	for _, id in ipairs(found) do
 		if ns.db.players[id].name:lower():sub(1, #text) == text:lower() then pick = id break end
 	end
-	if pick then ns.OpenPerson(pick) end
+	if pick then ns.OpenPerson(pick) else ns.Print("Nobody in your journal matches \"" .. text .. "\".") end
 end
 
 -- Keeps the list's filter on a label that was renamed, or drops it with the label.
@@ -235,6 +285,8 @@ ns.AddPopup("PLAYERJOURNAL_DELETE", {
 		if ui.personId == id then
 			ui.personId = nil
 			ui.person:Hide()
+			ui.personNone:SetText("Choose someone on the left")
+			ui.personNone:Show()
 		end
 		RefreshList(true)
 		ns.RefillRun()
@@ -302,7 +354,7 @@ end
 
 local function BuildNote(person)
 	local label = person:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-	label:SetPoint("TOPLEFT", 0, -194)
+	label:SetPoint("TOPLEFT", ui.personBelow, "TOPLEFT", 0, -28)
 	label:SetText("Your note")
 	ui.noteToggle = Look.Button(person, 58, 17, "", function()
 		if ui.noteOpen then ui.note:ClearFocus() end
@@ -311,16 +363,17 @@ local function BuildNote(person)
 	ui.noteToggle:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -5)
 
 	local box = CreateFrame("ScrollFrame", nil, person, "InputScrollFrameTemplate")
-	box:SetPoint("TOPLEFT", 73, -195)
+	box:SetPoint("TOPLEFT", ui.personBelow, "TOPLEFT", 73, -31)
 	box:SetSize(548, NOTE_H)
 	box.CharCount:Hide()
 	ui.noteBox, ui.note = box, box.EditBox
+	ui.note.Instructions:SetText("Write a note")
 	ns.SetUpNote(ui.note, 526, function() return ui.personId end)
 	ui.note:HookScript("OnEditFocusGained", function() SetNoteOpen(true) end)
 end
 
 local function BuildList(page)
-	ui.peopleSearch = ns.CreateSearchBox(page, "Name, guild, class or note", LEFT - INDENT - 2, function() RefreshList() end)
+	ui.peopleSearch = ns.CreateSearchBox(page, "Name, guild, class, label, note", LEFT - INDENT - 2, function() RefreshList() end)
 	ui.peopleSearch:SetPoint("TOPLEFT", INDENT, 0)
 	ui.peopleSort = ns.CreateDropdown(page, 122, ns.SortMenu(ns.SORTS, "sort", function() RefreshList() end))
 	ui.peopleSort:SetPoint("TOPLEFT", 2, -27)
@@ -345,15 +398,18 @@ local function BuildList(page)
 		Look.Tip(b, "Show only: " .. Look.MARK[mark].label)
 		ui.onlyButtons[mark] = b
 	end
-	ui.peopleList = ns.CreatePeopleList(page, function(_, p)
+	ui.peopleList = ns.CreatePeopleList(page, LEFT, function(_, p)
 		local show = ns.CurrentSort().show
 		return show and Color(Look.GOLD, show(p)) or Color(Look.GRAY, ns.Ago(p.last))
-	end, function(id) return ui.personId == id end, function(item) ns.OpenPerson(item.id) end)
+	end, function(id) return ui.personId == id end, function(item)
+		if ns.db.players[item.id] then ShowPerson(item.id) end
+	end)
 	ui.peopleList:SetPoint("TOPLEFT", 0, -88)
 	ui.peopleList:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", LEFT, 20)
+	ui.peopleEmpty = ns.CreateHint(page, ui.peopleList, "Nobody found", LEFT - 40)
 	ui.peopleCount = ns.CreateCount(page)
 	ui.peopleAll = Look.Button(page, 70, 17, "Show all", function()
-		ui.onlyThese = nil
+		ClearFilters()
 		RefreshList()
 	end)
 	ui.peopleAll:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", LEFT, 0)
@@ -365,10 +421,11 @@ local function BuildProfile(page)
 	person:SetPoint("BOTTOMRIGHT")
 	person:Hide()
 	ui.person = person
+	ui.personNone = ns.CreateHint(page, person, nil, 420)
 	ui.banner = CreateBanner(person)
 	ui.personFacts = person:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	ui.personFacts:SetPoint("TOPLEFT", 0, -95)
-	ui.personFacts:SetPoint("TOPRIGHT", -122, -95)
+	ui.personFacts:SetPoint("TOPLEFT", 0, -FACTS_Y)
+	ui.personFacts:SetWidth(506)
 	ui.personFacts:SetJustifyH("LEFT")
 	ui.personFacts:SetSpacing(4)
 
@@ -387,11 +444,13 @@ local function BuildProfile(page)
 	delete:SetScript("OnClick", function()
 		StaticPopup_Show("PLAYERJOURNAL_DELETE", ns.db.players[ui.personId].name, nil, ui.personId)
 	end)
+	ui.personBelow = CreateFrame("Frame", nil, person)
+	ui.personBelow:SetSize(512, 20)
 	local labels = person:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-	labels:SetPoint("TOPLEFT", 0, -169)
+	labels:SetPoint("LEFT", ui.personBelow)
 	labels:SetText("Labels")
 	ui.labelRow = ns.CreateLabelRow(person, 444, "+ Add label")
-	ui.labelRow:SetPoint("TOPLEFT", 68, -164)
+	ui.labelRow:SetPoint("LEFT", ui.personBelow, "LEFT", 68, 0)
 	BuildNote(person)
 
 	-- Everything below the note hangs from it, so it moves when the note grows.
@@ -408,7 +467,8 @@ local function BuildProfile(page)
 	end)
 	ui.timeline:SetPoint("TOPLEFT", ui.noteBox, "BOTTOMLEFT", -73, -42)
 	ui.timeline:SetPoint("BOTTOMRIGHT", person, "BOTTOMRIGHT", -22, 4)
-	ui.timelineEmpty = ns.CreateHint(person, ui.timeline, "Nothing recorded here yet")
+	ui.timelineEmpty = ns.CreateHint(person, ui.timeline)
+	ui.timelineEmpty:Hide()
 end
 
 function ns.BuildPeople(page)

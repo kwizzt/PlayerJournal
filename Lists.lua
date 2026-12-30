@@ -20,7 +20,7 @@ function ns.CreateScrollList(parent, extent, build, init, onClick, onEnter)
 
 	local function Create(row)
 		row.fill = Look.Fill(row)
-		Look.Highlight(row, 0.08)
+		row.light = Look.Highlight(row, 0.08)
 		Look.BottomLine(row, 1):SetColorTexture(1, 1, 1, 0.07)
 		build(row)
 		row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -87,10 +87,15 @@ local function Heading(e, run, day)
 	return head
 end
 
+local function CutNote(oldest)
+	return { note = "Only the " .. (oldest and "oldest " or "newest ") .. ns.Number(ns.MOST_FOUND) .. " are shown. Search or filter to see the others." }
+end
+
 -- Turns entries into list items: a heading for each place and day, with the
 -- entries from there below it. Inside one shared run (`inRun`) the headings are
 -- the parts of the dungeon; elsewhere a dungeon or battleground is one place.
-function ns.WithHeadings(entries, inRun)
+-- With `more`, from a search that stopped early, a line at the end says so.
+function ns.WithHeadings(entries, inRun, more, oldest)
 	local items, last = {}, nil
 	for _, e in ipairs(entries) do
 		local run = not inRun and ns.db.runs[e.r or 0] or nil
@@ -103,6 +108,7 @@ function ns.WithHeadings(entries, inRun)
 		end
 		items[#items + 1] = e
 	end
+	if more then items[#items + 1] = CutNote(oldest) end
 	return items
 end
 
@@ -159,7 +165,7 @@ local ruler -- an unseen text, to measure with
 -- Long messages wrap, so each entry has its own height. Only texts that might
 -- not fit on one line are measured.
 local function EntryHeight(e, col)
-	if e.head then return HEAD_H end
+	if e.head or e.note then return HEAD_H end
 	if e.h then return e.h end
 	local text, width = EntryText(e), col.width - col.text - 8
 	local h, fits = LINE_H, width / 9 -- characters
@@ -200,18 +206,17 @@ local function MessageTooltip(e)
 end
 
 local function EntryTooltip(row, e)
-	if e.head then return end
+	if e.head or e.note then return end
 	GameTooltip:SetOwner(row, "ANCHOR_TOPLEFT")
 	if e.k == "R" then RunTooltip(e.run) else MessageTooltip(e) end
 	GameTooltip:Show()
 end
 
 -- Who an entry is about. Runs and hidden messages are about nobody in particular.
-local function EntryName(e)
-	if e.k == "h" or e.k == "R" then return "" end
+local function ShowName(name, e, room)
+	if e.k == "h" or e.k == "R" then return name:SetPerson(nil, room) end
 	local p = ns.db.players[e.p]
-	if not p then return ns.ColorName(e.p) end
-	return Icon(p.class or "unknown", 15) .. " " .. ns.ColorName(e.p) .. Look.Marks(e.p, 13)
+	name:SetPerson(e.p, room, p and Icon(p.class or "unknown", 15) .. " ")
 end
 
 -- A list of what ns.WithHeadings returns. `page` is one of COLUMNS.
@@ -248,27 +253,34 @@ function ns.CreateEntryList(parent, page, onClick)
 		row.text:SetMaxLines(MAX_LINES)
 		row.entryParts = { row.time, row.label, row.text }
 		if col.name then
-			row.name = Look.Text(row, "GameFontHighlight")
+			row.name = Look.NameText(row, "GameFontHighlight")
 			row.name:SetPoint("TOPLEFT", col.name, -6)
-			row.name:SetWidth(col.nameWidth)
 			table.insert(row.entryParts, row.name)
+			table.insert(row.entryParts, row.name.marks)
 		end
 	end
 
 	local function Init(row, e)
 		for _, part in ipairs(row.headParts) do part:SetShown(e.head == true) end
-		for _, part in ipairs(row.entryParts) do part:SetShown(not e.head) end
+		for _, part in ipairs(row.entryParts) do part:SetShown(not e.head and not e.note) end
+		row.light:SetShown(e.k ~= nil or e.runId ~= nil) -- the others have nothing to open or to tell
+		row.place:SetShown(e.head or e.note ~= nil)
 		if e.head then
 			Look.Paint(row.fill, Look.PLACE.fill)
 			row.place:SetText(Icon("pin", 14) .. " " .. Color(Look.PLACE.ink, e.name) .. Color(Look.PLACE.sub, e.rest))
 			row.day:SetText(Color(Look.PLACE.sub, e.day))
+		elseif e.note then
+			row.day:SetText("")
+			row.place:SetText(Color(Look.GRAY, e.note))
 		else
 			row.time:SetText(Color(Look.GRAY, date("%H:%M", e.t)))
 			row.label:SetText(Label(e))
 			row.text:SetText(EntryText(e))
-			if row.name then row.name:SetText(EntryName(e)) end
+			if row.name then ShowName(row.name, e, col.nameWidth) end
 		end
 	end
 
-	return ns.CreateScrollList(parent, function(e) return EntryHeight(e, col) end, Build, Init, onClick, EntryTooltip)
+	return ns.CreateScrollList(parent, function(e) return EntryHeight(e, col) end, Build, Init, function(e)
+		if not e.note then onClick(e) end
+	end, EntryTooltip)
 end

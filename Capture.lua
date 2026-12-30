@@ -32,6 +32,9 @@ local CHAT = {
 -- have number 0. Trade, services and group-finder channels are never kept.
 local KEEP_CHANNEL = { [0] = true, [1] = true, [22] = true } -- custom, General, LocalDefense
 
+-- Kinds of chat that reach you from anywhere.
+local FROM_AFAR = { w = true, W = true, g = true, c = true }
+
 -- Battle.net names are placeholders that mean nothing once saved, so these
 -- whispers are filed under the character the friend is playing.
 local function BattleNetCharacter(bnID)
@@ -78,7 +81,7 @@ local function SaveChat(rule, text, name, guid, bnID, channel, ctx)
 	if not id then return end
 	-- Asked before this message counts as contact. Late messages are no news.
 	if rule.k == "w" and not rule.bnet and not ctx then ns.CheckWhisper(id) end
-	ns.RefreshPlayer(id, guid)
+	ns.RefreshPlayer(id, guid, FROM_AFAR[rule.k])
 	ns.Log(kind, id, text, ctx)
 	if rule.k == "e" then
 		ns.Replied(id, "answered with an emote")

@@ -5,6 +5,8 @@ local Look = ns.Look
 local Color = Look.Color
 
 local TALL, SHORT = 101, 37
+local SIDE_W = 308 -- a side of a battleground
+local NAME_W = SIDE_W - 20 - 44 - 64 -- the name in it, next to the scroll bar, the icon and the buttons
 
 -- Who was there ------------------------------------------------------------------
 
@@ -50,10 +52,9 @@ local function InitTall(row, d)
 	InitBase(row, p)
 	row.name:SetText(ns.ColorName(d.id))
 	row.sub:SetText(ns.LevelAndClass(p) or "")
-	row.guild:SetGuild(p.guild, 535 - 68 - 14 - row.name:GetStringWidth() - row.sub:GetStringWidth())
+	row.guild:SetGuild(p.guild, 470 - 68 - 14 - row.name:GetStringWidth() - row.sub:GetStringWidth())
 	for mark, b in pairs(row.marks) do ns.PaintMarkButton(b, d.id, mark) end
 	row.labels:SetPerson(d.id)
-	d.times = d.times or ns.TimesTogether(d.id)
 	row.times:SetText(Color(Look.GRAY, d.times > 1 and "Together: " .. d.times .. " times" or "First time together"))
 	row.note:SetPerson(d.id)
 end
@@ -66,41 +67,41 @@ local function BuildShort(row)
 	row.fav = Look.Button(row, 25, 23, "", function() ns.ToggleMark(row.data.id, "fav") end)
 	row.fav:SetPoint("RIGHT", row.more, "LEFT", -4, 0)
 	Look.Tip(row.fav, "Favorite")
-	row.name = Look.Text(row, "GameFontHighlight")
+	row.name = Look.NameText(row, "GameFontHighlight")
 	row.name:SetPoint("TOPLEFT", 44, -5)
-	row.name:SetPoint("TOPRIGHT", row.fav, "TOPLEFT", -5, 2)
 	row.sub = Look.Text(row, "GameFontHighlightSmall")
 	row.sub:SetPoint("BOTTOMLEFT", 44, 5)
 	row.sub:SetPoint("BOTTOMRIGHT", row.fav, "BOTTOMLEFT", -5, -2)
 end
 
 -- What stands out most between you and someone in a battleground.
-local function History(id, p)
+local function History(p, d)
 	if p.deaths then return "killed you " .. p.deaths end
 	if p.groupDeaths then return "killed your group " .. p.groupDeaths end
 	if p.kills then return "killed by you " .. p.kills end
 	if p.groupKills then return "group killed " .. p.groupKills end
-	local met = #ns.RunsWith(id)
-	return met > 1 and "met " .. met .. " times" or "new"
+	if d.times > 1 then return "together " .. d.times .. " times" end
+	return d.against > 1 and "against you " .. d.against .. " times" or "new"
 end
 
 local function InitShort(row, d)
 	local p = ns.db.players[d.id]
 	if not p then return end -- deleted since
 	InitBase(row, p)
-	row.name:SetText(ns.ColorName(d.id) .. Look.Marks(d.id, 13))
+	row.name:SetPerson(d.id, NAME_W)
 	local facts = ns.LevelAndClass(p)
-	d.history = d.history or History(d.id, p)
-	row.sub:SetText((facts and facts .. Color(Look.GRAY, ", ") or "") .. Color(Look.GRAY, d.history))
+	row.sub:SetText((facts and facts .. Color(Look.GRAY, ", ") or "") .. Color(Look.GRAY, History(p, d)))
 	ns.PaintMarkButton(row.fav, d.id, "fav")
 end
 
 -- People you know best come first.
 local function Items(ids)
 	local items = {}
+	local with, against = ns.AllTimes()
 	for _, id in ipairs(ids) do
 		local p = ns.db.players[id]
-		if p then items[#items + 1] = { id = id, known = (p.shared or 0) + (p.groups or 0), name = p.name } end
+		if p then items[#items + 1] = { id = id, times = with[id] or 0, against = against[id] or 0,
+			known = (with[id] or 0) + (against[id] or 0), name = p.name } end
 	end
 	table.sort(items, function(a, b)
 		if a.known ~= b.known then return a.known > b.known end
@@ -108,13 +109,14 @@ local function Items(ids)
 	end)
 	return items
 end
+ns.BestKnown = Items
 
 -- One side of a battleground; `look` has its colors.
 local function CreateSide(who, x, title, look)
 	local s = CreateFrame("Frame", nil, who)
 	s:SetPoint("TOPLEFT", x, 0)
 	s:SetPoint("BOTTOMLEFT", x, 4)
-	s:SetWidth(308)
+	s:SetWidth(SIDE_W)
 	local bar = CreateFrame("Frame", nil, s)
 	bar:SetPoint("TOPLEFT")
 	bar:SetPoint("TOPRIGHT")

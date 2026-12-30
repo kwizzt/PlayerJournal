@@ -28,6 +28,7 @@ function Look.Highlight(frame, alpha)
 	local light = frame:CreateTexture(nil, "HIGHLIGHT")
 	light:SetAllPoints()
 	light:SetColorTexture(1, 1, 1, alpha)
+	return light
 end
 
 function Look.Color(hex, text) return "|cff" .. hex .. text .. "|r" end
@@ -201,6 +202,21 @@ function Look.Text(frame, font, wrap)
 	return text
 end
 
+-- A player's name with their marks behind it. In little room the name is cut, not the marks.
+function Look.NameText(frame, font)
+	local name = Look.Text(frame, font)
+	name.marks = Look.Text(frame, font)
+	name.marks:SetPoint("LEFT", name, "RIGHT")
+	-- `id` can be 0 for you, or nil for nobody. `before` comes first in the text.
+	function name:SetPerson(id, room, before)
+		self:SetWidth(0) -- no limit, to measure it
+		self:SetText(id and (before or "") .. ns.ColorName(id) or "")
+		self.marks:SetText(ns.db.players[id or 0] and Look.Marks(id, 13) or "")
+		self:SetWidth(math.max(1, math.min(math.ceil(self:GetStringWidth()) + 1, room - math.ceil(self.marks:GetStringWidth()))))
+	end
+	return name
+end
+
 -- Four lines around a frame, `out` pixels outside it.
 function Look.Border(frame, out, size)
 	local lines = {}
@@ -367,6 +383,14 @@ function Look.CountPill(parent)
 		return width
 	end
 	return pill
+end
+
+-- Shows a text in full when it had to be cut.
+function Look.ShowCut(owner, text)
+	if not text:IsTruncated() then return end
+	GameTooltip:SetOwner(owner, "ANCHOR_TOPLEFT")
+	GameTooltip:AddLine(text:GetText(), 1, 1, 1, true)
+	GameTooltip:Show()
 end
 
 -- Shows `text` when you point at the frame. It can be a function that returns the text.

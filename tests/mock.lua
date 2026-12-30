@@ -81,6 +81,7 @@ local function OnSecret(f) if issecretvalue(rawget(f, "__text")) then return tru
 function M:GetStringWidth() if OnSecret(self) then return Secret() end return #Seen(self.__text) * 6 end
 function M:GetWidth() return rawget(self, "__w") or self:GetStringWidth() end function M:GetHeight() return self.__h or 0 end
 function M:GetStringHeight() return math.ceil(#Seen(self.__text) * 6 / self.__w) * 12 end
+function M:IsTruncated() local w = rawget(self, "__w") return w ~= nil and w > 0 and self.__wrap == false and self:GetStringWidth() > w + 1 end
 function M:SetText(t) assert(type(t) == "string" or type(t) == "number", "SetText " .. type(t)) self.__text = t if self.__scripts.OnTextChanged then self.__scripts.OnTextChanged(self) end end
 function M:GetText() return self.__text end
 function M:Show() local w = self.__shown self.__shown = true if not w and self.__scripts.OnShow then self.__scripts.OnShow(self) end end
@@ -134,6 +135,7 @@ MenuUtil = {CreateContextMenu = function(o, g) local items = {} W.context = item
 ACCEPT, DELETE, CANCEL = "Accept", "Delete", "Cancel"
 RAID_CLASS_COLORS = {MAGE = {colorStr = "ff3fc7eb"}, WARRIOR = {colorStr = "ffc69b6d"}}
 LOCALIZED_CLASS_NAMES_MALE = {MAGE = "Mage", WARRIOR = "Warrior"}
+PLAYER_DIFFICULTY1 = "Normal"
 DUEL_WINNER_KNOCKOUT = "%1$s has defeated %2$s in a duel"
 DUEL_WINNER_RETREAT = "%2$s has fled from %1$s in a duel"
 INSTANCE_RESET_SUCCESS = "%s has been reset."

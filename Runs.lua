@@ -200,6 +200,16 @@ function ns.TogetherTimes(only, char)
 	return out
 end
 
+-- How often you were with each player and how often against them, for pages with many.
+function ns.AllTimes()
+	local with, against = {}, {}
+	for id, times in pairs(ns.TogetherTimes()) do with[id] = #times end
+	for _, run in pairs(ns.db.runs) do
+		for _, id in ipairs(run.foes) do against[id] = (against[id] or 0) + 1 end
+	end
+	return with, against
+end
+
 function ns.TimesTogether(id)
 	local times = ns.TogetherTimes(id)[id]
 	return times and #times or 0

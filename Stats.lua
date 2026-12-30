@@ -1,22 +1,13 @@
 -- The Stats page: totals and top lists over everything the journal holds, for all
 -- your characters or the one you are playing.
 local _, ns = ...
-local Look, ui = ns.Look, ns.ui
+local Look, ui, Number = ns.Look, ns.ui, ns.Number
 local Color = Look.Color
 
 local WEEKS, TOP, SHOWN_MILESTONES = 8, 5, 4
 local SAND, TEAL, BLUE = "c9a24a", "3fa79c", "6f9fe0"
 
 -- Counting -------------------------------------------------------------------------
-
--- 1234567 to "1,234,567".
-local function Number(n)
-	local s = tostring(n)
-	local left = #s % 3
-	local out = s:sub(left + 1):gsub("(%d%d%d)", ",%1")
-	return s:sub(1, left) .. (left == 0 and out:sub(2) or out)
-end
-ns.Number = Number
 
 local FIRST_STEPS = { 10, 25, 50, 100 }
 
@@ -150,7 +141,7 @@ local function Summarize(people, char)
 			s.kills, s.deaths = s.kills + kills, s.deaths + deaths
 			s.gave, s.unanswered = s.gave + ns.Gave(c), s.unanswered + (c.unanswered or 0)
 			local place = ns.db.places[c.firstPlace or 0]
-			if place then Add(zones, place.zone) end
+			if place and not ns.MetFar(p) then Add(zones, place.zone) end
 			if p.guild then Add(guilds, p.guild) end
 		end
 	end
@@ -202,12 +193,15 @@ local function Panel(parent, x, y, w, h, title, sub)
 	return f
 end
 
-local function Row(panel, y, h)
+-- A row of a list. `idle`: there is nothing to open with it.
+local function Row(panel, y, h, idle)
 	local b = CreateFrame("Button", nil, panel)
 	b:SetPoint("TOPLEFT", 6, -y)
 	b:SetPoint("TOPRIGHT", -6, -y)
 	b:SetHeight(h)
-	Look.Highlight(b, 0.08)
+	if not idle then Look.Highlight(b, 0.08) end
+	b:SetScript("OnEnter", function(self) Look.ShowCut(self, self.name) end)
+	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	b:SetScript("OnClick", function(self) if self.open then self.open() end end)
 	return b
 end
@@ -227,7 +221,7 @@ local function BarPanel(parent, x, y, w, h, title, sub, hue, kind)
 	local room = w - 12 - start - 42
 	f.rows = {}
 	for i = 1, TOP do
-		local b = Row(f, 36 + (i - 1) * 31, 30)
+		local b = Row(f, 36 + (i - 1) * 31, 30, kind == "place")
 		b.icon = Look.Picture(b, 18, "LEFT", 6, 0)
 		b.icon:SetShown(kind == "person")
 		b.name = Look.Text(b, "GameFontHighlight")
@@ -366,7 +360,7 @@ end
 local TILES = {
 	{ "people", "people met" }, { "messages", "messages kept" }, { "runs", "shared runs" },
 	{ "kills", "players you killed" }, { "deaths", "times killed by players" },
-	{ "unanswered", "buffs with nothing back" },
+	{ "unanswered", "buffs unanswered" },
 }
 
 -- The page's parts by the name of the numbers they show, see Summarize.
@@ -388,6 +382,7 @@ function ns.BuildStats(parent)
 		local text = Look.Text(f, "GameFontHighlightSmall")
 		text:SetPoint("BOTTOMLEFT", 12, 9)
 		text:SetText(Color(Look.GRAY, t[2]))
+		f.text = text
 		page.tiles[t[1]] = f
 	end
 	page.ran = BarPanel(parent, 0, 110, 296, 202, "You ran with most", "shared runs", SAND, "person")
@@ -402,6 +397,7 @@ function ns.BuildStats(parent)
 		-- With one character there is nothing to switch.
 		local several = #ns.db.chars > 1
 		if not several then self.char = nil end
+		self.all:SetShown(several)
 		self.mine:SetShown(several)
 		self.mine.text:SetText(ns.me)
 		self.all:SetOn(self.char == nil)
@@ -413,7 +409,7 @@ function ns.BuildStats(parent)
 			self.stats = s
 			self.since:SetText(Color(Look.GRAY, s.since and "Counted from " .. ns.Day(s.since) .. " to today" or "Nothing recorded yet"))
 			for key, f in pairs(self.tiles) do f.value:SetText(Number(s[key])) end
-			self.tiles.unanswered.value:SetText(Number(s.unanswered) .. " of " .. Number(s.gave))
+			if s.gave > 0 then self.tiles.unanswered.value:SetText(Number(s.unanswered) .. " of " .. Number(s.gave)) end
 			for _, key in ipairs(PANELS) do self[key]:Fill(s[key]) end
 			self.milestones:Fill(s)
 		end)

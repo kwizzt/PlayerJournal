@@ -21,8 +21,10 @@ function ns.RefreshSearch()
 		text = s.text:GetText(), player = s.player:GetText(), kinds = ns.KindsOf(s.state.category),
 		zone = s.state.zone, runName = s.state.runName, from = TimeFrom(s.state.days), oldest = oldest,
 	}, "search", function(rows, more)
-		s.list:Fill(ns.WithHeadings(rows))
-		s.count:SetText(more and (oldest and "Oldest " or "Newest ") .. #rows .. " shown. Narrow the search to see the rest."
+		s.list:Fill(ns.WithHeadings(rows, false, more, oldest))
+		s.empty:SetShown(#rows == 0)
+		s.empty:SetText(ns.NothingText(ns.HasEntries()))
+		s.count:SetText(more and (oldest and "Oldest " or "Newest ") .. ns.Count(#rows, "entry", "entries") .. " shown. Narrow the search to see the rest."
 			or ns.Count(#rows, "entry", "entries"))
 	end)
 end
@@ -79,5 +81,7 @@ function ns.BuildSearch(page)
 	end)
 	s.list:SetPoint("TOPLEFT", 0, -34)
 	s.list:SetPoint("BOTTOMRIGHT", -22, 20)
+	s.empty = ns.CreateHint(page, s.list)
+	s.empty:Hide()
 	s.count = ns.CreateCount(page)
 end

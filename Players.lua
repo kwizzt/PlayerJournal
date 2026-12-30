@@ -84,13 +84,15 @@ local infoAt = {}  -- player id -> when their details were last read
 local waiting = {} -- player id -> whether a second try is on its way
 
 -- Updates a player seen by id alone, from whatever the game still knows of them.
-function ns.RefreshPlayer(id, guid)
+-- `anywhere`: they may be far away, as with a whisper, unless the game shows them to you.
+function ns.RefreshPlayer(id, guid, anywhere)
 	local now = GetTime()
+	local unit = guid and Plain(UnitTokenFromGUID(guid))
+	local far = anywhere and not unit
 	if infoAt[id] and now - infoAt[id] < INFO_AGE then
-		ns.Touch(id)
+		ns.Touch(id, nil, far)
 		return
 	end
-	local unit = guid and Plain(UnitTokenFromGUID(guid))
 	local info
 	if unit then
 		info = UnitDetails(unit)
@@ -106,7 +108,7 @@ function ns.RefreshPlayer(id, guid)
 		end
 	end
 	if info then infoAt[id] = now end
-	ns.Touch(id, info)
+	ns.Touch(id, info, far)
 end
 
 -- Open world meetings --------------------------------------------------------
