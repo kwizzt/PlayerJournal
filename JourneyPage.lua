@@ -353,8 +353,9 @@ local function ChooseSigns(current)
 	signs:Assign(chosen, "event")
 	for i, e in ipairs(chosen) do
 		local sign, visits = signs.all[i], 0
+		e.last = e.f -- the latest visit so far
 		FillSign(sign, e)
-		for _, visit in ipairs(e.visits or {}) do if visit.f <= journey.f then visits = visits + 1 end end
+		for _, visit in ipairs(e.visits or {}) do if visit.f <= journey.f then visits, e.last = visits + 1, visit.f end end
 		local count = visits > 1 and "x" .. visits or e.kind == "met" and #e.more > 0 and "+" .. #e.more or ""
 		sign.count:SetText(count)
 		sign.name:SetText("")
@@ -391,7 +392,8 @@ local function PlaceSigns(current)
 		local e = sign.event
 		local x, y = map:ToScreen(e.x, e.y)
 		Place(sign, x, y)
-		sign:SetAlpha(UnderTitle(x, y) and 0.35 or 1)
+		local fresh = (e == current or sign == journey.onSign) and 1 or map:FreshSign(e.last)
+		sign:SetAlpha(math.min(fresh, UnderTitle(x, y) and 0.35 or 1))
 		sign.name:SetAlpha(UnderTitle(x, y) and 0 or 1)
 		-- One that just appeared starts large.
 		local age = journey.clock - (e.shownAt or -9)
@@ -1022,7 +1024,7 @@ local function RangeStart(paths)
 end
 
 -- What the page needs of a new film: the signs by importance, and how far the way goes on
--- each continent.
+-- each continent, and from when to when.
 local function Prepare(new)
 	new.ranked = {}
 	for i, e in ipairs(new.signs) do new.ranked[i] = e end
@@ -1046,10 +1048,12 @@ local function Prepare(new)
 		local x, y = way.x[i], way.y[i]
 		if b then
 			b.left, b.right, b.top, b.bottom = math.min(b.left, x), math.max(b.right, x), math.min(b.top, y), math.max(b.bottom, y)
+			b.to = way.f[i]
 		else
-			new.bounds[s.land] = { left = x, right = x, top = y, bottom = y }
+			new.bounds[s.land] = { left = x, right = x, top = y, bottom = y, from = way.f[i], to = way.f[i] }
 		end
 	end
+	new.fades = Clamp(new.walked / 6, 5, 18) -- seconds in which a way loses most of what there is to see
 	new.zone = OnlyZone(new.stretches)
 	-- The faster the film goes, the further off the view stays, so that it does not swing.
 	new.closest = math.min(1, (60 / new.rate) ^ 0.5)
@@ -1292,7 +1296,7 @@ function ns.BuildJourney(page)
 	BuildMap(page)
 	BuildControls(page)
 	journey.hint = ns.CreateHint(page, page, "")
-	journey.Seek, journey.SetPlaying = Seek, SetPlaying
+	journey.Seek, journey.SetPlaying, journey.canvas = Seek, SetPlaying, map
 	page:SetScript("OnUpdate", OnUpdate)
 	page:SetScript("OnHide", function() -- a long film takes much memory
 		film, journey.film, journey.pan, journey.sliding = nil, nil, nil, nil
