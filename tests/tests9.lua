@@ -162,6 +162,8 @@ page.menu:Menu()["Whole journey"]() Advance(1) end
 -- What is long ago fades to a trace, a sign less, and at the end signs have all their light.
 do local map, film = page.canvas, page.film page.Seek(film.walked) Play(0.1) local old, new = map:Fresh(0), map:Fresh(film.walked) eq(new, 1, "the newest is all there") eq(old < new and old > 0.1, true, "the oldest is faint") eq(map:FreshSign(0) > old, true, "its sign less")
 page.Seek(film.length) Play(0.1) eq(map:FreshSign(0), 1, "signs at the end") eq(map:Fresh(0) < map:Fresh(film.walked), true, "the oldest is faintest") end
+-- Pointing at someone who stood still first.
+do local s = page.film.stretches[1] page.canvas:DrawPointed({{n = 3, x = {s.x[1], s.x[1], s.x[1] + 9}, y = {s.y[1], s.y[1], s.y[1]}, at = {1, 2, 3}}}, 3, {1, 1, 1}) page.canvas:DrawPointed(nil) end
 -- The end picture has its names also when you jump there or come back.
 page.Seek(0) page.SetPlaying(true) Play(0.5) page.Seek(page.film.length) Play(1) eq(page.zones.used > 0, true, "zones are named") NS.OpenTab(NS.TAB.people) NS.OpenTab(NS.TAB.journey) Advance(1) Play(1) eq(page.zones.used > 0, true, "also after coming back")
 -- A time without a walk leaves the choice of another.
