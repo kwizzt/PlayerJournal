@@ -14,7 +14,7 @@ local INDENT = 26 -- of an option that only matters with the one above it
 -- while that one is off. `set` turns it on or off where more has to happen.
 local SAVED = {
 	title = "What gets saved",
-	note = "Anyone who talks near you, and anyone you whisper, group, trade, duel, kill or exchange mail with, gets a profile. The rest is up to you:",
+	note = "Anyone who talks near you or kills you, and anyone you whisper, group, trade, duel, kill or exchange mail with, gets a profile. The rest is up to you:",
 	{ key = "targets", label = "Strangers you target", text = "They get a profile as soon as you target them." },
 	{ key = "nearby", label = "Everyone nearby",
 		text = "A profile for everyone you point at, target or see a nameplate of. A busy city fills your journal with people you never dealt with." },

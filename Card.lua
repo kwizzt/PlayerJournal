@@ -89,6 +89,8 @@ function ns.CreateLabelRow(parent, width, addText)
 	row.pills = {}
 	row.add = Look.Button(row, 60, 20, "", function() ns.OpenCard(row.id, row.add) end)
 
+	Look.Tip(row.add, "Add or remove labels")
+
 	local function Remove(pill)
 		ns.SetLabel(row.id, pill.label, false)
 		ns.PersonChanged()

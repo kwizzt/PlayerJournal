@@ -53,7 +53,7 @@ local function ShowPeople(run, view)
 		foe.foe = true
 		people[#people + 1] = foe
 	end
-	ui.runs.people:Fill(people)
+	ui.runs.people:FillFor(run.start, people)
 	SetView(view)
 end
 

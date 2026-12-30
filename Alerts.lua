@@ -233,8 +233,8 @@ function ns.CheckGroup(present, complete)
 	local warned, told = ns.char.warned or {}, ns.char.told or {}
 	ns.char.warned, ns.char.told = warned, told -- saved, so a reload does not repeat them
 	if complete then
-		-- The link in chat still works after you left.
-		if not next(present) and ns.char.crowd then ns.char.lastCrowd, ns.char.crowd = ns.char.crowd, nil end
+		-- The next raid or battleground gets a line of its own. The link of this one still works.
+		if ns.char.crowd and not (next(present) and IsInRaid()) then ns.char.lastCrowd, ns.char.crowd = ns.char.crowd, nil end
 		for _, set in ipairs({ told, warned }) do
 			for id in pairs(set) do
 				if not present[id] then set[id] = nil end

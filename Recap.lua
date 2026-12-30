@@ -78,8 +78,8 @@ end
 local function History(p, d)
 	if p.deaths then return "killed you " .. ns.Times(p.deaths) end
 	if p.groupDeaths then return "killed group " .. ns.Times(p.groupDeaths) end
-	if p.kills then return "you killed " .. ns.Times(p.kills) end
-	if p.groupKills then return "group killed " .. ns.Times(p.groupKills) end
+	if p.kills then return "you killed them " .. ns.Times(p.kills) end
+	if p.groupKills then return "group killed them " .. ns.Times(p.groupKills) end
 	if d.times > 1 then return "together " .. d.times .. " times" end
 	if d.against > 1 then return "against you " .. d.against .. " times" end
 	return d.new and "new" or "met before"
@@ -153,7 +153,7 @@ function ns.CreateWho(parent)
 
 	who.hint = Look.Text(who, "GameFontHighlightSmall")
 	who.hint:SetPoint("BOTTOMRIGHT", who, "TOPRIGHT", 0, 14)
-	who.hint:SetText(Color(Look.GRAY, "Press + to tag, label or write a note"))
+	who.hint:SetText(Color(Look.GRAY, "Counts are for all time. Press + for tags, labels and a note"))
 
 	function who:SetRun(run)
 		local pvp = ns.IsPvPRun(run)

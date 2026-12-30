@@ -62,4 +62,9 @@ local before = NS.CountEntries() Chat("CHANNEL", "wts", "Anna Test", "Player-1-A
 W.inbox = {{nil, nil, "Mail Er", "Hi", 0, 0, 20, nil, false, false, false, true, false, body = "Hello"}} InboxFrame.openMailID = 0 InboxFrame:Show() Fire("MAIL_INBOX_UPDATE") Advance(1)
 local _, er = P("Mail Er") eq(er ~= nil, true, "a profile") NS.DeletePlayer(er) Fire("MAIL_INBOX_UPDATE") Advance(1) eq(NS.FindPlayer("Mail Er"), nil, "stays gone")
 table.insert(W.inbox, 1, {nil, nil, "Mail Er", "Again", 0, 0, 30, nil, false, false, false, true, false}) Fire("MAIL_INBOX_UPDATE") Advance(1) eq(NS.FindPlayer("Mail Er") ~= nil, true, "back with a new mail")
+-- In a battleground, sides the game hides are not guessed.
+local function Enter(name, kind, id) W.inst = {name, kind, 1, "Normal", 5, 0, false, id} Fire("PLAYER_ENTERING_WORLD", false, false) Advance(3) end
+W.scores = {{name = "Dora Test", guid = "Player-1-Dora", faction = Secret()}} Enter("Warsong Gulch", "pvp", 489) Fire("UPDATE_BATTLEFIELD_SCORE") Advance(5) local _, dora = P("Dora Test") local match = NS.db.runs[NS.runId]
+eq(#match.players + #match.foes, 0, "on neither side yet") W.scores[1].faction = 0 Fire("UPDATE_BATTLEFIELD_SCORE") Advance(5) eq(match.foes[1], dora, "an enemy, once it is known") eq(#match.players, 0, "never a teammate")
+Fire("PVP_MATCH_COMPLETE", nil) eq(match.result, nil, "no result is no draw")
 print(n .. " checks passed (improvement rounds)")
