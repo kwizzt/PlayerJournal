@@ -14,14 +14,14 @@ local INDENT = 26 -- of an option that only matters with the one above it
 -- while that one is off. `set` turns it on or off where more has to happen.
 local SAVED = {
 	title = "What gets saved",
-	note = "Anyone who talks or emotes near you, whispers you, or shares a group or battleground with you always gets a profile. The rest is up to you:",
+	note = "Anyone who talks near you, and anyone you whisper, group, trade, duel, kill or exchange mail with, gets a profile. The rest is up to you:",
 	{ key = "targets", label = "Strangers you target", text = "They get a profile as soon as you target them." },
 	{ key = "nearby", label = "Everyone nearby",
-		text = "Every player you point at or whose nameplate appears gets a profile. A busy city fills your journal with people you never dealt with." },
-	{ key = "general", label = "General chat", text = "With LocalDefense, community and custom channels. Only from people with a profile." },
-	{ key = "guild", label = "Guild chat", text = "With officer chat. Only from people with a profile." },
-	{ key = "lootAll", label = "Grey and white loot", text = "From your group, dungeon or raid. Green and better is saved either way." },
-	{ key = "buffs", label = "Buffs and revives", text = "Between you and strangers in the open world, and whether your buffs were answered. Only buffs that last five minutes or more." },
+		text = "A profile for everyone you point at, target or see a nameplate of. A busy city fills your journal with people you never dealt with." },
+	{ key = "general", label = "General chat", text = "Also LocalDefense, community and custom channels. Only from people with a profile." },
+	{ key = "guild", label = "Guild chat", text = "Also officer chat. Only from people with a profile." },
+	{ key = "lootAll", label = "Grey and white loot", text = "From your group, dungeon or raid. Green and better items are saved either way." },
+	{ key = "buffs", label = "Buffs and revives", text = "When someone outside your group buffs or revives you, or you buff them, in the open world. Only buffs of five minutes or more. They get a profile." },
 	{ key = "paths", label = "Where you go",
 		text = "Your path and your group's in the open world. The Journey tab plays it back." },
 }
@@ -31,7 +31,7 @@ local SHOWN = {
 	{ key = "chatIcon", label = "A journal icon in chat", text = "Before the names of people you have a history with." },
 	{ key = "finder", label = "People you know in the group finder", text = "An icon before their groups, and your history when you point at one." },
 	{ key = "autoTag", label = "Automatic tags",
-		text = "Friend from your friends lists, Kill on Sight from the Spy addon. Spy's list also sets off the group warning." },
+		text = "Your friends become Friend, and players on the Spy addon's list Kill on Sight, which also sets off the group warning." },
 }
 local TOLD = {
 	title = "Messages and pop-ups",
@@ -39,11 +39,11 @@ local TOLD = {
 	{ key = "warnSound", needs = "warn", label = "With a sound", text = "Played once, when the pop-up appears.", off = "Only plays with the warning, which is off." },
 	{ key = "notices", label = "When you meet someone again", text = "A line in chat when they join your group or whisper you." },
 	{ key = "recap", label = "Pop-up after a run", text = "Offers to show who was there in a dungeon, raid or PvP match." },
-	{ key = "thanks", label = "Offer to thank strangers", text = "A pop-up when a stranger buffs or revives you, with a button that makes you /thank them. The stranger gets a profile." },
+	{ key = "thanks", label = "Offer to say thanks", text = "A pop-up with a /thank button when someone outside your group revives you or gives you a long buff in the open world. They get a profile." },
 }
 local BUGS = {
 	title = "For finding bugs in Player Journal", quiet = true,
-	{ key = "debug", label = "Debug panel", text = "You don't need this to play. It opens a window with a log and a report to copy. Turning it off deletes the log.",
+	{ key = "debug", label = "Debug panel", text = "You don't need this to play. A window with a log and a report to copy, and a Debug button at the top to open it. Turning it off deletes the log.",
 		set = function() ns.SwitchDebug() end },
 }
 
@@ -95,7 +95,7 @@ local function CreateGroup(page, holder, options)
 		note:SetPoint("TOPLEFT", 12, -HEAD + 2)
 		note:SetWidth(WIDTH - 24)
 		note:SetSpacing(2)
-		note:SetText(Color(Look.NOTE, options.note))
+		note:SetText(Color(Look.TEXT, options.note))
 	end
 	for _, option in ipairs(options) do page.rows[option.key] = CreateRow(group, option) end
 

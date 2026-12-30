@@ -5,10 +5,10 @@ local Look, ui = ns.Look, ns.ui
 local WIDTH, HEIGHT = 940, 600
 
 -- `refresh` brings a page up to date when it is opened, `marked` after a mark or label
--- of someone changed while it is open.
+-- of someone changed while it is open. A page that `stays` is left as it was behind the options.
 local TABS = {
 	[ns.TAB.people] = { label = "People", build = ns.BuildPeople, refresh = ns.RefreshPeople, marked = ns.RefreshPeople },
-	[ns.TAB.search] = { label = "Search", build = ns.BuildSearch, refresh = ns.RefreshSearch },
+	[ns.TAB.search] = { label = "Search", build = ns.BuildSearch, refresh = ns.RefreshSearch, stays = true },
 	[ns.TAB.runs] = { label = "Shared runs", build = ns.BuildRuns, refresh = ns.RefreshRuns, marked = function() ui.runs.who:Refresh() end },
 	[ns.TAB.guilds] = { label = "Guilds", build = ns.BuildGuilds, refresh = ns.RefreshGuilds, marked = ns.RefreshGuilds },
 	[ns.TAB.journey] = { label = "Journey", build = ns.BuildJourney, refresh = ns.RefreshJourney },
@@ -37,12 +37,14 @@ end
 -- Also leaves the options, which cover the tab that is open.
 local function ShowTab(n)
 	if ui.tab == n and not ui.options:IsShown() then return end
+	local back = ui.tab == n
 	ui.tab = n
 	ui.options:Hide()
+	ui.gear.lit:Hide()
 	PanelTemplates_SetTab(ui.frame, n)
 	LeavePage()
 	for i, page in ipairs(ui.pages) do page:SetShown(i == n) end
-	TABS[n].refresh()
+	if not (back and TABS[n].stays) then TABS[n].refresh() end
 end
 
 local function CloseOptions() ShowTab(ui.tab) end
@@ -54,6 +56,7 @@ local function ToggleOptions()
 	PanelTemplates_SetTab(ui.frame, 0) -- none, so that every tab can be clicked
 	ui.options.back.text:SetText("Back to " .. TABS[ui.tab].label)
 	ui.options:Show()
+	ui.gear.lit:Show()
 	ui.options:Refresh()
 end
 
@@ -91,8 +94,11 @@ local function BuildGear(f)
 	gear:SetPoint("RIGHT", -7, 0)
 	Look.SetIcon(Look.Picture(gear, 16, "CENTER"), "gear")
 	Look.Highlight(gear, 0.15)
+	gear.lit = Look.Fill(gear, "5c4a1c") -- while the options are open
+	gear.lit:Hide()
 	gear:SetScript("OnClick", function()
 		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+		GameTooltip:Hide() -- its words are for the click that was
 		ToggleOptions()
 	end)
 	Look.Tip(gear, function() return ui.options:IsShown() and ui.options.back.text:GetText() or "Options" end)
