@@ -1026,6 +1026,25 @@ local function RangeStart(paths)
 	return first
 end
 
+-- How crowded the area you were in on a continent is with your lines, from 0 to 1: how many
+-- of 100 by 100 cells have one.
+local function Crowd(new, land, b)
+	b.size = math.max(1, b.right - b.left, b.bottom - b.top)
+	local mine, cell, seen, n = new.mine[1], b.size / 100, {}, 0
+	for i = 1, mine.n do
+		if mine.from[i].land == land and mine.from[i].kind ~= "f" then
+			local x, y = mine.x1[i] / cell, mine.y1[i] / cell
+			local dx, dy = mine.x2[i] / cell - x, mine.y2[i] / cell - y
+			local steps = math.ceil(math.max(math.abs(dx), math.abs(dy), 1))
+			for k = 0, steps do
+				local at = math.floor(x + dx * k / steps) * 65536 + math.floor(y + dy * k / steps)
+				if not seen[at] then seen[at], n = true, n + 1 end
+			end
+		end
+	end
+	b.crowd = Clamp((n / 10000 - 0.07) / 0.18, 0, 1)
+end
+
 -- What the page needs of a new film: the signs by importance, and how far the way goes on
 -- each continent, and from when to when.
 local function Prepare(new)
@@ -1056,6 +1075,7 @@ local function Prepare(new)
 			new.bounds[s.land] = { left = x, right = x, top = y, bottom = y, from = way.f[i], to = way.f[i] }
 		end
 	end
+	for land, b in pairs(new.bounds) do Crowd(new, land, b) end
 	new.fades = Clamp(new.walked / 6, 5, 18) -- seconds in which a way loses most of what there is to see
 	new.zone = OnlyZone(new.stretches)
 	-- The faster the film goes, the further off the view stays, so that it does not swing.
