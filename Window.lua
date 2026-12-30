@@ -53,8 +53,8 @@ local function ToggleOptions()
 	ui.pages[ui.tab]:Hide()
 	PanelTemplates_SetTab(ui.frame, 0) -- none, so that every tab can be clicked
 	ui.options.back.text:SetText("Back to " .. TABS[ui.tab].label)
-	ui.options:Refresh()
 	ui.options:Show()
+	ui.options:Refresh()
 end
 
 -- Called after a mark or label changed, from any page.

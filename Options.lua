@@ -7,21 +7,23 @@ local WIDTH, GAP = 450, 12 -- of a group, and between two of them
 local TOP = 42 -- where the groups start, below the heading
 local HEAD = 32 -- the height of a group's title
 local PAD = 7 -- above and below the text of a row
+local ROOM = 515 -- the height there is for the groups
 local INDENT = 26 -- of an option that only matters with the one above it
 
 -- `needs` is the option that this one does nothing without; `off` replaces its `text`
 -- while that one is off. `set` turns it on or off where more has to happen.
 local SAVED = {
 	title = "What gets saved",
+	note = "Anyone who talks or emotes near you, whispers you, or shares a group or battleground with you always gets a profile. The rest is up to you:",
 	{ key = "targets", label = "Strangers you target", text = "They get a profile as soon as you target them." },
 	{ key = "nearby", label = "Everyone nearby",
 		text = "Every player you point at or whose nameplate appears gets a profile. A busy city fills your journal with people you never dealt with." },
-	{ key = "general", label = "General chat", text = "Also LocalDefense, community and custom channels. Only from people already in your journal." },
-	{ key = "guild", label = "Guild chat", text = "Only from people already in your journal." },
-	{ key = "lootAll", label = "Grey and white loot", text = "What you and your group pick up. Green and better is always saved." },
-	{ key = "buffs", label = "Buffs and revives", text = "Between you and people outside your group, and whether yours were answered." },
+	{ key = "general", label = "General chat", text = "With LocalDefense, community and custom channels. Only from people with a profile." },
+	{ key = "guild", label = "Guild chat", text = "With officer chat. Only from people with a profile." },
+	{ key = "lootAll", label = "Grey and white loot", text = "From your group, dungeon or raid. Green and better is saved either way." },
+	{ key = "buffs", label = "Buffs and revives", text = "Between you and strangers in the open world, and whether your buffs were answered. Only buffs that last five minutes or more." },
 	{ key = "paths", label = "Where you go",
-		text = "Your path and those of your party or raid, in the open world. The Journey tab plays them back. An hour takes about 2 KB, or 56 KB with 40 people." },
+		text = "Your path and your group's in the open world. The Journey tab plays it back." },
 }
 local SHOWN = {
 	title = "What you see about people",
@@ -29,15 +31,15 @@ local SHOWN = {
 	{ key = "chatIcon", label = "A journal icon in chat", text = "Before the names of people you have a history with." },
 	{ key = "finder", label = "People you know in the group finder", text = "An icon before their groups, and your history when you point at one." },
 	{ key = "autoTag", label = "Automatic tags",
-		text = "Friend from your friends lists, Kill on Sight from the Spy addon. The group warning goes by these too." },
+		text = "Friend from your friends lists, Kill on Sight from the Spy addon. Spy's list also sets off the group warning." },
 }
 local TOLD = {
 	title = "Messages and pop-ups",
-	{ key = "warn", label = "Warning about people in your group", text = "A box and a line in chat when someone tagged Avoid or Kill on Sight is with you." },
-	{ key = "warnSound", needs = "warn", label = "With a sound", text = "Played once, when the box appears.", off = "Only plays with the warning, which is off." },
+	{ key = "warn", label = "Warning about people in your group", text = "A pop-up and a line in chat for anyone tagged Avoid or Kill on Sight." },
+	{ key = "warnSound", needs = "warn", label = "With a sound", text = "Played once, when the pop-up appears.", off = "Only plays with the warning, which is off." },
 	{ key = "notices", label = "When you meet someone again", text = "A line in chat when they join your group or whisper you." },
-	{ key = "recap", label = "Who was there, after a run", text = "A small box after a dungeon, raid or battleground. It goes away after a minute." },
-	{ key = "thanks", label = "Say thanks", text = "A small box when a stranger buffs or revives you. Its button makes you /thank them." },
+	{ key = "recap", label = "Pop-up after a run", text = "Offers to show who was there in a dungeon, raid or PvP match." },
+	{ key = "thanks", label = "Offer to thank strangers", text = "A pop-up when a stranger buffs or revives you, with a button that makes you /thank them. The stranger gets a profile." },
 }
 local BUGS = {
 	title = "For finding bugs in Player Journal", quiet = true,
@@ -79,19 +81,27 @@ local function CreateRow(group, option)
 	return row
 end
 
-local function CreateGroup(page, options)
-	local group = CreateFrame("Frame", nil, page)
+local function CreateGroup(page, holder, options)
+	local group = CreateFrame("Frame", nil, holder)
 	group:SetWidth(WIDTH)
 	Look.Fill(group, "000000", 0.25)
 	Look.Border(group, 0, 1):Paint("6d6554")
 	local title = Look.Text(group, "GameFontNormal")
 	title:SetPoint("TOPLEFT", 12, -11)
 	title:SetText(options.quiet and Color(Look.GRAY, options.title) or options.title)
+	local note
+	if options.note then
+		note = Look.Text(group, "GameFontHighlightSmall", true)
+		note:SetPoint("TOPLEFT", 12, -HEAD + 2)
+		note:SetWidth(WIDTH - 24)
+		note:SetSpacing(2)
+		note:SetText(Color(Look.NOTE, options.note))
+	end
 	for _, option in ipairs(options) do page.rows[option.key] = CreateRow(group, option) end
 
 	-- Places the rows below each other, by how many lines their text takes.
 	function group:Place()
-		local y = HEAD
+		local y = HEAD + (note and math.ceil(note:GetStringHeight()) + 4 or 0)
 		for _, option in ipairs(options) do
 			local row = page.rows[option.key]
 			local height = PAD + math.ceil(row.label:GetStringHeight()) + 4 + math.ceil(row.text:GetStringHeight()) + PAD
@@ -101,6 +111,7 @@ local function CreateGroup(page, options)
 			y = y + height
 		end
 		self:SetHeight(y + 5)
+		return y + 5
 	end
 	return group
 end
@@ -113,20 +124,25 @@ function ns.BuildOptions(page, goBack)
 	title:SetText("Options")
 	local about = Look.Text(page, "GameFontHighlightSmall")
 	about:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 14, 1)
-	about:SetText(Color(Look.GRAY, "The same for all your characters. Turning something off keeps the people and messages you have."))
+	about:SetText(Color(Look.GRAY, "The same for all your characters. Turning something off deletes nothing you have saved about people."))
 	page.back = Look.Button(page, 150, 25, "", goBack)
 	page.back:SetPoint("TOPRIGHT")
 
+	local holder = CreateFrame("Frame", nil, page)
+	holder:SetPoint("TOPLEFT", 0, -TOP)
+	holder:SetSize(2 * WIDTH + GAP, ROOM)
 	local groups = {}
-	for i, options in ipairs({ SAVED, BUGS, SHOWN, TOLD }) do groups[i] = CreateGroup(page, options) end
+	for i, options in ipairs({ SAVED, BUGS, SHOWN, TOLD }) do groups[i] = CreateGroup(page, holder, options) end
 	local saved, bugs, shown, told = groups[1], groups[2], groups[3], groups[4]
-	saved:SetPoint("TOPLEFT", 0, -TOP)
+	saved:SetPoint("TOPLEFT")
 	bugs:SetPoint("TOPLEFT", saved, "BOTTOMLEFT", 0, -GAP)
-	shown:SetPoint("TOPLEFT", WIDTH + GAP, -TOP)
+	shown:SetPoint("TOPLEFT", WIDTH + GAP, 0)
 	told:SetPoint("TOPLEFT", shown, "BOTTOMLEFT", 0, -GAP)
 
 	function page:Refresh()
 		for _, row in pairs(self.rows) do row:Refresh() end
-		for _, group in ipairs(groups) do group:Place() end
+		-- With a wide font the texts take more lines; then everything gets a little smaller.
+		local tallest = GAP + math.max(saved:Place() + bugs:Place(), shown:Place() + told:Place())
+		holder:SetScale(math.min(1, ROOM / tallest))
 	end
 end

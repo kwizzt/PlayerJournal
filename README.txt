@@ -18,7 +18,7 @@ OPTIONS
   The gear at the top right of the window opens the Options page. Every option has a
   line that says what it does. Click anywhere on it to turn it on or off. The button
   at the top right of the page, the gear and any tab take you back. The options are the
-  same for all your characters. Turning one off deletes nobody and no messages.
+  same for all your characters. Turning one off deletes nothing you have saved about people.
 
 WHO GETS A PROFILE
   Anyone who talks near you, whispers you, joins your group, shares your
