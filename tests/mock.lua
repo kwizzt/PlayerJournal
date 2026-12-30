@@ -45,7 +45,7 @@ local M = {}
 fmt = {__index = function(t, k) if M[k] then return M[k] end if type(k) == "string" and k:match("^[A-Z]") and KNOWN[k] then return function() return t end end end}
 function New2() return New("FontString") end
 KNOWN = {}
-for w in ([[SetHyperlink EnableMouse SetSpacing SetMaxLetters SetAutoFocus SetCursorPosition SetFrameStrata SetTitle SetTexCoord SetMaxLines SetVerticalScroll SetDesaturated SetAlpha SetPortraitToAsset RegisterForClicks HighlightText GenerateMenu SetFrameLevel SetMovable SetClampedToScreen EnableMouse RegisterForDrag SetID StartMoving StopMovingOrSizing OverrideText]]):gmatch("%S+") do KNOWN[w] = true end
+for w in ([[SetHyperlink EnableMouse SetSpacing SetMaxLetters SetAutoFocus SetCursorPosition SetTitle SetTexCoord SetMaxLines SetVerticalScroll SetDesaturated SetAlpha SetFrameStrata SetPortraitToAsset RegisterForClicks HighlightText GenerateMenu SetFrameLevel SetMovable SetClampedToScreen EnableMouse RegisterForDrag SetID StartMoving StopMovingOrSizing OverrideText]]):gmatch("%S+") do KNOWN[w] = true end
 function M:RegisterEvent(e) W.events = W.events or {} W.events[e] = W.events[e] or {} table.insert(W.events[e], self) end
 function M:UnregisterAllEvents() for _, l in pairs(W.events) do for i = #l, 1, -1 do if l[i] == self then table.remove(l, i) end end end end
 function M:RegisterUnitEvent(e, u) self:RegisterEvent(e) self.__unit = u end
@@ -305,3 +305,9 @@ function LuaError(text, stack) pcall(function() ScriptErrorsFrame:DisplayMessage
 GetBuildInfo = function() return "1.60.1", "71619", "Dec 1 2026", 16001 end IsMacClient = function() return false end
 UpdateAddOnMemoryUsage = function() end GetAddOnMemoryUsage = function() return 1234.5 end
 C_AddOns.GetNumAddOns = function() return 3 end C_AddOns.GetAddOnMetadata = function(n) return "1.0" end
+
+-- The game's own Options, with the AddOns list in W.categories.
+function M:Raise() W.front = self end
+W.categories = {} SettingsPanel = New("Frame") SettingsPanel.HasUnappliedSettings = function() return W.unapplied or false end
+HideUIPanel = function(f) assert(not W.combat, "blocked in a fight") f:Hide() end
+Settings = {RegisterCanvasLayoutCategory = function(frame, name) assert(frame and name) return {frame = frame, name = name} end, RegisterAddOnCategory = function(c) assert(c.name) table.insert(W.categories, c) end}

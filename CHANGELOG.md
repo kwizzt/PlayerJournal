@@ -15,7 +15,7 @@
 - Paths are kept from this version on, so the map starts empty. An hour of play takes about 1 to 2 KB, and about 56 KB in an open world raid of 40. Paths stay on your computer, and a companion's path goes when you delete their profile. "Where you go" under Options turns it off.
 - Your level-ups and your deaths to monsters are now saved too. Find them on the Search tab under "Your level-ups and deaths".
 - The journal now saves whether someone's character is male or female, when the game shows it. Nothing in the window changes. People you already have get it when you see or hear from them again, or open their profile while the game still knows them. `/pj status` says for how many it is known.
-- Options now has its own page. The gear in the title bar opens it inside the journal, with the options in groups and a line on what each one does. Your choices stay as they were.
+- Options now has its own page. The gear in the title bar opens it inside the journal, with the options in groups and a line on what each one does. Your choices stay as they were. You can also get there from the game's own Options, under AddOns.
 - People and Shared runs show someone, or your latest run, as soon as you open the tab. Empty tabs say what will appear there.
 - A long name is now cut before the icons beside it, so you always see someone's tags. Point at a cut name to read all of it.
 - When someone whispers you from another zone, the journal no longer says you last saw them where you were standing. It says "last heard from" instead.

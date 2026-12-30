@@ -100,8 +100,13 @@ local function Debugging(n)
  if n == 31 then f.live.make.__scripts.OnClick() f.report.doing:SetText("Took the zeppelin to Durotar and opened the Journey tab.") Advance(1) f.report.copy.__scripts.OnClick() REPORT = f.report.box.EditBox:GetText() end end
 -- The options (32), and with the warning and the debug panel's switch the other way (33).
 local function Options(n) PlayerJournal_Toggle() Advance(1) if n == 33 then NS.db.settings.warn = false NS.db.settings.nearby = true end NS.ui.gear.__scripts.OnClick() end
+-- A sketch of the game's own Options with our entry in its AddOns list (34).
+local function GameOptions() local L, p, page = NS.Look, CreateFrame("Frame", nil, UIParent), NS.gameOptions PICTURE = p p:SetPoint("TOPLEFT", 30, -30) p:SetSize(920, 600) L.Fill(p, "14110d") L.Border(p, 0, 2):Paint("6b6253") Label(p, "GameFontNormal", "Options", 436, 8)
+ Label(p, "GameFontHighlight", "Game", 40, 40) Label(p, "GameFontNormal", "AddOns", 110, 40) local side = CreateFrame("Frame", nil, p) side:SetPoint("TOPLEFT", 20, -66) side:SetSize(200, 510) L.Fill(side, "000000", 0.35)
+ for i, name in ipairs({"Chattynator", "OpenMap", "Player Journal", "Spy"}) do local r = CreateFrame("Frame", nil, side) r:SetPoint("TOPLEFT", 0, -10 - (i - 1) * 26) r:SetSize(200, 24) if name == "Player Journal" then L.Fill(r, "5c4a1c") end Label(r, name == "Player Journal" and "GameFontHighlight" or "GameFontNormal", name, 18, 6) end
+ local at = CreateFrame("Frame", nil, p) at:SetPoint("TOPLEFT", 236, -66) at:SetSize(664, 510) L.Fill(at, "000000", 0.35) page:SetParent(at) page:SetAllPoints(at) page:Show() end
 function Scene(n)
- if n >= 32 then return Options(n) end if n >= 30 then return Debugging(n) end
+ if n == 34 then return GameOptions() end if n >= 32 then return Options(n) end if n >= 30 then return Debugging(n) end
  if n == 29 then Buffs() return Tooltip(2) elseif n == 24 then return Finder() elseif n == 26 then return Roleplay() elseif n == 25 then local _, anna = Buffs() Advance(700) NS.OfferThanks(anna, "b", "Power Word: Fortitude, Shadow Protection", GetTime()) PICTURE = NS.thanksBox return
  elseif n == 27 then local _, anna = Buffs() NS.OpenPerson(anna) return Advance(1) elseif n == 28 then Buffs() NS.OpenTab(NS.TAB.stats) return Advance(1) end
  if n == 22 then Guilds() NS.OpenGuild("Knights of the Vale") return Advance(1) elseif n == 23 then NS.OpenGuild("Night Harvest") NS.ui.guilds.page.views.log.__scripts.OnClick() return Advance(1) end

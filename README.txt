@@ -20,6 +20,7 @@ OPTIONS
   line that says what it does. Click anywhere on it to turn it on or off. The button
   at the top right of the page, the gear and any tab take you back. The options are the
   same for all your characters. Turning one off deletes nothing you have saved about people.
+  You can also get there from the game's own Options: AddOns, Player Journal.
 
 WHO GETS A PROFILE
   Anyone who talks near you, whispers you, joins your group, shares your

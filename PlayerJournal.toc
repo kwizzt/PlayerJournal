@@ -43,6 +43,7 @@ Debug.lua
 DebugPanel.lua
 Options.lua
 Window.lua
+GameOptions.lua
 Alerts.lua
 Tooltip.lua
 GroupFinder.lua

@@ -312,6 +312,7 @@ function ns.OpenDebug()
 	if not panel then Build() end
 	ns.db.debug.open = true
 	panel:Show()
+	panel:Raise() -- in front of the journal, where it is turned on
 	panel.ShowLive()
 end
 

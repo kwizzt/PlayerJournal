@@ -42,4 +42,11 @@ settings.nearby, settings.recap = true, false Boot(false) PlayerJournal_Toggle()
 -- A font so wide that the texts would leave the window: the groups shrink to fit.
 do local p = NS.ui.options local holder = p.rows.warn.__parent.__parent eq(holder.__scale <= 1, true, "never larger")
  for _, row in pairs(p.rows) do row.text.GetStringHeight = function() return 60 end end p:Refresh() eq(holder.__scale < 0.8, true, "smaller") for _, key in ipairs({"debug", "thanks"}) do local _, last = p.rows[key], p.rows[key].__parent eq(last.__h * holder.__scale < 515, true, "fits") end end
+-- From the game's own Options, before the journal was ever opened in this session, and in a fight.
+W.categories = {} Boot(true) eq(NS.ui.frame, nil, "not opened yet") eq(#W.categories, 1, "one entry") eq(W.categories[1].name, "Player Journal", "its name") local entry = W.categories[1].frame eq(entry:IsShown(), false, "hidden until the game shows it")
+Click(entry.open) ui = NS.ui eq(ui.frame:IsShown(), true, "opens the journal") eq(ui.options:IsShown(), true, "on Options") eq(W.front, ui.frame, "in front") eq(SettingsPanel:IsShown(), false, "and the game's window goes") eq(ui.options.back.text.__text, "Back to People", "a way on")
+Click(entry.open) eq(ui.options:IsShown(), true, "again: still there") Click(ui.options.back) eq(ui.pages[1]:IsShown(), true, "back to People") Click(ui.frame.Tabs[6]) Click(entry.open) eq(ui.options:IsShown(), true, "over an open journal") eq(ui.options.back.text.__text, "Back to Stats", "back to that tab")
+PlayerJournal_Toggle()
+SettingsPanel:Show() W.combat = true Click(entry.open) eq(ui.options:IsShown(), true, "in a fight too") eq(SettingsPanel:IsShown(), true, "with the game's window behind it") W.combat = false W.unapplied = true Click(entry.open) eq(SettingsPanel:IsShown(), true, "changes there are not lost") W.unapplied = false
+Click(ui.options.rows.debug) eq(W.front, NS.debugPanel, "the debug panel comes in front") Click(ui.options.rows.debug)
 print(n .. " checks passed (options page)")

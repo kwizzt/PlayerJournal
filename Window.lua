@@ -187,6 +187,13 @@ function ns.OpenTab(n)
 	ShowTab(n)
 end
 
+-- Opens the window on the options, in front of any other.
+function ns.OpenOptions()
+	if not IsOpen() then PlayerJournal_Toggle() end
+	if not ui.options:IsShown() then ToggleOptions() end
+	ui.frame:Raise()
+end
+
 -- The entry of the player you target, or point at. Again on the same one closes it.
 function PlayerJournal_OpenTarget()
 	local id = ns.Snapshot("target", "target") or ns.Snapshot("mouseover", "target")

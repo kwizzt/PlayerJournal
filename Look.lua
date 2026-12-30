@@ -154,6 +154,7 @@ function Look.CreateBox(name, width, height, y)
 	box:SetSize(width, height)
 	box:SetPoint("TOP", 0, y)
 	Look.MakeWindow(box)
+	box:SetScript("OnShow", box.Raise) -- in front of the journal
 	return box
 end
 
