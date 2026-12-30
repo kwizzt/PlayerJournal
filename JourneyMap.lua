@@ -21,8 +21,8 @@ local FRESH = 4          -- seconds before a way begins to fade away itself
 local TRACE = 0.22       -- to what stays of it
 local FEW = 12          -- your lines that are bright at once; more fade also in a short time
 local FAR = 0.22         -- at the end: in so many lines, for each map unit across a crowded area, they become faint
-local BRIGHT, SPARSE, CROWDED = 0.8, 0.33, 0.2 -- what the oldest way has at the end, on a short journey, a long one and when lines fill the area; the newest has all
-local LONG = 100         -- lines that make a journey a long one
+local BRIGHT, SPARSE, CROWDED = 0.75, 0.33, 0.2 -- what the oldest way has at the end, on a short journey, a long one and when lines fill the area; the newest has all
+local LONG = 70          -- lines that make a journey a long one
 local STUB = 24          -- pixels: a shorter piece between ways walked again is left out
 local MINE, THEIRS = 1200, 700 -- lines drawn at once, the newest first
 local MANY = 700         -- after so many new ones all are drawn anew, without those walked again
@@ -415,6 +415,7 @@ function Journey.CreateMap(parent, width, height)
 	local pieces, young = {}, {} -- the lines drawn, and those of them that still lose light
 
 	local mineAt, theirsAt = 0, 0 -- the last lines drawn
+	local theirLevel = 1
 
 	-- How many lines you had walked at a moment, as seen from far away: the same for any zoom.
 	local function Lines(f)
@@ -447,8 +448,14 @@ function Journey.CreateMap(parent, width, height)
 
 	local function PaintPiece(p, light)
 		local ink, dark, fresh = p.ink, Mix(0.62, 1, light), map:Fresh(p.f, p.at) * p.part
+		if p.id then fresh = fresh ^ (1 + 0.7 * map.lit) end -- at the end the old ways of others are fainter than yours
 		light = light * fresh * fresh * Mix(0.45, 1, math.min(1, map.zoom / 3)) -- from far off lines are close together
 		p.core:SetVertexColor(ink[1] * dark, ink[2] * dark, ink[3] * dark, (p.flight and 0.55 or 1) * fresh)
+		-- What you can see through must not lie over the next piece.
+		if fresh < 0.8 and not p.cut then
+			p.cut = true
+			Place(p.core, p.x1, p.y1, p.x2, p.y2, p.size)
+		end
 		if p.edge and p.fresh ~= fresh then p.edge:SetVertexColor(0.08, 0.05, 0.01, 0.55 * fresh) end
 		p.fresh = fresh
 		if p.glow then
@@ -463,7 +470,7 @@ function Journey.CreateMap(parent, width, height)
 
 	local function AddPiece(set, i, ink, size, glowing, part)
 		local s = set.from[i]
-		local p = { at = Lines(set.f[i]), part = part or 1, f = set.f[i], ink = ink, flight = s.kind == "f", x1 = set.x1[i], y1 = set.y1[i], x2 = set.x2[i], y2 = set.y2[i] }
+		local p = { id = s.id, at = Lines(set.f[i]), part = part or 1, f = set.f[i], ink = ink, flight = s.kind == "f", x1 = set.x1[i], y1 = set.y1[i], x2 = set.x2[i], y2 = set.y2[i] }
 		p.size = p.flight and 1.4 or size
 		p.core = cores:Take()
 		if not p.flight then p.edge = edges:Take() end
@@ -602,6 +609,18 @@ function Journey.CreateMap(parent, width, height)
 
 	local sizedFor, drawnAll = 1, 0
 
+	-- The lines of the others, with less detail where those that are to be seen would be too
+	-- many: at the end all of them, and before that the ones that have not faded yet.
+	local function Theirs()
+		local seen = map.lit > 0 and 0 or film.mine[1].f[lines_ - 5 * FEW] or 0
+		theirLevel = level_ + 1
+		repeat
+			theirLevel = theirLevel - 1
+			local theirs = film.theirs[theirLevel]
+		until theirLevel == 1 or Find(theirs.f, now, theirs.n) - Find(theirs.f, seen, theirs.n) < THEIRS * (map.lit > 0 and 3 or 1)
+		return film.theirs[theirLevel]
+	end
+
 	local function DrawAll()
 		level_ = Journey.LevelFor(map.zoom)
 		local reach = MARGIN + 0.5
@@ -611,7 +630,7 @@ function Journey.CreateMap(parent, width, height)
 		}
 		for _, pool in ipairs({ edges, glows, cores, hots }) do pool:Clear() end
 		pieces, young, ends = {}, {}, {}
-		local mine, theirs = film.mine[level_], film.theirs[level_]
+		local mine, theirs = film.mine[level_], Theirs()
 		mineAt, theirsAt = Find(mine.f, now, mine.n), Find(theirs.f, now, theirs.n)
 		DrawBack(theirs, theirsAt, THEIRS, 2.5, false)
 		DrawBack(mine, mineAt, map.brief and BRIEF or MINE, 3.9, true)
@@ -666,7 +685,7 @@ function Journey.CreateMap(parent, width, height)
 			DrawAll()
 		else
 			mineAt = DrawNew(mine, mineAt, 3.9, true)
-			theirsAt = DrawNew(film.theirs[level_], theirsAt, 2.5, false)
+			theirsAt = DrawNew(film.theirs[theirLevel], theirsAt, 2.5, false)
 			-- The gaps between the dots stay the same on the screen.
 			if math.abs(math.log(self.zoom / plannedFor)) > 0.2 then PlanDots() end
 			DrawDots()
