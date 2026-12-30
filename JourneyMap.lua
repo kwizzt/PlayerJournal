@@ -21,7 +21,9 @@ local FRESH = 4          -- seconds before a way begins to fade away itself
 local TRACE = 0.22       -- to what stays of it
 local FEW = 12          -- your lines that are bright at once; more fade also in a short time
 local FAR = 0.22         -- at the end: in so many lines, for each map unit across a crowded area, they become faint
-local SPARSE, CROWDED = 0.55, 0.2 -- what the oldest way has at the end, when lines are few or fill the area; the newest has all
+local BRIGHT, SPARSE, CROWDED = 0.8, 0.33, 0.2 -- what the oldest way has at the end, on a short journey, a long one and when lines fill the area; the newest has all
+local LONG = 100         -- lines that make a journey a long one
+local STUB = 24          -- pixels: a shorter piece between ways walked again is left out
 local MINE, THEIRS = 1200, 700 -- lines drawn at once, the newest first
 local MANY = 700         -- after so many new ones all are drawn anew, without those walked again
 local BRIEF = 700        -- of yours while the slider is dragged
@@ -433,10 +435,11 @@ function Journey.CreateMap(parent, width, height)
 		local bounds = film.bounds[land]
 		if not bounds.last then
 			bounds.last = Lines(bounds.to)
-			local half = (bounds.last - Lines(bounds.from)) / 2
-			bounds.far = math.max(1, Mix(half, math.min(half, bounds.size * FAR), bounds.crowd))
+			local all = bounds.last - Lines(bounds.from)
+			bounds.far = math.max(1, Mix(all / 6, math.min(all / 6, bounds.size * FAR), bounds.crowd))
+			bounds.first = Mix(Mix(BRIGHT, SPARSE, math.min(1, all / LONG)), CROWDED, bounds.crowd)
 		end
-		return Mix(fresh, Mix(Mix(SPARSE, CROWDED, bounds.crowd), 1, math.exp(-math.max(0, bounds.last - (at or Lines(f))) / bounds.far)), self.lit)
+		return Mix(fresh, Mix(bounds.first, 1, math.exp(-math.max(0, bounds.last - (at or Lines(f))) / bounds.far)), self.lit)
 	end
 
 	-- The same for signs, which fade less, and not at the end.
@@ -444,7 +447,7 @@ function Journey.CreateMap(parent, width, height)
 
 	local function PaintPiece(p, light)
 		local ink, dark, fresh = p.ink, Mix(0.62, 1, light), map:Fresh(p.f, p.at) * p.part
-		light = light * fresh * fresh
+		light = light * fresh * fresh * Mix(0.45, 1, math.min(1, map.zoom / 3)) -- from far off lines are close together
 		p.core:SetVertexColor(ink[1] * dark, ink[2] * dark, ink[3] * dark, (p.flight and 0.55 or 1) * fresh)
 		if p.edge and p.fresh ~= fresh then p.edge:SetVertexColor(0.08, 0.05, 0.01, 0.55 * fresh) end
 		p.fresh = fresh
@@ -504,7 +507,7 @@ function Journey.CreateMap(parent, width, height)
 		local x, y = x1 * cell, y1 * cell
 		local dx, dy = x2 * cell - x, y2 * cell - y
 		ways.n = ways.n + 1
-		local steps = math.ceil(math.max(math.abs(dx), math.abs(dy)))
+		local steps = math.ceil(math.max(math.abs(dx), math.abs(dy), 1))
 		for k = 0, steps do
 			local at = math.floor(x + dx * k / steps) * 65536 + math.floor(y + dy * k / steps)
 			if not ways[at] or ways.n - ways[at] < BESIDE then
@@ -524,10 +527,20 @@ function Journey.CreateMap(parent, width, height)
 			if reaches[s] == nil then reaches[s] = Reaches(s) end
 			if reaches[s] and InWindow(set, i) then
 				local ways, id = s.kind == "f" and flights or walks, s.id or 0
-				ways[id] = ways[id] or { n = 0 }
-				if not Walked(ways[id], set.x1[i], set.y1[i], set.x2[i], set.y2[i]) then
-					PlacePiece(AddPiece(set, i, mine and Ink(GOLD) or Ink(ns.ClassColor(ns.db.players[s.id])), size, map.lit > 0 or drawn < GLOWS, math.min(1, (most - drawn) / most * 3)))
-					drawn = drawn + 1
+				ways[id] = ways[id] or { n = 0, run = {}, length = STUB }
+				ways = ways[id]
+				if Walked(ways, set.x1[i], set.y1[i], set.x2[i], set.y2[i]) then
+					ways.run, ways.length = {}, 0
+				else
+					ways.run[#ways.run + 1] = i
+					ways.length = ways.length + map.zoom * math.sqrt((set.x2[i] - set.x1[i]) ^ 2 + (set.y2[i] - set.y1[i]) ^ 2)
+				end
+				if ways.length >= STUB then
+					for _, k in ipairs(ways.run) do
+						PlacePiece(AddPiece(set, k, mine and Ink(GOLD) or Ink(ns.ClassColor(ns.db.players[s.id])), size, map.lit > 0 or drawn < GLOWS, math.max(0, math.min(1, (most - drawn) / most * 3))))
+						drawn = drawn + 1
+					end
+					ways.run = {}
 					if drawn >= most then return end
 				end
 			end
