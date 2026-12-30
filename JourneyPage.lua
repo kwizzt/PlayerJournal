@@ -666,13 +666,16 @@ local function Aim(x, y)
 	local function Include(atX, atY)
 		left, right, top, bottom = math.min(left, atX), math.max(right, atX), math.min(top, atY), math.max(bottom, atY)
 	end
-	local land, wide, high, least = map:Land(), 0.62, 0.55, map:Filled()
+	local land, wide, high, least, most = map:Land(), 0.62, 0.55, map:Filled(), map:Most()
+	local bounds = film.bounds[land]
 	if journey.f > film.walked then
 		wide, high, least = 0.8, 0.86, map:Least()
-		local bounds = film.bounds[land]
 		Include(bounds.left, bounds.top - TITLE / map.zoom)
 		Include(bounds.right, bounds.bottom)
 	else
+		-- Where the view shows all of your way on the continent it can't swing.
+		local all = math.min(WIDTH * wide / math.max(1, bounds.right - bounds.left), HEIGHT * high / math.max(1, bounds.bottom - bounds.top))
+		most = math.min(most, math.max(most * film.closest, all))
 		-- Not beyond a leap: there the view goes on when you do.
 		local _, _, _, now = Journey.At(film, journey.f)
 		for step = -2, 6 do
@@ -681,7 +684,7 @@ local function Aim(x, y)
 		end
 	end
 	local zoom = math.min(WIDTH * wide / math.max(1, right - left), HEIGHT * high / math.max(1, bottom - top))
-	return (left + right) / 2, (top + bottom) / 2, Clamp(zoom, least, math.max(least, map:Most() * film.closest))
+	return (left + right) / 2, (top + bottom) / 2, Clamp(zoom, least, math.max(least, most))
 end
 
 local function MoveCamera(x, y, elapsed, snap)

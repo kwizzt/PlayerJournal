@@ -19,10 +19,11 @@ local YOUNG = 9          -- and after which it has none left
 local OLD = 0.12         -- the light that stays
 local FRESH = 4          -- seconds before a way begins to fade away itself
 local TRACE = 0.22       -- to what stays of it
+local FEW = 70          -- your lines that are bright at once; more fade also in a short time
 local FIRST = 0.3        -- what the oldest way has when all of it is lit up at the end; the newest has all
 local MINE, THEIRS = 1200, 700 -- lines drawn at once, the newest first
 local MANY = 400         -- after so many new ones all are drawn anew, without those walked again
-local BRIEF = 400        -- of yours while the slider is dragged
+local BRIEF = 700        -- of yours while the slider is dragged
 local CELL = 7           -- pixels: a way walked again this close to a newer one is not drawn twice
 local BESIDE = 8         -- but so many lines in a row are, or a bend would have gaps
 local GLOW = 5           -- how much wider than its line the glow is
@@ -410,22 +411,29 @@ function Journey.CreateMap(parent, width, height)
 
 	local pieces, young = {}, {} -- the lines drawn, and those of them that still lose light
 
-	-- How much there is to see of what you did at a moment, from 1 down to TRACE. At the end
-	-- it depends on when in your time on this continent it was.
-	function map:Fresh(f)
-		local age = now - f - FRESH
-		local fresh = age > 0 and Mix(TRACE, 1, math.exp(-age / film.fades)) or 1
+	local mineAt, theirsAt = 0, 0 -- the last lines drawn
+
+	-- How much there is to see of what was at a moment, from 1 down to TRACE: less after some
+	-- time, and also after you drew many new lines. At the end it depends on when in your
+	-- time on this continent it was. `at` is your line of that moment, if known.
+	function map:Fresh(f, at)
+		local mine = film.mine[level_]
+		local newer = mineAt - (at or Find(mine.f, f, mine.n))
+		local past = math.max((now - f - FRESH) / film.fades, (newer - FEW) / FEW)
+		local fresh = past > 0 and Mix(TRACE, 1, math.exp(-past)) or 1
 		if self.lit == 0 then return fresh end
-		local bounds = film.bounds[land]
-		return Mix(fresh, Mix(FIRST, 1, ((f - bounds.from) / math.max(1, bounds.to - bounds.from)) ^ 1.5), self.lit)
+		-- With many lines the oldest are fainter, and fewer are bright.
+		local bounds, much = film.bounds[land], math.min(1, mine.n / FEW / 10)
+		local part = (f - bounds.from) / math.max(1, bounds.to - bounds.from)
+		return Mix(fresh, Mix(Mix(1, FIRST, math.min(1, much * 5)), 1, part ^ Mix(1.5, 5, much)), self.lit)
 	end
 
 	-- The same for signs, which fade less, and not at the end.
 	function map:FreshSign(f) return Mix(Mix(0.4, 1, self:Fresh(f)), 1, self.lit) end
 
 	local function PaintPiece(p, light)
-		local ink, dark, fresh = p.ink, Mix(0.62, 1, light), map:Fresh(p.f)
-		light = light * fresh
+		local ink, dark, fresh = p.ink, Mix(0.62, 1, light), map:Fresh(p.f, p.at)
+		light = light * fresh * fresh
 		p.core:SetVertexColor(ink[1] * dark, ink[2] * dark, ink[3] * dark, (p.flight and 0.55 or 1) * fresh)
 		if p.edge and p.fresh ~= fresh then p.edge:SetVertexColor(0.08, 0.05, 0.01, 0.55 * fresh) end
 		p.fresh = fresh
@@ -440,8 +448,8 @@ function Journey.CreateMap(parent, width, height)
 	end
 
 	local function AddPiece(set, i, ink, size, glowing)
-		local s = set.from[i]
-		local p = { f = set.f[i], ink = ink, flight = s.kind == "f", x1 = set.x1[i], y1 = set.y1[i], x2 = set.x2[i], y2 = set.y2[i] }
+		local s, mine = set.from[i], film.mine[level_]
+		local p = { at = set == mine and i or Find(mine.f, set.f[i], mine.n), f = set.f[i], ink = ink, flight = s.kind == "f", x1 = set.x1[i], y1 = set.y1[i], x2 = set.x2[i], y2 = set.y2[i] }
 		p.size = p.flight and 1.4 or size
 		p.core = cores:Take()
 		if not p.flight then p.edge = edges:Take() end
@@ -478,16 +486,18 @@ function Journey.CreateMap(parent, width, height)
 	local ends = {} -- player id -> the last point drawn of their line: { stretch, x, y }
 
 	-- Whether newer lines went all of the way of this one already. `ways` has the cells of
-	-- the screen that lines go through, with the newest line in each; this one is added.
-	local function Walked(ways, set, i)
+	-- the screen that lines go through, with the newest line in each, and `n` for how many
+	-- lines there were; this one is added.
+	local function Walked(ways, x1, y1, x2, y2)
 		local cell, walked = map.zoom / CELL, true
-		local x, y = set.x1[i] * cell, set.y1[i] * cell
-		local dx, dy = set.x2[i] * cell - x, set.y2[i] * cell - y
+		local x, y = x1 * cell, y1 * cell
+		local dx, dy = x2 * cell - x, y2 * cell - y
+		ways.n = ways.n + 1
 		local steps = math.ceil(math.max(math.abs(dx), math.abs(dy)))
 		for k = 0, steps do
 			local at = math.floor(x + dx * k / steps) * 65536 + math.floor(y + dy * k / steps)
-			if not ways[at] or ways[at] - i < BESIDE then
-				walked, ways[at] = false, ways[at] or i
+			if not ways[at] or ways.n - ways[at] < BESIDE then
+				walked, ways[at] = false, ways[at] or ways.n
 			end
 		end
 		return walked
@@ -496,13 +506,15 @@ function Journey.CreateMap(parent, width, height)
 	-- Draws the lines from the newest back, at most `most`.
 	local function DrawBack(set, last, most, size, mine)
 		local drawn, reaches = 0, {}
-		local walks, flights = {}, {}
+		local walks, flights = {}, {} -- of each person, and yours at 0
 		for i = last, 1, -1 do
 			local s = set.from[i]
 			if not mine and not ends[s.id] then ends[s.id] = { s, set.x2[i], set.y2[i] } end
 			if reaches[s] == nil then reaches[s] = Reaches(s) end
 			if reaches[s] and InWindow(set, i) then
-				if not (mine and Walked(s.kind == "f" and flights or walks, set, i)) then
+				local ways, id = s.kind == "f" and flights or walks, s.id or 0
+				ways[id] = ways[id] or { n = 0 }
+				if not Walked(ways[id], set.x1[i], set.y1[i], set.x2[i], set.y2[i]) then
 					PlacePiece(AddPiece(set, i, mine and Ink(GOLD) or Ink(ns.ClassColor(ns.db.players[s.id])), size, map.lit > 0 or drawn < GLOWS))
 					drawn = drawn + 1
 					if drawn >= most then return end
@@ -564,7 +576,7 @@ function Journey.CreateMap(parent, width, height)
 		end
 	end
 
-	local mineAt, theirsAt, sizedFor, drawnAll = 0, 0, 1, 0
+	local sizedFor, drawnAll = 1, 0
 
 	local function DrawAll()
 		level_ = Journey.LevelFor(map.zoom)
@@ -653,7 +665,7 @@ function Journey.CreateMap(parent, width, height)
 			for i = slow, #pieces, SLOW do
 				local p = pieces[i]
 				if self.lit > 0 or not p.faint and not p.glow then PaintPiece(p, LightOf(p)) end
-				p.faint = now - p.f > FRESH + 4 * film.fades -- it fades no further
+				p.faint = p.fresh < TRACE + 0.01 -- it fades no further
 			end
 			for i = slow, markAt, SLOW do PaintMark(marks[i]) end
 		end
@@ -712,28 +724,32 @@ function Journey.CreateMap(parent, width, height)
 		line:SetVertexColor(ink[1], ink[2], ink[3], light)
 	end
 
-	-- The full way of the person you point at: a list of stretches, or nil for nobody.
+	-- The full way of the person you point at, brightest where they were last: a list of
+	-- stretches, or nil for nobody.
 	function map:DrawPointed(ways, t, ink)
 		pointed:Clear()
 		pointedGlow:Clear()
 		self.dimmed = ways and 0.55 or 1
 		if not ways then return end
-		for _, s in ipairs(ways) do
-			local x, y = s.x[1], s.y[1]
-			for i = 2, s.n do
-				local over_ = s.at[i] > t
+		local walks = { n = 0 }
+		for k = #ways, 1, -1 do
+			local s = ways[k]
+			local x, y = Journey.PlaceAt(s, t)
+			for i = Find(s.at, t, s.n), 1, -1 do
 				local toX, toY = s.x[i], s.y[i]
-				if over_ then toX, toY = Journey.PlaceAt(s, t) end
 				local dx, dy = toX - x, toY - y
-				if pointed.used < 600 and (dx * dx + dy * dy) * self.zoom * self.zoom > 64 or over_ or i == s.n then
-					local line, glow = pointed:Take(), pointedGlow:Take()
-					Place(line, x, y, toX, toY, 3.4, 1)
-					line:SetVertexColor(Mix(ink[1], 1, 0.35), Mix(ink[2], 1, 0.35), Mix(ink[3], 1, 0.35), 1)
-					Place(glow, x, y, toX, toY, 18)
-					glow:SetVertexColor(ink[1], ink[2], ink[3], 0.6)
+				if (dx * dx + dy * dy) * self.zoom * self.zoom > 64 or i == 1 then
+					if not Walked(walks, x, y, toX, toY) then
+						local light = Mix(0.3, 1, math.exp(-pointed.used / 40))
+						local line, glow = pointed:Take(), pointedGlow:Take()
+						Place(line, x, y, toX, toY, 3.4, 1)
+						line:SetVertexColor(Mix(ink[1], 1, 0.35), Mix(ink[2], 1, 0.35), Mix(ink[3], 1, 0.35), light)
+						Place(glow, x, y, toX, toY, 18)
+						glow:SetVertexColor(ink[1], ink[2], ink[3], 0.6 * light * light)
+						if pointed.used == 600 then return end
+					end
 					x, y = toX, toY
 				end
-				if over_ then break end
 			end
 		end
 	end
