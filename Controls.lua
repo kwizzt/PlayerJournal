@@ -130,7 +130,14 @@ function ns.CreateHint(parent, over, text, width)
 	return hint
 end
 
+-- `text`, and that words are not saved, if so. `category`: what was looked for, see ns.CATEGORIES.
+function ns.WithoutWords(text, category)
+	local kinds = ns.KindsOf(category)
+	if ns.db.settings.words or kinds and not ns.IsWords(kinds) then return text end
+	return text .. "\nTo save new messages, turn on \"What people say\" under Options."
+end
+
 -- What a list of entries says when it is empty. `filtered`: something was searched for.
-function ns.NothingText(filtered)
-	return filtered and "Nothing found. Try another word or filter." or "Nothing recorded here yet"
+function ns.NothingText(filtered, category)
+	return ns.WithoutWords(filtered and "Nothing found. Try another word or filter." or "Nothing recorded here yet", category)
 end

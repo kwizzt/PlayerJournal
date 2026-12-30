@@ -1,5 +1,6 @@
 """Draws the addon's window as the simulated game laid it out: python3 draw.py OUTDIR [NUMBERS]
-With JOURNAL=empty, day or year in the environment: every page of a journal of that size, or those named."""
+With JOURNAL=empty, day or year in the environment: every page of a journal of that size, or those named;
+with WORDS=off too: without what people say."""
 import lupa.lua51 as lupa, os, sys, re, html, subprocess, functools
 from PIL import ImageFont
 T=os.path.dirname(os.path.abspath(__file__)); D=os.path.dirname(T); OUT=sys.argv[1]; os.makedirs(OUT,exist_ok=True)
@@ -43,7 +44,7 @@ G.MEASURE_W=lambda f:width(str(rg(f,'__text')),size(f)); G.MEASURE_H=lambda f:he
 L.execute('''local mt = getmetatable(UIParent) local M = mt.__index GetM = M''')
 L.execute('''local old = CreateFrame local probe = CreateFrame("Frame") local idx = getmetatable(probe).__index
 getmetatable(probe).__index = function(t, k) if k == "GetStringWidth" then return function(s) return MEASURE_W(s) end elseif k == "GetStringHeight" then return function(s) return MEASURE_H(s) end elseif k == "SetSpacing" then return function(s) s.__spacing = true end elseif k == "SetTexCoord" then return function(s, _, _, a) s.__flip = a == 1 end elseif k == "SetDesaturated" then return function(s, b) s.__gray = b end elseif k == "SetAlpha" then return function(s, a) s.__alpha = a end end return idx(t, k) end''')
-JOURNAL=os.environ.get('JOURNAL'); G.JOURNAL=JOURNAL
+JOURNAL=os.environ.get('JOURNAL'); G.JOURNAL=JOURNAL; G.QUIET=os.environ.get('WORDS')=='off'
 L.execute(open(T+('/journals.lua' if JOURNAL else '/scene.lua')).read())
 ui=lambda:G.NS.ui
 key=L.eval('function(t) return tostring(t) end')
@@ -145,6 +146,7 @@ def draw(n):
             put(r,'background:#2a241b;border:1px solid #7a6a45;box-sizing:border-box;color:#ffd100;font:500 11px/23px Inter;padding-left:8px;overflow:hidden;white-space:nowrap;',html.escape(lab)+'<span style="position:absolute;right:6px">▾</span>')
         if tpl=='UICheckButtonTemplate': # the game's box has a wide empty edge
             off=rg(f,'__off'); put((r[0]+5,r[1]+5,r[2]-5,r[3]-5),f"background:#0b0a08;border:1px solid {'#4a453a' if off else '#9a8a65'};border-radius:2px;box-sizing:border-box;color:{'#777' if off else '#ffd100'};font:bold 15px/14px DejaVu Sans,sans-serif;text-align:center;",'✓' if rg(f,'__checked') else '')
+        if tpl=='UIRadioButtonTemplate': put((r[0]+1,r[1]+1,r[2]-1,r[3]-1),'background:'+('radial-gradient(circle,#ffd100 34%,#0b0a08 42%)' if rg(f,'__checked') else '#0b0a08')+';border:1px solid #9a8a65;border-radius:50%;box-sizing:border-box;')
         if tpl=='UIPanelButtonTemplate': put(r,'background:#6d1410;border:1px solid #a33;box-sizing:border-box;color:#ffd100;font:500 11px/19px Inter;text-align:center;',str(rg(f,'__text')))
         if tpl=='InputBoxTemplate': put((r[0]-5,r[1],r[2],r[3]),'background:#0b0a08;border:1px solid #6b6253;box-sizing:border-box;color:#fff;font:500 12px/20px Inter;padding-left:6px;white-space:nowrap;overflow:hidden;',html.escape(str(rg(f,'__text') or '')))
         if tpl=='InputScrollFrameTemplate':

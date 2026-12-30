@@ -22,6 +22,7 @@ local function Chat()
 	return "Chat right now: " .. (ns.ChatLocked() and Bad("hidden by the game") or Good("readable"))
 		.. ". Waiting to be read: " .. #db.pending
 		.. ". Recovered so far: " .. db.stats.recovered .. ". Lost: " .. db.stats.lost .. "."
+		.. (db.settings.words and "" or " What people say is not saved. You can turn it on under Options.")
 end
 
 local function Attackers()

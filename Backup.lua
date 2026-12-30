@@ -212,7 +212,7 @@ local RUN = {
 }
 local PLACE = { zone = Is.name, sub = Is.name, map = Is.number }
 local CHARACTER = { name = Is.name, guid = Is.guid }
-local MAIL = { p = Is.sender, s = Is.text, x = Is.number, r = Is.text, b = Is.yes }
+local MAIL = { p = Is.sender, s = Is.text, h = Is.number, x = Is.number, r = Is.text, b = Is.yes }
 
 local function Fields(from, spec)
 	local out = {}
@@ -304,7 +304,12 @@ local function Check(data)
 		if Is.number(spell) and on == true then out.longBuffs[spell] = true end
 	end
 	for char, mails in pairs(type(db.mail) == "table" and db.mail or {}) do
-		if out.chars[char] then out.mail[char] = Records(mails, MAIL, "p", "s", "x") end
+		if out.chars[char] then
+			out.mail[char] = Records(mails, MAIL, "p", "x")
+			for i, m in pairs(out.mail[char]) do
+				if not (m.h or m.s) then out.mail[char][i] = nil end
+			end
+		end
 	end
 	CheckRows(db, out)
 	CheckPaths(db.paths, out)
@@ -564,10 +569,10 @@ local function AddMail(backup, map)
 		ns.db.mail[id] = mine
 		for _, m in pairs(mails) do
 			local p, have = type(m.p) == "string" and m.p or map.players[m.p], false
-			for _, old in ipairs(mine) do have = have or old.p == p and old.s == m.s and math.abs(old.x - m.x) < 600 end
+			for _, old in ipairs(mine) do have = have or old.p == p and ns.MailKey(old) == ns.MailKey(m) and math.abs(old.x - m.x) < 600 end
 			local _, known = ns.ParseRow(m.r or "")
-			if p and not have and (p == m.p or known and map.players[known]) then
-				mine[#mine + 1] = { p = p, s = m.s, x = m.x, r = known and map.players[known] and map.row(m.r) or nil, b = m.b }
+			if p and not have and (not m.r or p == m.p or known and map.players[known]) then
+				mine[#mine + 1] = { p = p, h = ns.MailKey(m), x = m.x, r = known and map.players[known] and map.row(m.r) or nil, b = m.b }
 			end
 		end
 	end
@@ -584,8 +589,10 @@ local function Add(backup, result)
 	AddPaths(backup, map)
 	AddMail(backup, map)
 	for spell in pairs(backup.longBuffs) do db.longBuffs[spell] = true end
-	-- On a new installation your options come along.
+	for _, row in ipairs(backup.rows) do result.words = result.words or ns.IsWords(select(3, ns.ParseRow(row))) end
+	-- On a new installation your options come along. Only you turn on the saving of words.
 	if db.ask then
+		backup.settings.words = backup.settings.words and db.settings.words
 		for key, value in pairs(backup.settings) do db.settings[key] = value end
 		ns.Chosen()
 		result.options = true
@@ -626,6 +633,8 @@ function ns.UndoneImport(db)
 		local ok, old = pcall(Unpack, before.data)
 		if ok and type(old) == "table" and type(old.players) == "table" then
 			old.debug = db.debug
+			-- Only you turn on the saving of words, also when you turned it off since.
+			if type(old.settings) == "table" and db.settings and db.settings.words == false then old.settings.words = false end
 			C_Timer.After(5, function() ns.Print("The import was undone. Your journal is as it was before.") end)
 			return old
 		end

@@ -1,6 +1,7 @@
 -- Made-up journals for the pictures of every page: JOURNAL is "empty", "day" (a first
 -- evening) or "year" (thousands of people). Scene(name) opens a page and returns what to
 -- draw, or nothing for the journal's window. MENU and TIP are drawn over it when set.
+if QUIET then W.quiet = true end -- without what people say
 W.units.player = {"Hero", "Bright", "Player-1-ME", "MAGE", "Human", "Alliance", 41}
 local CLASSES = {WARRIOR = "ffc69b6d", PRIEST = "ffffffff", ROGUE = "fffff468", HUNTER = "ffaad372", MAGE = "ff3fc7eb", PALADIN = "fff48cba", DRUID = "ffff7c0a", WARLOCK = "ff8788ee", SHAMAN = "ff0070dd"}
 local ORDER = {"WARRIOR", "PRIEST", "ROGUE", "HUNTER", "MAGE", "PALADIN", "DRUID", "WARLOCK", "SHAMAN"}

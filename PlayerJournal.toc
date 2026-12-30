@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Player Journal
-## Notes: Remembers the players you meet: what they said, where, and the dungeons, battlegrounds and groups you shared.
-## Version: 0.10.0-test12
+## Notes: Remembers the players you meet: when and where, what you did together, and what they said if you turn that on.
+## Version: 0.10.0-test13
 ## Category: Social
 ## SavedVariables: PlayerJournalDB
 ## IconTexture: Interface\AddOns\PlayerJournal\logo.tga

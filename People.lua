@@ -107,7 +107,7 @@ local function RefreshTimeline()
 		if not category and text == "" then ns.MixInRuns(rows, more, oldest, ns.RunsWith(id)) end
 		ui.timeline:FillFor(strjoin("/", tostringall(id, text, category, oldest)), ns.WithHeadings(rows, false, more, oldest))
 		ui.timelineEmpty:SetShown(#rows == 0)
-		ui.timelineEmpty:SetText(ns.NothingText(category or text ~= ""))
+		ui.timelineEmpty:SetText(ns.NothingText(category or text ~= "", category))
 	end)
 end
 

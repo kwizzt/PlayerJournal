@@ -6,21 +6,23 @@ local Color = Look.Color
 local WIDTH, GAP = 450, 12 -- of a group, and between two of them
 local TOP = 42 -- where the groups start, below the heading
 local HEAD = 32 -- the height of a group's title
-local PAD = 7 -- above and below the text of a row
+local PAD = 6 -- above and below the text of a row
 local ROOM = 515 -- the height there is for the groups
 local INDENT = 26 -- of an option that only matters with the one above it
 
 -- `needs` is the option that this one does nothing without; `off` replaces its `text`
 -- while that one is off. `set` turns it on or off where more has to happen.
+local NO_WORDS = "Needs \"What people say\", which is off."
 local SAVED = {
 	title = "Who gets a profile, and what is saved", choices = true,
 	{ key = "talk", who = true, label = "Strangers who talk near you", text = "Anyone you see say, yell or emote something." },
 	{ key = "targets", who = true, label = "Strangers you target", text = "They get a profile as soon as you target them." },
 	{ key = "nearby", who = true, label = "Everyone nearby", text = "Also anyone you point at or see a nameplate of. In a city that is a lot of people." },
-	{ key = "general", label = "General chat", text = "Also LocalDefense and custom channels. Only from people with a profile." },
-	{ key = "guild", label = "Guild chat", text = "Also officer chat. Only from people with a profile." },
+	{ key = "words", who = true, label = "What people say", text = "New whispers, chat, emotes and mail, and your own." },
+	{ key = "general", needs = "words", label = "General chat", text = "Also LocalDefense and custom channels. Only from people with a profile.", off = NO_WORDS },
+	{ key = "guild", needs = "words", label = "Guild chat", text = "Also officer chat. Only from people with a profile.", off = NO_WORDS },
 	{ key = "lootAll", label = "Grey and white loot", text = "From your group, dungeon or raid. Green and better items are saved either way." },
-	{ key = "buffs", label = "Buffs and revives", text = "When someone outside your group buffs or revives you, or you buff them, in the open world. Only buffs of five minutes or more. They get a profile." },
+	{ key = "buffs", label = "Buffs and revives", text = "Revives and long buffs with people outside your group. They get a profile." },
 	{ key = "paths", label = "Where you go",
 		text = "Your path and your group's in the open world. The Journey tab plays it back." },
 }
@@ -54,7 +56,7 @@ local function CreateRow(group, option)
 	-- The whole row takes the click; the box only shows the state.
 	row.box = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
 	row.box:SetSize(26, 26)
-	row.box:SetPoint("TOPLEFT", 6 + left, -1)
+	row.box:SetPoint("TOPLEFT", 6 + left, 1)
 	row.box:EnableMouse(false)
 	row.label = Look.Text(row, "GameFontHighlight")
 	row.label:SetPoint("TOPLEFT", 38 + left, -PAD)
@@ -111,7 +113,7 @@ local function CreateGroup(page, holder, options)
 
 	-- Places the rows below each other, by how many lines their text takes.
 	function group:Place()
-		local y = HEAD + (note and 32 + math.ceil(note:GetStringHeight()) + 4 or 0)
+		local y = HEAD + (note and 32 + math.ceil(note:GetStringHeight()) + 8 or 0)
 		for _, option in ipairs(options) do
 			local row = page.rows[option.key]
 			local height = PAD + math.ceil(row.label:GetStringHeight()) + 4 + math.ceil(row.text:GetStringHeight()) + PAD
@@ -134,7 +136,7 @@ function ns.BuildOptions(page, goBack)
 	title:SetText("Options")
 	local about = Look.Text(page, "GameFontHighlightSmall")
 	about:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 14, 1)
-	about:SetText(Color(Look.GRAY, "The same for all your characters. Turning something off deletes nobody."))
+	about:SetText(Color(Look.GRAY, "The same for all your characters. Turning an option off deletes nothing saved about people."))
 	page.back = Look.Button(page, 150, 25, "", goBack)
 	page.back:SetPoint("TOPRIGHT")
 	page.backup = Look.Button(page, 150, 25, "Back up or import", ns.ShowBackup)

@@ -22,7 +22,7 @@ local DEFAULTS = {
 	stats = { recovered = 0, lost = 0, groupRead = 0, groupMissed = 0, thanksSent = 0, thanksFailed = 0, buffsHidden = 0 },
 	longBuffs = {}, -- spell id -> true, for buffs that last at least five minutes
 	settings = {
-		talk = true, targets = true, nearby = false, general = true, guild = true, lootAll = false, -- what is saved
+		words = true, talk = true, targets = true, nearby = false, general = true, guild = true, lootAll = false, -- what is saved
 		autoTag = true, hover = true, warn = true, warnSound = true, notices = true, chatIcon = true, recap = true,
 		finder = true, buffs = true, thanks = true, paths = true, debug = false,
 		sort = "recent", guildSort = "members",
@@ -73,6 +73,9 @@ local function CountContact(id, kind, t)
 	local p = PERSONAL[kind] and db.players[id]
 	if p and t > (p.talk or 0) then p.talk = t end
 end
+
+-- What people say, and what you say to them: chat, emotes and mail.
+function ns.IsWords(kind) return kind:find("^[syeEwWprigcmM]") ~= nil end
 
 function ns.CountRun(id, run)
 	Bump(id, run.kind == "group" and "groups" or "shared")
@@ -163,8 +166,9 @@ local function LoadStore()
 	Fill(db, DEFAULTS)
 	ns.db = db
 	if isNew then
-		db.ask = true -- who gets a profile; until you answer, only the people you play with
+		db.ask = true -- what to save; until you answer, only the people you play with, without their words
 		ns.SetChoice("play")
+		db.settings.words = false
 	end
 	-- Not part of the defaults, which would bring back the ones you delete.
 	db.labels = db.labels or { "crafter", "good healer", "good tank", "ninja looter" }
@@ -407,6 +411,12 @@ function ns.Escape(text)
 	return (text:gsub("\\", "/"):gsub("\r?\n", "\\n"))
 end
 
+-- Something happened in a run, so it was not over yet.
+local function StillIn(ctx)
+	local run = ctx.r and db.runs[ctx.r]
+	if run and ctx.t > run.stop then run.stop = ctx.t end
+end
+
 -- `ctx` overrides where and when, for messages recovered later.
 function ns.Log(kind, player, text, ctx)
 	ctx = ctx or ns.Context()
@@ -420,9 +430,17 @@ function ns.Log(kind, player, text, ctx)
 	CountEntry(player, kind)
 	CountContact(player, kind, ctx.t)
 	if #tail >= ns.CHUNK then Seal() end
-	local run = ctx.r and db.runs[ctx.r]
-	if run and ctx.t > run.stop then run.stop = ctx.t end
+	StillIn(ctx)
 	return row
+end
+
+-- The same for something that was said. Unless words are saved, only that you were in touch
+-- is. `ctx.quiet`: they were not saved yet when it was said.
+function ns.LogWords(kind, player, text, ctx)
+	ctx = ctx or ns.Context()
+	if db.settings.words and not ctx.quiet then return ns.Log(kind, player, text, ctx) end
+	CountContact(player, kind, ctx.t)
+	StillIn(ctx)
 end
 
 function ns.Context()
@@ -498,7 +516,8 @@ function ns.DeletePlayer(id)
 	ns.ForgetPath(id)
 	for _, mails in pairs(db.mail) do
 		for i = #mails, 1, -1 do
-			if mails[i].p == id then mails[i].p, mails[i].r = p.name, nil end -- so that it is not saved again
+			local m = mails[i]
+			if m.p == id then m.p, m.h, m.s, m.r = p.name, ns.MailKey(m), nil, nil end -- so that it is not saved again
 		end
 	end
 	if byName[p.name] == id then byName[p.name] = nil end

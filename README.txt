@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.10.0-test12, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.0-test13, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -26,16 +26,39 @@ OPTIONS
 WHO GETS A PROFILE
   A new journal asks this when you first log in. "Options" has the same two choices,
   and switches for strangers. Changing it deletes nobody.
-  People you play with: anyone you whisper, group, trade, duel, fight or exchange mail
-  with, and everyone in your battlegrounds. Also strangers who buff or revive you, or
+  People you play with: anyone in a whisper, mail, fight, duel, trade, group or
+  battleground with you. Also strangers who buff or revive you, or
   whom you buff. To leave those out, turn off both "Buffs and revives" and "Offer to say
   thanks".
-  Everyone you meet: those, and anyone who talks near you or whom you target. This also
-  saves what people with a profile say in General chat.
+  Everyone you meet: those, and anyone who talks near you or whom you target.
   Until you choose, only people you play with are saved. A journal from before this
-  question saves what it did before. Once someone has a profile, what they say near you
-  is saved with either choice, and so is what you say yourself.
+  question saves what it did before.
   Both factions. Seeing someone in General chat does not create a profile.
+
+WHAT PEOPLE SAY
+  The second question of a new journal. It is off until you turn it on, there or with
+  "What people say" under "Options". A journal from before this question goes on saving.
+  Off: whispers, chat, emotes and mail are not saved, neither theirs nor yours, and no
+  mail subjects. Someone who whispers you or groups with you still gets a profile, with
+  when you met and when you were last in touch. Notes, tags, labels, runs, loot, trades,
+  duels, fights, buffs and paths work as always.
+  On: what people with a profile say to you or near you is saved from then on, and what
+  you say. Guild chat has a switch of its own, and so has General chat, which "Everyone
+  you meet" turns on.
+  Turning it off keeps what is saved already. To remove that, delete the person.
+  While it is off, the Stats tab for a single character leaves out people you only talked
+  or mailed with.
+
+SEE AND DELETE WHAT IS SAVED
+  A person's profile shows your history with them: messages, runs, trades, fights and your
+  note. "Delete profile" there removes the person, all of that and their paths. It cannot
+  be undone. If you deal with them again later, they get a new, empty profile.
+  What stays: what you said yourself in say, party and similar chat, and their name where
+  it is part of something else, such as your line, an entry about who killed them, or a mail
+  of theirs that is still in your mailbox, so that it is not saved again. Backups you made
+  still have them, and so has the copy that is kept for a week after an import.
+  To delete the whole journal, close the game and delete the files PlayerJournal.lua and
+  PlayerJournal.lua.bak, see SAVED DATA for the folder.
 
 LOOT
   Items your group members and you pick up in a dungeon, raid or group are saved,
@@ -204,14 +227,14 @@ BACKUP
   "Copy my journal" turns all of it into one long text: people, messages, notes, runs,
   paths and options. Press Ctrl+C (Cmd+C on a Mac) and paste it into a text file. A large
   journal comes in several parts, which can go into the same file. The text is not
-  encrypted: whoever has it can read your whispers, mail and notes.
+  encrypted: whoever has it can read your notes and saved messages.
   "Import a backup" takes such a text, shows what is in it, and then adds it to your
   journal. Nothing you have is deleted or replaced, and importing the same backup twice
-  adds nothing. When both have a note on someone, both texts are kept, yours first; if that
-  is too long for a note, yours stays and you are told whose. Your tags stay,
-  and so do your options, except in a journal whose first question is not answered yet: it
-  takes the options of the backup. People you deleted since the backup come back, and so do
-  tags, favorites and notes you removed.
+  adds nothing. When both have a note on someone, both texts are kept, yours first; if
+  that is too long for a note, yours stays and you are told whose. Your tags stay, and
+  so do your options, except in a new journal whose questions are not answered yet: it
+  takes the options of the backup, but does not turn on "What people say". People you
+  deleted since the backup come back, and so do tags, favorites and notes you removed.
   A text that is cut off, changed or not from Player Journal is refused, and you are told
   what is wrong. Nothing in it is ever run as code.
   An import can be undone for a week, on the same page. The journal then goes back to how it was
@@ -253,7 +276,7 @@ SAVED DATA (for a later backup, sync or website tool)
     longBuffs     { [spell id] = true } for buffs of five minutes or more
     paths[owner]  a list of stretches, oldest first; see "Path" below. The owner is
                   c<char> for you or p<player> for someone in your group
-    ask           true until you chose who gets a profile
+    ask           true until you answered the questions of a new journal
     before        the journal from before the last import: time, data. undo = true puts it
                   back when the addon is next loaded
     debug         the log of the debug panel; only there while that is on
@@ -271,7 +294,7 @@ SAVED DATA (for a later backup, sync or website tool)
           b they buffed you, u they revived you, B you buffed them (B+ when
           something came back, B- when nothing did, B when not known),
           L you reached a level, D you died, but not by a player (both player 0),
-          a they attacked you, h messages the game hid and that could not be recovered
+          a they attacked you, h lines the game hid and that could not be recovered
 
   Path:  time;kind;how;continent;x;y;dx,dy,seconds dx,dy,seconds ...
     One stretch of a way. It starts at x, y at that time; each step then says how far

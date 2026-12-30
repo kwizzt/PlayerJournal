@@ -107,7 +107,7 @@ local function GameOptions() local L, p, page = NS.Look, CreateFrame("Frame", ni
  local at = CreateFrame("Frame", nil, p) at:SetPoint("TOPLEFT", 236, -66) at:SetSize(664, 510) L.Fill(at, "000000", 0.35) page:SetParent(at) page:SetAllPoints(at) page:Show() end
 -- The question of a new journal (35), and the backup window: start, copy, preview, done, undo, a text cut off (36 to 41), and one that is not from here (42).
 local function Backup(n)
- if n == 35 then NS.db.ask = true NS.AskChoice() PICTURE = NS.choiceBox else NS.ShowBackup() local p = NS.backupPanel PICTURE = p
+ if n == 35 then NS.db.ask = true NS.SetChoice("play") NS.db.settings.words = false NS.AskChoice() PICTURE = NS.choiceBox else NS.ShowBackup() local p = NS.backupPanel PICTURE = p
   if n == 37 then p.pages.start.copy.__scripts.OnClick() Advance(1) elseif n > 37 then local parts = NS.MakeBackup() NS.DeletePlayer(id("Anna Lake")) NS.DeletePlayer(id("Tilda Crumbwell")) p.pages.start.import.__scripts.OnClick() Paste(p.pages.paste.box.EditBox, parts[1]) if n >= 39 then p.pages.paste.add.__scripts.OnClick() Advance(1) end if n == 42 then local b = "Bartholomew Stormwhisper" local own = NS.db.chars[1].guid NS.me, NS.db.chars[1].guid = b, "Player-1-FAR" local t = NS.MakeBackup() NS.db.chars[1].guid = own p.pages.done.back.__scripts.OnClick() p.pages.start.import.__scripts.OnClick() Paste(p.pages.paste.box.EditBox, t[1]) end if n == 40 then p.pages.done.back.__scripts.OnClick() end if n == 41 then p.pages.done.back.__scripts.OnClick() p.pages.start.import.__scripts.OnClick() Paste(p.pages.paste.box.EditBox, parts[1]:sub(1, 900)) end
   end end
  PICTURE:ClearAllPoints() PICTURE:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -20) end

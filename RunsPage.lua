@@ -30,7 +30,7 @@ local function RefreshLog()
 	ns.Search({ runId = r.id, kinds = ns.KindsOf(r.state.category), oldest = oldest }, "run", function(rows, more)
 		r.log:FillFor(strjoin("/", tostringall(r.id, r.state.category, oldest)), ns.WithHeadings(rows, true, more, oldest))
 		r.empty:SetShown(r.view == "log" and #rows == 0)
-		r.empty:SetText(r.state.category and ns.NothingText(true) or "No messages were saved from this run")
+		r.empty:SetText(r.state.category and ns.NothingText(true, r.state.category) or ns.WithoutWords("No messages were saved from this run"))
 	end)
 end
 

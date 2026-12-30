@@ -260,7 +260,7 @@ local function Between(p, with, against)
 	if pvp then return Color(Look.AGAINST, ns.Capital(pvp)) end
 	if with then return Color("9fdcb4", "Together: " .. ns.RunsText(with)) end
 	if against then return Color(Look.AGAINST, "Against you: " .. ns.RunsText(against)) end
-	return Color(Look.GRAY, p.messages and ns.Count(p.messages, "message") or "Crossed paths")
+	return Color(Look.GRAY, p.messages and ns.Count(p.messages, "message") or (p.talk or ns.MetFar(p)) and "In touch" or "Crossed paths")
 end
 
 local function CreateMembers(page)
@@ -327,7 +327,7 @@ local function CreateGuildPage(parent)
 			if not filter.category then ns.MixInRuns(rows, more, oldest, GuildRuns(set)) end
 			page.list:FillFor(strjoin("/", tostringall(page.guild, filter.category, oldest)), ns.WithHeadings(rows, false, more, oldest))
 			page.empty:SetShown(page.view == "log" and #rows == 0)
-			page.empty:SetText(ns.NothingText(filter.category))
+			page.empty:SetText(ns.NothingText(filter.category, filter.category))
 		end)
 	end
 	page.order = ns.CreateOrderButton(bar, "guild", RefreshHistory)

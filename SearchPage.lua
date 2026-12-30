@@ -25,8 +25,9 @@ function ns.RefreshSearch()
 	}, "search", function(rows, more)
 		s.list:FillFor(key, ns.WithHeadings(rows, false, more, oldest))
 		s.empty:SetShown(#rows == 0)
-		s.empty:SetText(ns.HasEntries() and ns.NothingText(true)
-			or "Nothing to search yet.\nWhat people say to you or near you is kept here, with loot, trades, duels and fights.")
+		s.empty:SetText(ns.HasEntries() and ns.NothingText(true, state.category)
+			or ns.WithoutWords("Nothing to search yet.\n" .. (ns.db.settings.words and "What people say to you or near you is kept here, with loot, trades, duels and fights."
+				or "Loot, trades, duels and fights are kept here.")))
 		s.count:SetText(more and (oldest and "Oldest " or "Newest ") .. ns.Count(#rows, "entry", "entries") .. " shown. Narrow the search to see the rest."
 			or ns.Count(#rows, "entry", "entries"))
 	end)

@@ -2,7 +2,8 @@
 
 ## 0.10.0
 
-- A new journal asks who it should remember: the people you play with, or everyone you meet. If you already have a journal, nothing changes. The same choice is under Options, where strangers who talk near you now have a switch of their own.
+- A new journal asks whether to save what people say: whispers, chat, emotes and mail. This is off until you turn it on. With it off, you still see who you met, when and where, and what you did together. If you already have a journal, it keeps saving messages until you turn off "What people say" under Options. Turning it off deletes nothing.
+- It also asks who it should remember: the people you play with, or everyone you meet. If you already have a journal, nothing changes. The same choice is under Options, where strangers who talk near you now have a switch of their own.
 - New "Back up or import" under Options, also `/pj backup`: copy your whole journal as text, and add a backup to a journal. An import deletes and replaces nothing, and you can undo it for a week.
 - Group finder: a journal icon before groups with someone you know, and your history with them when you point at the listing. People you avoid or hunt get a warning sign there.
 - When someone outside your group buffs or revives you, the journal remembers it and offers a "Say thanks" button that uses the game's thank emote.

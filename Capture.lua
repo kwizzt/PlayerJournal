@@ -63,6 +63,12 @@ local function SaveChat(rule, text, name, guid, bnID, channel, ctx)
 	if not name then return end
 	if rule.custom then text = name .. " " .. text end
 
+	-- Without words, what is left is that you met or were in touch.
+	if rule.known and not (ns.db.settings.words and ns.db.settings[rule.known]) then
+		local id = ns.IsThanks(text) and ns.GetPlayer(name, guid)
+		if id then ns.Replied(id, "said thanks") end
+		return
+	end
 	local kind = rule.k
 	if kind == "c" and channel then kind = "c/" .. channel:gsub("[;/%c]", " ") end
 
@@ -79,17 +85,16 @@ local function SaveChat(rule, text, name, guid, bnID, channel, ctx)
 			end
 			if id ~= 0 then ns.Thanked(id) end
 		end
-		ns.Log(id == 0 and kind or "E", id, text, ctx)
+		ns.LogWords(id == 0 and kind or "E", id, text, ctx)
 		return
 	end
 
-	if rule.known and not ns.db.settings[rule.known] then return end
 	local id = ns.GetPlayer(name, guid, Why(rule))
 	if not id then return end
 	-- Asked before this message counts as contact. Late messages are no news.
 	if rule.k == "w" and not rule.bnet and not ctx then ns.CheckWhisper(id) end
 	ns.RefreshPlayer(id, guid, FROM_AFAR[rule.k])
-	ns.Log(kind, id, text, ctx)
+	ns.LogWords(kind, id, text, ctx)
 	if rule.k == "e" then
 		ns.Replied(id, "answered with an emote")
 	elseif ns.IsThanks(text) then
@@ -108,7 +113,8 @@ local function OnChat(event, text, name, _, _, _, _, zoneChannel, _, channel, _,
 	end
 	if isSecret(text) or isSecret(name) or isSecret(guid) or isSecret(bnID) then
 		-- Battle.net senders cannot be looked up again by line, so those are not held.
-		if not rule.bnet then ns.Hold(event, line, channel) end
+		local words = ns.db.settings.words
+		if not rule.bnet and (words or not rule.known) then ns.Hold(event, line, channel, not words) end
 		return
 	end
 	if not text or text == "" then return end

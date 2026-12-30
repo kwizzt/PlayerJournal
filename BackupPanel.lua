@@ -78,7 +78,7 @@ end
 local function BuildStart()
 	local page = Page("start", "Back up or import")
 	Text(page, "GameFontNormal", 0, "Copy your journal")
-	Text(page, "GameFontHighlightSmall", -18, "People, messages, notes, runs and paths as one long text. Keep it in a text file, or take it to another computer.", Look.GRAY)
+	Text(page, "GameFontHighlightSmall", -18, "People, notes, runs, paths and saved messages as one long text. Keep it in a text file, or take it to another computer.", Look.GRAY)
 	page.copy = Button(page, 170, "Copy my journal", function() if not Busy() then Show("copy") end end, true)
 	page.copy:SetPoint("TOPLEFT", 0, -52)
 	Text(page, "GameFontNormal", -98, "Bring a journal back")
@@ -159,7 +159,7 @@ local function BuildCopy()
 			for _, part in ipairs(parts) do size = size + #part end
 			self.parts = parts
 			self.about:SetText(Color(Look.TEXT, People(CountPeople()) .. ", " .. Entries(ns.CountEntries()) .. ", " .. ns.Number(math.ceil(size / 1024)) .. " KB. ")
-				.. Color(Look.GRAY, "It holds your whispers, mail and notes, and anyone who has the text can read them. Don't post it anywhere."))
+				.. Color(Look.GRAY, "Anyone who has the text can read all of it, including your notes and saved messages. Don't post it anywhere."))
 			if self:IsVisible() then self:ShowPart(1) end
 		end)
 	end
@@ -272,6 +272,7 @@ local function BuildDone()
 			Add(Color(Look.ANSWERED.ink, "Added: " .. People(r.people) .. ", " .. Entries(r.entries) .. " and " .. ns.Count(r.runs, "shared run") .. "."))
 		end
 		if r.options then Add("Your options came along too.") end
+		if r.words and not ns.db.settings.words then Add("The backup has messages in it. New ones are still not saved: \"What people say\" is off under Options.") end
 		if r.notesJoined > 0 then Add(ns.Count(r.notesJoined, "note") .. " differed. Both texts are now in the note, yours first.") end
 		if #r.notesLeft > 0 then
 			local names = table.concat(r.notesLeft, ", ", 1, math.min(5, #r.notesLeft)) .. (#r.notesLeft > 5 and " and " .. #r.notesLeft - 5 .. " more" or "")

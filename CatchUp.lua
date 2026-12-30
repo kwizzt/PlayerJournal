@@ -16,19 +16,22 @@ end
 
 local function LogLost(n, ctx)
 	ns.db.stats.lost = ns.db.stats.lost + n
-	ns.Log("h", 0, ns.Count(n, "message") .. " hidden by the game", ctx)
+	ns.Log("h", 0, ns.Count(n, "line") .. " hidden by the game", ctx)
 end
 
--- Leaves one visible marker per place for messages that could not be read.
+-- Leaves one visible marker per place for messages that could not be read and would
+-- have been saved.
 local function MarkLost(lost)
 	local groups, order = {}, {}
 	for _, h in ipairs(lost) do
-		local key = (h.r or "") .. "|" .. (h.z or "")
-		if not groups[key] then
-			groups[key] = { ctx = h, n = 0 }
-			order[#order + 1] = groups[key]
+		if not h.quiet then
+			local key = (h.r or "") .. "|" .. (h.z or "")
+			if not groups[key] then
+				groups[key] = { ctx = h, n = 0 }
+				order[#order + 1] = groups[key]
+			end
+			groups[key].n = groups[key].n + 1
 		end
-		groups[key].n = groups[key].n + 1
 	end
 	for _, g in ipairs(order) do LogLost(g.n, g.ctx) end
 end
@@ -99,15 +102,16 @@ local function WatchHeld()
 end
 
 -- Keeps a hidden line for later. `channel` is the name of its chat channel, if any.
-function ns.Hold(event, line, channel)
+-- `quiet`: only who said it matters, as words are not saved.
+function ns.Hold(event, line, channel, quiet)
 	if ns.isSecret(line) or type(line) ~= "number" or line <= 0 then return end
 	local held = ns.db.pending
 	if #held >= MAX_HELD then
-		overflow = overflow + 1
+		if not quiet then overflow = overflow + 1 end
 		return
 	end
 	local h = ns.Context()
-	h.e, h.line, h.ch = event, line, channel
+	h.e, h.line, h.ch, h.quiet = event, line, channel, quiet or nil
 	held[#held + 1] = h
 	WatchHeld()
 end

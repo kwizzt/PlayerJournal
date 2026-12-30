@@ -188,7 +188,7 @@ local function Panel(parent, x, y, w, h, title, sub)
 		local b = Look.Text(f, "GameFontHighlightSmall")
 		b:SetPoint("TOPRIGHT", -12, -12)
 		b:SetText(Color(Look.GRAY, sub or ""))
-		f.empty = ns.CreateHint(f, f, "Nothing yet")
+		f.empty = ns.CreateHint(f, f, "Nothing yet", w - 40)
 	end
 	return f
 end
@@ -407,10 +407,11 @@ function ns.BuildStats(parent)
 		ns.CountStats(char, function(s)
 			if char ~= self.char then return end -- the other button was pressed meanwhile
 			self.stats = s
-			self.since:SetText(Color(Look.GRAY, s.since and "Counted from " .. ns.Day(s.since) .. " to today" or "Nothing recorded yet"))
+			self.since:SetText(Color(Look.GRAY, (char and not ns.db.settings.words and "Without people you only talked or mailed with. " or "") .. (s.since and "Counted from " .. ns.Day(s.since) .. " to today" or "Nothing recorded yet")))
 			for key, f in pairs(self.tiles) do f.value:SetText(Number(s[key])) end
 			if s.gave > 0 then self.tiles.unanswered.value:SetText(Number(s.unanswered) .. " of " .. Number(s.gave)) end
 			for _, key in ipairs(PANELS) do self[key]:Fill(s[key]) end
+			self.talked.empty:SetText(ns.WithoutWords("Nothing yet"))
 			self.milestones:Fill(s)
 		end)
 	end

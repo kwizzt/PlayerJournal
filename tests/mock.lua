@@ -260,7 +260,7 @@ function Chat(e, text, name, guid, zone, base)
  if W.locked then text, name, guid = Secret(), Secret(), Secret() end
  Fire("CHAT_MSG_" .. e, text, name, "", base or "", "", "", zone or 0, 0, base or "", 0, LINE, guid, 0)
 end
-function Load(dir, files, src) local ns = {} for i, f in ipairs(files) do assert(loadstring(src[i], "@" .. f))("PlayerJournal", ns) end NS = ns Fire("ADDON_LOADED", "PlayerJournal") if not W.asks and ns.db.ask then ns.SetChoice("everyone") ns.Chosen() end return ns end
+function Load(dir, files, src) local ns = {} for i, f in ipairs(files) do assert(loadstring(src[i], "@" .. f))("PlayerJournal", ns) end NS = ns Fire("ADDON_LOADED", "PlayerJournal") if not W.asks and ns.db.ask then ns.SetChoice("everyone") ns.db.settings.words = not W.quiet ns.Chosen() end return ns end
 -- The Journey tab: scaled frames, lines and masks. Each region counts how often it is set, for the benches.
 for w in ([[SetFrameLevel AddMaskTexture SetBlendMode EnableMouseWheel SetDesaturation SetClipsChildren]]):gmatch("%S+") do KNOWN[w] = nil end
 function M:SetFrameLevel(n) self.__level = n end function M:GetFrameLevel() return rawget(self, "__level") or self.__parent and self.__parent:GetFrameLevel() + 1 or 1 end

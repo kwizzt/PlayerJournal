@@ -10,11 +10,20 @@ local function MailExtras(items, money, cod)
 	return #out > 0 and " (" .. table.concat(out, ", ") .. ")" or ""
 end
 
+-- What a subject is remembered by, so that mail that was not saved, or was deleted, leaves
+-- no words behind. Records from older versions have the subject itself.
+local function Sum(text)
+	local sum = #text
+	for i = 1, #text do sum = (sum * 31 + text:byte(i)) % 2 ^ 32 end
+	return sum
+end
+function ns.MailKey(m) return m.h or Sum(m.s) end
+
 -- Mails carry no id. The expiry date tells two with the same sender and subject
 -- apart; it can only get shorter, when the mail is read.
-local function FindMail(mails, id, subject, expiry, taken)
+local function FindMail(mails, id, key, expiry, taken)
 	for _, m in ipairs(mails) do
-		if not taken[m] and m.p == id and m.s == subject and expiry <= m.x + 600 then
+		if not taken[m] and m.p == id and ns.MailKey(m) == key and expiry <= m.x + 600 then
 			taken[m] = true
 			return m
 		end
@@ -22,7 +31,7 @@ local function FindMail(mails, id, subject, expiry, taken)
 end
 
 local function ReadBody(index, m)
-	if m.b or not m.r then return end
+	if m.b or not m.r or not ns.db.settings.words then return end
 	-- Only for the mail that is open: asking for a body marks the mail as read.
 	local body = Plain((GetInboxText(index)))
 	if not body then return end
@@ -46,16 +55,17 @@ local function ScanInbox()
 		-- Auctions, vendors and system mail cannot be replied to.
 		local name = canReply and not isGM and not returned and ns.CanonName(sender)
 		subject = Plain(subject) or "(no subject)"
+		local key = Sum(subject)
 		local expiry = math.floor(now + (daysLeft or 30) * 86400)
 		-- Mail that was saved with a profile you deleted since goes by the name, and stays gone.
-		local gone = name and FindMail(mails, name, subject, expiry, taken)
+		local gone = name and FindMail(mails, name, key, expiry, taken)
 		local id = name and not gone and ns.GetPlayer(name, nil, "mail")
 		if id then
-			local m = FindMail(mails, id, subject, expiry, taken)
+			local m = FindMail(mails, id, key, expiry, taken)
 			if not m then
-				m = { p = id, s = subject, x = expiry }
+				m = { p = id, h = key, x = expiry }
 				ns.Touch(id, nil, true)
-				m.r = ns.Log("m", id, subject .. MailExtras(Plain(items), Plain(money), Plain(cod)))
+				m.r = ns.LogWords("m", id, subject .. MailExtras(Plain(items), Plain(money), Plain(cod)))
 				mails[#mails + 1] = m
 				taken[m] = true
 			end
@@ -92,7 +102,7 @@ ns.On("MAIL_SEND_SUCCESS", function()
 	local id = ns.FindPlayerTyped(name) or ns.GetPlayer(name, nil, "mail")
 	if id then
 		ns.Touch(id, nil, true)
-		ns.Log("M", id, o.subject .. MailExtras(o.items, o.money, o.cod) .. (o.body and "\n" .. o.body or ""))
+		ns.LogWords("M", id, o.subject .. MailExtras(o.items, o.money, o.cod) .. (o.body and "\n" .. o.body or ""))
 	end
 end)
 ns.On("MAIL_FAILED", function() outgoing = nil end)
