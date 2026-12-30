@@ -265,6 +265,7 @@ function ns.OpenPeople(set)
 	ClearFilters()
 	ui.onlyThese = set
 	RefreshList()
+	if ui.people[1] then ShowPerson(ui.people[1].id) end
 end
 
 -- Shows the people `text` is found for, and opens the one whose name starts with it.

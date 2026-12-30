@@ -91,7 +91,8 @@ local function ScanScoreboard()
 				end
 				ns.Touch(id, { class = Plain(s.classToken), race = Plain(s.raceName), faction = faction })
 				ns.FillIn(id)
-				ns.AddToRun(ns.instanceRun, id, mine ~= nil and side ~= nil and side ~= mine)
+				-- While the sides are hidden, your own are known from the group; the rest wait.
+				if mine and side then ns.AddToRun(ns.instanceRun, id, side ~= mine) end
 			end
 		end
 	end
@@ -170,7 +171,7 @@ ns.On("PVP_MATCH_COMPLETE", function(_, winner)
 	winner = Plain(winner)
 	if winner == 0 or winner == 1 then
 		run.result = mine and (winner == mine and "Won" or "Lost") -- unknown without your side
-	else
+	elseif winner then
 		run.result = "Draw"
 	end
 	RequestBattlefieldScoreData()

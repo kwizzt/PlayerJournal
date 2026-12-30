@@ -27,6 +27,8 @@
 - Opening a profile, or typing `/pj Name`, clears a search or filter that was hiding the person in the list.
 - Search finds capital letters with accents and in Cyrillic when you type them small, and no longer finds the hidden code of item links.
 - `/pj help` lists the commands, and a new journal says in chat how to open it.
+- Fixed: a battleground could be saved with enemies on your team, or as a draw or a loss, when the game had not said who was on which side or who won.
+- Fixed: a group that stays together was told only once how many players it had met before, not again in the next battleground.
 - Fixed: "[Show them]" in chat, for people you met before, showed nobody once you had left the raid or battleground.
 - Fixed: people in your group could be "last seen" where you were while they were somewhere else, and long quiet groups did not count as seeing them.
 - Fixed: mail from someone whose profile you deleted brought the profile back while it was still in your mailbox.

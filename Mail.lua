@@ -54,6 +54,7 @@ local function ScanInbox()
 			local m = FindMail(mails, id, subject, expiry, taken)
 			if not m then
 				m = { p = id, s = subject, x = expiry }
+				ns.Touch(id, nil, true)
 				m.r = ns.Log("m", id, subject .. MailExtras(Plain(items), Plain(money), Plain(cod)))
 				mails[#mails + 1] = m
 				taken[m] = true
@@ -90,6 +91,7 @@ ns.On("MAIL_SEND_SUCCESS", function()
 	if not name or ns.IsMine(name) then return end
 	local id = ns.FindPlayerTyped(name) or ns.GetPlayer(name, nil, "mail")
 	if id then
+		ns.Touch(id, nil, true)
 		ns.Log("M", id, o.subject .. MailExtras(o.items, o.money, o.cod) .. (o.body and "\n" .. o.body or ""))
 	end
 end)
