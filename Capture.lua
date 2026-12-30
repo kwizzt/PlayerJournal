@@ -4,7 +4,7 @@ local Plain, isSecret = ns.Plain, ns.isSecret
 
 -- Chat -----------------------------------------------------------------------
 
--- why: creates a profile. known: only kept for players who already have one.
+-- why: creates a profile, see Why. known: only kept for players who already have one.
 -- own: your own lines are kept too, so conversations read in full.
 local CHAT = {
 	CHAT_MSG_SAY = { k = "s", why = "chat", own = true },
@@ -45,6 +45,13 @@ local function BattleNetCharacter(bnID)
 	return ns.CanonName(game.characterName, Plain(game.realmName)), Plain(game.playerGuid)
 end
 
+-- Why someone gets a profile for this, or nil when they don't: strangers who talk near you
+-- are an option.
+local function Why(rule)
+	if rule.why == "chat" and not ns.db.settings.talk then return nil end
+	return rule.why
+end
+
 local function SaveChat(rule, text, name, guid, bnID, channel, ctx)
 	guid = Plain(guid)
 	if not ns.IsPlayerGUID(guid) then guid = nil end
@@ -68,7 +75,7 @@ local function SaveChat(rule, text, name, guid, bnID, channel, ctx)
 			local target, targetGuid = ns.WhoIs("target")
 			local first = target and target:match("^[^ %-]+")
 			if id == 0 and first and text:find(first, 1, true) then
-				id = ns.GetPlayer(target, targetGuid, rule.why) or 0
+				id = ns.GetPlayer(target, targetGuid, Why(rule)) or 0
 			end
 			if id ~= 0 then ns.Thanked(id) end
 		end
@@ -77,7 +84,7 @@ local function SaveChat(rule, text, name, guid, bnID, channel, ctx)
 	end
 
 	if rule.known and not ns.db.settings[rule.known] then return end
-	local id = ns.GetPlayer(name, guid, rule.why)
+	local id = ns.GetPlayer(name, guid, Why(rule))
 	if not id then return end
 	-- Asked before this message counts as contact. Late messages are no news.
 	if rule.k == "w" and not rule.bnet and not ctx then ns.CheckWhisper(id) end

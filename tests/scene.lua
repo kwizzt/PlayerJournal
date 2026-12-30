@@ -105,7 +105,14 @@ local function GameOptions() local L, p, page = NS.Look, CreateFrame("Frame", ni
  Label(p, "GameFontHighlight", "Game", 40, 40) Label(p, "GameFontNormal", "AddOns", 110, 40) local side = CreateFrame("Frame", nil, p) side:SetPoint("TOPLEFT", 20, -66) side:SetSize(200, 510) L.Fill(side, "000000", 0.35)
  for i, name in ipairs({"Chattynator", "OpenMap", "Player Journal", "Spy"}) do local r = CreateFrame("Frame", nil, side) r:SetPoint("TOPLEFT", 0, -10 - (i - 1) * 26) r:SetSize(200, 24) if name == "Player Journal" then L.Fill(r, "5c4a1c") end Label(r, name == "Player Journal" and "GameFontHighlight" or "GameFontNormal", name, 18, 6) end
  local at = CreateFrame("Frame", nil, p) at:SetPoint("TOPLEFT", 236, -66) at:SetSize(664, 510) L.Fill(at, "000000", 0.35) page:SetParent(at) page:SetAllPoints(at) page:Show() end
+-- The question of a new journal (35), and the backup window: start, copy, preview, done, undo, a text cut off (36 to 41), and one that is not from here (42).
+local function Backup(n)
+ if n == 35 then NS.db.ask = true NS.AskChoice() PICTURE = NS.choiceBox else NS.ShowBackup() local p = NS.backupPanel PICTURE = p
+  if n == 37 then p.pages.start.copy.__scripts.OnClick() Advance(1) elseif n > 37 then local parts = NS.MakeBackup() NS.DeletePlayer(id("Anna Lake")) NS.DeletePlayer(id("Tilda Crumbwell")) p.pages.start.import.__scripts.OnClick() Paste(p.pages.paste.box.EditBox, parts[1]) if n >= 39 then p.pages.paste.add.__scripts.OnClick() Advance(1) end if n == 42 then local b = "Bartholomew Stormwhisper" local own = NS.db.chars[1].guid NS.me, NS.db.chars[1].guid = b, "Player-1-FAR" local t = NS.MakeBackup() NS.db.chars[1].guid = own p.pages.done.back.__scripts.OnClick() p.pages.start.import.__scripts.OnClick() Paste(p.pages.paste.box.EditBox, t[1]) end if n == 40 then p.pages.done.back.__scripts.OnClick() end if n == 41 then p.pages.done.back.__scripts.OnClick() p.pages.start.import.__scripts.OnClick() Paste(p.pages.paste.box.EditBox, parts[1]:sub(1, 900)) end
+  end end
+ PICTURE:ClearAllPoints() PICTURE:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -20) end
 function Scene(n)
+ if n >= 35 then return Backup(n) end
  if n == 34 then return GameOptions() end if n >= 32 then return Options(n) end if n >= 30 then return Debugging(n) end
  if n == 29 then Buffs() return Tooltip(2) elseif n == 24 then return Finder() elseif n == 26 then return Roleplay() elseif n == 25 then local _, anna = Buffs() Advance(700) NS.OfferThanks(anna, "b", "Power Word: Fortitude, Shadow Protection", GetTime()) PICTURE = NS.thanksBox return
  elseif n == 27 then local _, anna = Buffs() NS.OpenPerson(anna) return Advance(1) elseif n == 28 then Buffs() NS.OpenTab(NS.TAB.stats) return Advance(1) end

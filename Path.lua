@@ -113,7 +113,11 @@ local function Finish(r)
 	if #r.steps == 0 then return r.kind == "g" and "N" or r.how end
 	local paths = ns.db.paths
 	paths[r.owner] = paths[r.owner] or {}
-	table.insert(paths[r.owner], r.head .. table.concat(r.steps, " "))
+	local mine, at = paths[r.owner], nil
+	for i, line in ipairs(mine) do
+		if line:sub(1, #r.head) == r.head then at = i end -- the start of it came back with an import
+	end
+	mine[at or #mine + 1] = r.head .. table.concat(r.steps, " ")
 	if IsMine(r) then ns.Debug("Path", "Saved your way: %s, began as %s (%s), %d points, %d seconds", KINDS[r.kind], r.how, HOW[r.how], #r.steps + 1, r.t) end
 	return "C"
 end

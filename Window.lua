@@ -68,6 +68,14 @@ function ns.PersonChanged()
 	ns.RefreshCard()
 end
 
+-- Called after an import, which can change any page.
+function ns.JournalChanged()
+	if not ui.frame then return end
+	ns.CloseCard()
+	TABS[ui.tab].refresh()
+	if ui.options:IsShown() then ui.options:Refresh() end
+end
+
 local debugButton -- opens the debug panel; made when that is first turned on
 
 local function ShowDebugButton()
@@ -179,6 +187,7 @@ local function IsOpen() return ui.frame ~= nil and ui.frame:IsShown() end
 function PlayerJournal_Toggle()
 	if not ui.frame then Build() end
 	ui.frame:SetShown(not ui.frame:IsShown())
+	if IsOpen() then ns.AskChoice() end
 end
 
 -- Opens the window on a tab; see ns.TAB.
@@ -222,11 +231,12 @@ end
 local function Help()
 	ns.Print("/pj opens the journal, /pj Name opens someone's profile, /pj target that of your target.")
 	ns.Print("/pj status tells how the journal is doing, /pj meter turns on the game's damage meter, to save who attacks you.")
+	ns.Print("/pj backup copies your journal out, or brings one back.")
 end
 
 local COMMANDS = {
 	[""] = PlayerJournal_Toggle, status = ns.PrintStatus, target = PlayerJournal_OpenTarget, meter = TurnMeterOn,
-	debug = ns.ToggleDebug, help = Help, ["?"] = Help,
+	debug = ns.ToggleDebug, backup = ns.ShowBackup, help = Help, ["?"] = Help,
 }
 
 SLASH_PLAYERJOURNAL1 = "/pj"

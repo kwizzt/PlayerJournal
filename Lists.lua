@@ -152,7 +152,7 @@ end
 
 -- The levels at the end of a death, in the Ganker color when they were far apart.
 local function LevelsText(all, killer, victim)
-	local far = killer == "??" or tonumber(killer) - tonumber(victim) >= ns.GANK_GAP
+	local far = killer == "??" or (tonumber(killer) or 0) - (tonumber(victim) or 0) >= ns.GANK_GAP
 	return "  " .. Color(far and Look.MARK.ganker.hex or Look.GRAY, all)
 end
 

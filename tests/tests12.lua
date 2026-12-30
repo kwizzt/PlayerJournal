@@ -48,7 +48,7 @@ local function Found(word) local got NS.Search({text = word, limit = 10}, "test"
 eq(Found("hand of"), 1, "the name") eq(Found("7721"), 0, "not the number") eq(Found("hitem"), 0, "not the code")
 -- Capitals with accents, and in Cyrillic.
 eq(NS.Lower("ÄRGER Élan Ночь ПРИВЕТ Ёж ß×"), "ärger élan ночь привет ёж ß×", "small letters") Chat("SAY", "So ein Ärger", "Anna Test", "Player-1-Anna") Advance(5) eq(Found("ärger"), 1, "found") eq(Found("ÄRGER"), 1, "either way")
-W.prints = {} SlashCmdList.PLAYERJOURNAL("help") eq(#W.prints, 2, "help")
+W.prints = {} SlashCmdList.PLAYERJOURNAL("help") eq(#W.prints, 3, "help")
 -- A member of your group who is elsewhere was not seen where you are.
 W.units.party1 = Unit("Carl") W.group, W.members, W.faraway = true, 2, {party1 = true} Fire("GROUP_ROSTER_UPDATE") Advance(3) local carl = P("Carl Test") eq(carl.far, true, "far away") W.faraway = nil Advance(301) eq(carl.far, nil, "seen while you play together") eq(carl.last > W.now - 300, true, "just now")
 W.units.party1 = nil W.group, W.members = false, 0 Fire("GROUP_ROSTER_UPDATE") Advance(3)

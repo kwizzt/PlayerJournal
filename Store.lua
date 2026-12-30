@@ -22,7 +22,7 @@ local DEFAULTS = {
 	stats = { recovered = 0, lost = 0, groupRead = 0, groupMissed = 0, thanksSent = 0, thanksFailed = 0, buffsHidden = 0 },
 	longBuffs = {}, -- spell id -> true, for buffs that last at least five minutes
 	settings = {
-		targets = true, nearby = false, general = true, guild = true, lootAll = false, -- what is saved
+		talk = true, targets = true, nearby = false, general = true, guild = true, lootAll = false, -- what is saved
 		autoTag = true, hover = true, warn = true, warnSound = true, notices = true, chatIcon = true, recap = true,
 		finder = true, buffs = true, thanks = true, paths = true, debug = false,
 		sort = "recent", guildSort = "members",
@@ -91,7 +91,7 @@ function ns.Interactions(p)
 	return (p.messages or 0) + (p.meetings or 0) + (p.shared or 0) + (p.groups or 0) + ns.Helped(p) + ns.Gave(p) + ns.Fights(p)
 end
 
--- Data from an older version lacks some of the totals, so they are counted once.
+-- Counts the totals anew: once for data from an older version that lacks some, and after an import.
 local function CountAll()
 	for _, p in pairs(db.players) do
 		p.messages, p.meetings, p.shared, p.groups = nil, nil, nil, nil
@@ -114,6 +114,8 @@ local function CountAll()
 		for _, id in ipairs(run.foes) do ns.CountRun(id, run) end
 	end
 end
+
+ns.CountAll = CountAll
 
 -- Counts a meeting, unless it is still the one from before: everything until you
 -- were apart for half an hour is one. `near` is when they were last around.
@@ -154,19 +156,25 @@ local function CountPastMeetings()
 end
 
 local function LoadStore()
-	PlayerJournalDB = PlayerJournalDB or {}
+	local isNew = PlayerJournalDB == nil
+	PlayerJournalDB = ns.UndoneImport(PlayerJournalDB) or PlayerJournalDB or {}
 	db = PlayerJournalDB
 	local from = db.schema or DEFAULTS.schema
 	Fill(db, DEFAULTS)
 	ns.db = db
+	if isNew then
+		db.ask = true -- who gets a profile; until you answer, only the people you play with
+		ns.SetChoice("play")
+	end
 	-- Not part of the defaults, which would bring back the ones you delete.
 	db.labels = db.labels or { "crafter", "good healer", "good tank", "ninja looter" }
 	if from < 3 then CountAll() end
 	if from < 4 then CountPastMeetings() end
 	db.schema = DEFAULTS.schema
 	for id, p in pairs(db.players) do
-		-- Of two characters who had the same name, the later one has it now.
-		if id > (byName[p.name] or 0) then byName[p.name] = id end
+		-- Of two characters who had the same name, the one seen last has it now.
+		local other = db.players[byName[p.name] or 0]
+		if not other or p.last > other.last or p.last == other.last and id > byName[p.name] then byName[p.name] = id end
 		if p.guid then byGUID[p.guid] = id end
 	end
 	for id, pl in pairs(db.places) do
@@ -224,6 +232,18 @@ function ns.FindPlayerTyped(name)
 	end
 end
 
+-- Someone is seen under another name.
+function ns.Rename(id, name)
+	local p = db.players[id]
+	-- A bare first name is not a rename, just a shorter form of the same name.
+	if p.name:sub(1, #name + 1) == name .. " " then return end
+	local longer = name:sub(1, #p.name + 1) == p.name .. " "
+	if not longer then p.formerly = p.name end
+	if byName[p.name] == id then byName[p.name] = nil end
+	p.name = name
+	byName[name] = id
+end
+
 -- Finds a player, or creates a profile when `why` is given. Never returns your
 -- own characters.
 function ns.GetPlayer(name, guid, why)
@@ -245,7 +265,7 @@ function ns.GetPlayer(name, guid, why)
 		byName[name] = id
 		if db.nextPlayer == MANY then
 			ns.Print("30,000 profiles saved. The game may struggle to load a much larger file. "
-				.. "Consider turning off saving for everyone nearby or everyone you target.")
+				.. "Consider saving only the people you play with, under Options.")
 		end
 	end
 	local p = db.players[id]
@@ -253,18 +273,24 @@ function ns.GetPlayer(name, guid, why)
 		p.guid = guid
 		byGUID[guid] = id
 	end
-	if name and name ~= p.name then
-		-- A bare first name is not a rename, just a shorter form of the same name.
-		local short = p.name:sub(1, #name + 1) == name .. " "
-		if not short then
-			local longer = name:sub(1, #p.name + 1) == p.name .. " "
-			if not longer then p.formerly = p.name end
-			if byName[p.name] == id then byName[p.name] = nil end
-			p.name = name
-			byName[name] = id
-		end
-	end
+	if name and name ~= p.name then ns.Rename(id, name) end
 	return id, p
+end
+
+-- Adds a finished profile, from an import.
+function ns.AddProfile(p)
+	local id = db.nextPlayer
+	db.nextPlayer = id + 1
+	db.players[id] = p
+	byName[p.name] = byName[p.name] or id
+	if p.guid then byGUID[p.guid] = id end
+	return id
+end
+
+-- The character id of a profile that had none.
+function ns.SetGUID(id, guid)
+	db.players[id].guid = guid
+	byGUID[guid] = byGUID[guid] or id
 end
 
 -- Updates what is known about a player. Every field is optional. `far`: you heard from
@@ -309,12 +335,8 @@ end
 
 local mapId
 
-function ns.UpdatePlace()
-	local zone = Plain(GetRealZoneText()) or Plain(GetZoneText())
-	if not zone then return end
-	local sub = Plain(GetSubZoneText())
-	if sub == zone then sub = nil end
-	local map = Plain(C_Map.GetBestMapForUnit("player"))
+-- The id of a place, which is new if you were never there.
+function ns.PlaceId(zone, sub, map)
 	local key = (map or 0) .. "|" .. zone .. "|" .. (sub or "")
 	local id = placeByKey[key]
 	if not id then
@@ -323,7 +345,16 @@ function ns.UpdatePlace()
 		db.places[id] = { zone = zone, sub = sub, map = map }
 		placeByKey[key] = id
 	end
-	ns.placeId, mapId = id, map
+	return id
+end
+
+function ns.UpdatePlace()
+	local zone = Plain(GetRealZoneText()) or Plain(GetZoneText())
+	if not zone then return end
+	local sub = Plain(GetSubZoneText())
+	if sub == zone then sub = nil end
+	local map = Plain(C_Map.GetBestMapForUnit("player"))
+	ns.placeId, mapId = ns.PlaceId(zone, sub, map), map
 end
 
 -- "x:y" in tenths of a percent, or "" where the game gives no position.
@@ -350,6 +381,25 @@ local function Seal()
 	db.chunks[n] = table.concat(tail, "\n")
 	db.chunkFrom[n], db.chunkTo[n] = from, to
 	db.tail = {}
+end
+
+-- Every entry, one after the other.
+function ns.AllRows()
+	local rows = {}
+	for _, chunk in ipairs(db.chunks) do
+		for row in chunk:gmatch("[^\n]+") do rows[#rows + 1] = row end
+	end
+	for _, row in ipairs(db.tail) do rows[#rows + 1] = row end
+	return rows
+end
+
+-- Puts these entries in place of the whole log.
+function ns.ReplaceLog(rows)
+	db.chunks, db.chunkFrom, db.chunkTo, db.tail = {}, {}, {}, {}
+	for _, row in ipairs(rows) do
+		db.tail[#db.tail + 1] = row
+		if #db.tail >= ns.CHUNK then Seal() end
+	end
 end
 
 -- Text as it is kept in the log, on one line.

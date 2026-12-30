@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.10.0-test11, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.0-test12, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -7,6 +7,7 @@ COMMANDS
   /pj meter     turn on the game's damage meter (see PVP)
   /pj status    counts, and whether the game is hiding chat right now
   /pj help      the commands, in chat
+  /pj backup    copy your journal out, or bring one back (see BACKUP)
   /pj debug     open or close the debug panel, once it is turned on (see DEBUG PANEL)
 
 KEYS
@@ -23,11 +24,18 @@ OPTIONS
   You can also get there from the game's own Options: AddOns, Player Journal.
 
 WHO GETS A PROFILE
-  Anyone who talks near you, whispers you, joins your group, shares your
-  battleground, trades, duels or exchanges mail with you, or whom you target. Also
-  strangers who buff or revive you, or whom you buff.
+  A new journal asks this when you first log in. "Options" has the same two choices,
+  and switches for strangers. Changing it deletes nobody.
+  People you play with: anyone you whisper, group, trade, duel, fight or exchange mail
+  with, and everyone in your battlegrounds. Also strangers who buff or revive you, or
+  whom you buff. To leave those out, turn off both "Buffs and revives" and "Offer to say
+  thanks".
+  Everyone you meet: those, and anyone who talks near you or whom you target. This also
+  saves what people with a profile say in General chat.
+  Until you choose, only people you play with are saved. A journal from before this
+  question saves what it did before. Once someone has a profile, what they say near you
+  is saved with either choice, and so is what you say yourself.
   Both factions. Seeing someone in General chat does not create a profile.
-  Options changes this.
 
 LOOT
   Items your group members and you pick up in a dungeon, raid or group are saved,
@@ -191,9 +199,29 @@ DEBUG PANEL
   The log keeps the newest 300 lines and 20 errors. Closing the panel keeps the log;
   turning the panel off under "Options" deletes it.
 
+BACKUP
+  "Back up or import" on the Options page, or /pj backup.
+  "Copy my journal" turns all of it into one long text: people, messages, notes, runs,
+  paths and options. Press Ctrl+C (Cmd+C on a Mac) and paste it into a text file. A large
+  journal comes in several parts, which can go into the same file. The text is not
+  encrypted: whoever has it can read your whispers, mail and notes.
+  "Import a backup" takes such a text, shows what is in it, and then adds it to your
+  journal. Nothing you have is deleted or replaced, and importing the same backup twice
+  adds nothing. When both have a note on someone, both texts are kept, yours first; if that
+  is too long for a note, yours stays and you are told whose. Your tags stay,
+  and so do your options, except in a journal whose first question is not answered yet: it
+  takes the options of the backup. People you deleted since the backup come back, and so do
+  tags, favorites and notes you removed.
+  A text that is cut off, changed or not from Player Journal is refused, and you are told
+  what is wrong. Nothing in it is ever run as code.
+  An import can be undone for a week, on the same page. The journal then goes back to how it was
+  before it with the next /reload, without what was saved since. That week the
+  journal from before is kept in the saved file, which makes that larger.
+  Both make the game stand still for a moment in a large journal, so neither works in a fight.
+
 SAVED DATA (for a later backup, sync or website tool)
   File: WTF\Account\<account>\SavedVariables\PlayerJournal.lua
-  The game writes it when you log out or /reload. Copy it to back it up.
+  The game writes it when you log out or /reload.
 
   PlayerJournalDB
     players[id]   name, guid, class, race, raceKey (the game's name for
@@ -225,6 +253,9 @@ SAVED DATA (for a later backup, sync or website tool)
     longBuffs     { [spell id] = true } for buffs of five minutes or more
     paths[owner]  a list of stretches, oldest first; see "Path" below. The owner is
                   c<char> for you or p<player> for someone in your group
+    ask           true until you chose who gets a profile
+    before        the journal from before the last import: time, data. undo = true puts it
+                  back when the addon is next loaded
     debug         the log of the debug panel; only there while that is on
     chunks[n]     up to 500 log entries, one per line
     tail[n]       the newest entries, not yet joined into a chunk

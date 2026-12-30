@@ -49,6 +49,9 @@ function ns.NewRun(kind, name, inst, diff)
 	return id
 end
 
+-- After a run was changed by an import.
+function ns.ForgetRunSets() sets = {} end
+
 function ns.AddToRun(runId, id, isFoe)
 	local run, set = ns.db.runs[runId], SetOf(runId)
 	run.stop = time()

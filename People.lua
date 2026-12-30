@@ -203,11 +203,15 @@ local function SetNoteOpen(open)
 	if not open then ui.noteBox:SetVerticalScroll(0) end
 end
 
-local NOBODY = "Your journal is empty.\nPeople appear here when they talk near you, whisper you, join your group or trade with you, and when you target them. Then you can write notes about them and see what you did together."
+local NOBODY = "Your journal is empty.\nPeople appear here when %s. Then you can write notes about them and see what you did together."
+local WHEN = {
+	play = "they whisper you, join your group, or trade, duel or fight with you",
+	everyone = "they talk near you, whisper you, join your group or trade with you, and when you target them",
+}
 
 -- In place of a profile, when none is open.
 local function ShowNobody()
-	ui.personNone:SetText(next(ns.db.players) and "Choose someone on the left" or NOBODY)
+	ui.personNone:SetText(next(ns.db.players) and "Choose someone on the left" or NOBODY:format(WHEN[ns.Choice() or "play"]))
 	ui.personNone:Show()
 end
 

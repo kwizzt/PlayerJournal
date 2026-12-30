@@ -30,6 +30,8 @@ The files load in the order of `PlayerJournal.toc`. They share one table, `ns`.
 | `Tags`, `Search` | Marks and labels, and finding entries and people |
 | `Look`, `Text`, `Controls`, `Lists`, `Card` | Building blocks of the window |
 | `People`, `SearchPage`, `RunsPage`, `Guild`, `Stats` | One tab each. `Recap` has "Who was there" and the box after a run |
+| `Choice` | Who gets a profile: the question of a new journal, and the choice under Options |
+| `Backup`, `BackupPanel` | The journal as a text to copy and back, and the window for it |
 | `Options` | The page behind the gear, with every option |
 | `GameOptions` | The entry in the AddOns list of the game's own Options, which opens that page |
 | `Window` | The window itself, its tabs, commands and keys |
@@ -80,6 +82,7 @@ Class, race, `raceKey`, gender, faction, guild and level are nil while not known
 pip install lupa
 python tests/run.py   # checks, in a simulated game
 python tests/b.py     # speed
+python tests/backupbench.py  # size and speed of a backup, with real compression
 python tests/drawjourney.py OUT MAP.jpg  # pictures of the Journey tab, with any picture as the map
 ```
 

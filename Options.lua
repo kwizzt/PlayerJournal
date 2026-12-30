@@ -13,12 +13,11 @@ local INDENT = 26 -- of an option that only matters with the one above it
 -- `needs` is the option that this one does nothing without; `off` replaces its `text`
 -- while that one is off. `set` turns it on or off where more has to happen.
 local SAVED = {
-	title = "What gets saved",
-	note = "Anyone who talks near you or kills you, and anyone you whisper, group, trade, duel, kill or exchange mail with, gets a profile. The rest is up to you:",
-	{ key = "targets", label = "Strangers you target", text = "They get a profile as soon as you target them." },
-	{ key = "nearby", label = "Everyone nearby",
-		text = "A profile for everyone you point at, target or see a nameplate of. A busy city fills your journal with people you never dealt with." },
-	{ key = "general", label = "General chat", text = "Also LocalDefense, community and custom channels. Only from people with a profile." },
+	title = "Who gets a profile, and what is saved", choices = true,
+	{ key = "talk", who = true, label = "Strangers who talk near you", text = "Anyone you see say, yell or emote something." },
+	{ key = "targets", who = true, label = "Strangers you target", text = "They get a profile as soon as you target them." },
+	{ key = "nearby", who = true, label = "Everyone nearby", text = "Also anyone you point at or see a nameplate of. In a city that is a lot of people." },
+	{ key = "general", label = "General chat", text = "Also LocalDefense and custom channels. Only from people with a profile." },
 	{ key = "guild", label = "Guild chat", text = "Also officer chat. Only from people with a profile." },
 	{ key = "lootAll", label = "Grey and white loot", text = "From your group, dungeon or raid. Green and better items are saved either way." },
 	{ key = "buffs", label = "Buffs and revives", text = "When someone outside your group buffs or revives you, or you buff them, in the open world. Only buffs of five minutes or more. They get a profile." },
@@ -43,7 +42,7 @@ local TOLD = {
 }
 local BUGS = {
 	title = "For finding bugs in Player Journal", quiet = true,
-	{ key = "debug", label = "Debug panel", text = "You don't need this to play. A window with a log and a report to copy, and a Debug button at the top to open it. Turning it off deletes the log.",
+	{ key = "debug", label = "Debug panel", text = "You don't need this to play. Turning it off deletes its log.",
 		set = function() ns.SwitchDebug() end },
 }
 
@@ -76,6 +75,7 @@ local function CreateRow(group, option)
 	row:SetScript("OnClick", function()
 		if option.set then option.set() else settings[option.key] = not settings[option.key] end
 		PlaySound(settings[option.key] and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+		if option.who then ns.Chosen() end
 		ui.options:Refresh()
 	end)
 	return row
@@ -90,18 +90,28 @@ local function CreateGroup(page, holder, options)
 	title:SetPoint("TOPLEFT", 12, -11)
 	title:SetText(options.quiet and Color(Look.GRAY, options.title) or options.title)
 	local note
-	if options.note then
+	if options.choices then
+		page.choices = {}
+		for i, choice in ipairs(ns.CHOICES) do
+			local b = Look.Button(group, (WIDTH - 32) / 2, 25, choice.label, function()
+				ns.SetChoice(choice.key)
+				ns.Chosen()
+				page:Refresh()
+			end)
+			b:SetPoint("TOPLEFT", 12 + (i - 1) * ((WIDTH - 32) / 2 + 8), -HEAD)
+			page.choices[choice.key] = b
+		end
 		note = Look.Text(group, "GameFontHighlightSmall", true)
-		note:SetPoint("TOPLEFT", 12, -HEAD + 2)
+		note:SetPoint("TOPLEFT", 12, -HEAD - 32)
 		note:SetWidth(WIDTH - 24)
 		note:SetSpacing(2)
-		note:SetText(Color(Look.TEXT, options.note))
+		page.note = note
 	end
 	for _, option in ipairs(options) do page.rows[option.key] = CreateRow(group, option) end
 
 	-- Places the rows below each other, by how many lines their text takes.
 	function group:Place()
-		local y = HEAD + (note and math.ceil(note:GetStringHeight()) + 4 or 0)
+		local y = HEAD + (note and 32 + math.ceil(note:GetStringHeight()) + 4 or 0)
 		for _, option in ipairs(options) do
 			local row = page.rows[option.key]
 			local height = PAD + math.ceil(row.label:GetStringHeight()) + 4 + math.ceil(row.text:GetStringHeight()) + PAD
@@ -124,9 +134,11 @@ function ns.BuildOptions(page, goBack)
 	title:SetText("Options")
 	local about = Look.Text(page, "GameFontHighlightSmall")
 	about:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 14, 1)
-	about:SetText(Color(Look.GRAY, "The same for all your characters. Turning something off deletes nothing you have saved about people."))
+	about:SetText(Color(Look.GRAY, "The same for all your characters. Turning something off deletes nobody."))
 	page.back = Look.Button(page, 150, 25, "", goBack)
 	page.back:SetPoint("TOPRIGHT")
+	page.backup = Look.Button(page, 150, 25, "Back up or import", ns.ShowBackup)
+	page.backup:SetPoint("RIGHT", page.back, "LEFT", -8, 0)
 
 	local holder = CreateFrame("Frame", nil, page)
 	holder:SetPoint("TOPLEFT", 0, -TOP)
@@ -140,6 +152,8 @@ function ns.BuildOptions(page, goBack)
 	told:SetPoint("TOPLEFT", shown, "BOTTOMLEFT", 0, -GAP)
 
 	function page:Refresh()
+		for key, b in pairs(self.choices) do b:SetOn(ns.Choice() == key) end
+		self.note:SetText(Color(Look.TEXT, ns.ChoiceNote()))
 		for _, row in pairs(self.rows) do row:Refresh() end
 		-- With a wide font the texts take more lines; then everything gets a little smaller.
 		local tallest = GAP + math.max(saved:Place() + bugs:Place(), shown:Place() + told:Place())

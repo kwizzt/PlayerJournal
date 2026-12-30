@@ -260,7 +260,7 @@ function Chat(e, text, name, guid, zone, base)
  if W.locked then text, name, guid = Secret(), Secret(), Secret() end
  Fire("CHAT_MSG_" .. e, text, name, "", base or "", "", "", zone or 0, 0, base or "", 0, LINE, guid, 0)
 end
-function Load(dir, files, src) local ns = {} for i, f in ipairs(files) do assert(loadstring(src[i], "@" .. f))("PlayerJournal", ns) end NS = ns Fire("ADDON_LOADED", "PlayerJournal") return ns end
+function Load(dir, files, src) local ns = {} for i, f in ipairs(files) do assert(loadstring(src[i], "@" .. f))("PlayerJournal", ns) end NS = ns Fire("ADDON_LOADED", "PlayerJournal") if not W.asks and ns.db.ask then ns.SetChoice("everyone") ns.Chosen() end return ns end
 -- The Journey tab: scaled frames, lines and masks. Each region counts how often it is set, for the benches.
 for w in ([[SetFrameLevel AddMaskTexture SetBlendMode EnableMouseWheel SetDesaturation SetClipsChildren]]):gmatch("%S+") do KNOWN[w] = nil end
 function M:SetFrameLevel(n) self.__level = n end function M:GetFrameLevel() return rawget(self, "__level") or self.__parent and self.__parent:GetFrameLevel() + 1 or 1 end
@@ -311,3 +311,14 @@ function M:Raise() W.front = self end
 W.categories = {} SettingsPanel = New("Frame") SettingsPanel.HasUnappliedSettings = function() return W.unapplied or false end
 HideUIPanel = function(f) assert(not W.combat, "blocked in a fight") f:Hide() end
 Settings = {RegisterCanvasLayoutCategory = function(frame, name) assert(frame and name) return {frame = frame, name = name} end, RegisterAddOnCategory = function(c) assert(c.name) table.insert(W.categories, c) end}
+
+-- Compressing: here only a checksum before the text. Like the game, damaged data raises an error. tests/backupbench.py puts the real thing in place.
+Enum.CompressionMethod = {Deflate = 0, Zlib = 1, Gzip = 2}
+local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/" local OF = {} for i = 1, 64 do OF[B64:byte(i)] = i - 1 end
+local function Sum(s) local a, b = 1, 0 for i = 1, #s do a = (a + s:byte(i)) % 65521 b = (b + a) % 65521 end return ("%05d%05d"):format(a, b) end
+C_EncodingUtil = {CompressString = function(s, m) assert(m == 1) return Sum(s) .. s end, DecompressString = function(s, m) assert(m == 1) local t = s:sub(11) assert(Sum(t) == s:sub(1, 10), "invalid data") return t end,
+ EncodeBase64 = function(s) local out = {} for i = 1, #s, 3 do local a, b, c = s:byte(i, i + 2) local n = a * 65536 + (b or 0) * 256 + (c or 0) local function D(d) local x = math.floor(n / d) % 64 return B64:sub(x + 1, x + 1) end out[#out + 1] = D(262144) .. D(4096) .. (b and D(64) or "=") .. (c and D(1) or "=") end return table.concat(out) end,
+ DecodeBase64 = function(s) local out = {} for i = 1, #s, 4 do local a, b, c, d = s:byte(i, i + 3) local n = OF[a] * 262144 + OF[b] * 4096 + (OF[c] or 0) * 64 + (OF[d] or 0) local t = string.char(math.floor(n / 65536), math.floor(n / 256) % 256, n % 256) out[#out + 1] = t:sub(1, c == 61 and 1 or d == 61 and 2 or 3) end return table.concat(out) end}
+KNOWN.SetMaxBytes = true function M:HasScript() return true end
+-- Pastes into a box as the game does: a letter at a time, the box itself keeping only the first few.
+function Paste(edit, text) edit.__text = text:sub(1, 2500) for i = 1, #text do edit.__scripts.OnChar(edit, text:sub(i, i)) end local up = edit.__scripts.OnUpdate if up then up(edit, 0.01) end Advance(0.2) end
