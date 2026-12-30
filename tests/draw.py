@@ -78,7 +78,7 @@ def solve(f,memo):
     if 'm' in ys and ('t' in ys) != ('b' in ys): # a corner and a middle stretch it, and texts sit in the middle; top and bottom together win (seen in the game)
         print('STRETCHED',s[:40] if kind=='FontString' else kind); half=abs(ys['m']-(t if 't' in ys else b)); t,b=ys['m']-half,ys['m']+half
     memo[k]=(l,t,r,b); return memo[k]
-ICON={'ganker':('†','#d9a0ff'),'label':('◆','#f0dcae'),'UI-CheckBox-Check':('✓','#ffd100'),'AlertNew':('▲','#ffb84d'),'fav':('★','#ffd100'),'friend':('☻','#4fe08a'),'RaidTargetingIcon_8':('☠','#fff'),'pin':('⚑','#ffd100'),'Alliance':('♞','#8ab8ff'),'Horde':('♜','#ff6a5a'),'sortarrow':('▼','#ffd100'),'Question':('?','#ccc')}
+ICON={'favorite-off':('☆','#8a8a8a'),'ganker':('†','#d9a0ff'),'label':('◆','#f0dcae'),'UI-CheckBox-Check':('✓','#ffd100'),'AlertNew':('▲','#ffb84d'),'fav':('★','#ffd100'),'friend':('☻','#4fe08a'),'RaidTargetingIcon_8':('☠','#fff'),'pin':('⚑','#ffd100'),'Alliance':('♞','#8ab8ff'),'Horde':('♜','#ff6a5a'),'sortarrow':('▼','#ffd100'),'setting':('⚙','#d9c48a'),'Question':('?','#ccc')}
 CLASS={'mage':'#3fc7eb','warrior':'#c69b6d','priest':'#ddd','rogue':'#d8cf50','hunter':'#aad372','paladin':'#f48cba','druid':'#ff7c0a','warlock':'#8788ee','shaman':'#0070dd'}
 def icon(a,s,flip=False,gray=False,inline=False):
     m=re.match('classicon-(.*)',a)
@@ -133,7 +133,7 @@ def draw(n):
             wrap=rg(f,'__wrap') is not False
             nat=width(s,z); fixed=r[2]-r[0]
             ws='pre-wrap' if wrap and nat>fixed+1 else 'pre'
-            j=rg(f,'__justify'); just=(j or ('center' if fixed-nat<1 else 'left')).lower()
+            j=rg(f,'__justify'); just=(j or ('center' if fixed-nat<1 and rg(f,'__fontobj') is None else 'left')).lower()
             lh=z+(4 if rg(f,'__spacing') else 0)
             put((r[0],r[1],r[2]+1,r[3]+4),f"font:500 {z}px/{lh}px Inter;color:{base};text-align:{just};white-space:{ws};overflow:hidden;text-overflow:ellipsis;text-shadow:1px 1px 1px #000;",t,clip); return
         if kind=='GameTooltip': put(r,'background:#111;border:2px solid #8d6e52;border-radius:4px;box-sizing:border-box;')
@@ -143,7 +143,8 @@ def draw(n):
         if tpl=='WowStyle1DropdownTemplate':
             ms=f.Menu(f); lab='Options' if ms[1][1].startswith('Save') else next((x[1] for x in ms.values() if len(x)>1 and x[2] is True),'')
             put(r,'background:#2a241b;border:1px solid #7a6a45;box-sizing:border-box;color:#ffd100;font:500 11px/23px Inter;padding-left:8px;overflow:hidden;white-space:nowrap;',html.escape(lab)+'<span style="position:absolute;right:6px">▾</span>')
-        if tpl=='UIPanelIconDropdownButtonTemplate': c=((r[0]+r[2])/2,(r[1]+r[3])/2); put((c[0]-8,c[1]-9,c[0]+8,c[1]+9),'color:#d9c48a;font:15px/18px DejaVu Sans,sans-serif;text-align:center;','⚙')
+        if tpl=='UICheckButtonTemplate': # the game's box has a wide empty edge
+            off=rg(f,'__off'); put((r[0]+5,r[1]+5,r[2]-5,r[3]-5),f"background:#0b0a08;border:1px solid {'#4a453a' if off else '#9a8a65'};border-radius:2px;box-sizing:border-box;color:{'#777' if off else '#ffd100'};font:bold 15px/14px DejaVu Sans,sans-serif;text-align:center;",'✓' if rg(f,'__checked') else '')
         if tpl=='UIPanelButtonTemplate': put(r,'background:#6d1410;border:1px solid #a33;box-sizing:border-box;color:#ffd100;font:500 11px/19px Inter;text-align:center;',str(rg(f,'__text')))
         if tpl=='InputBoxTemplate': put((r[0]-5,r[1],r[2],r[3]),'background:#0b0a08;border:1px solid #6b6253;box-sizing:border-box;color:#fff;font:500 12px/20px Inter;padding-left:6px;white-space:nowrap;overflow:hidden;',html.escape(str(rg(f,'__text') or '')))
         if tpl=='InputScrollFrameTemplate':
@@ -161,12 +162,12 @@ def draw(n):
         for t in sorted([k for k in kids if rg(k,'__kind') in('Texture','FontString')],key=lambda k:LAY.get(rg(k,'__layer'),2)): walk(t,clip)
         for k in kids:
             if rg(k,'__kind') not in('Texture','FontString') and rg(k,'__tpl')!='PanelTabButtonTemplate': walk(k,clip)
-    walk(own if own is not None else ui().frame if JOURNAL else G.NS.warning if n==8 else G.NS.recap if n==14 else G.GameTooltip if 17<n<22 or n==29 else G.PICTURE if n in (24,25,26,30,31,32) else ui().frame,None)
+    walk(own if own is not None else ui().frame if JOURNAL else G.NS.warning if n==8 else G.NS.recap if n==14 else G.GameTooltip if 17<n<22 or n==29 else G.PICTURE if n in (24,25,26,30,31) else ui().frame,None)
     for f in late: f()
     if own is None and ui() and ui().frame and rg(ui().frame,'__shown') and n not in (8,14,18,19,20,21,24,25,26,29,30,31):
         fr=solve(ui().frame,memo); x=fr[0]+12
         for i,tab in enumerate(ui().frame.Tabs.values(),1):
-            nm=str(rg(tab,'__text')); on=ui().tab==i; w=font(11).getlength(nm)+34
+            nm=str(rg(tab,'__text')); on=ui().tab==i and not rg(ui().options,'__shown'); w=font(11).getlength(nm)+34
             put((x,fr[3]-1,x+w,fr[3]+24),f"background:{'#3a2f1e' if on else '#221c14'};border:1px solid #6b6253;border-top:{'none' if on else '1px solid #6b6253'};border-radius:0 0 5px 5px;box-sizing:border-box;color:{'#fff' if on else '#ffd100'};font:500 11px/24px Inter;text-align:center;",nm); x+=w+3
     if G.MENU: # an open menu, as high as the game would make it
         m=solve(G.MENU,memo); items=[v for k,v in G.MENU.Menu(G.MENU).items() if isinstance(k,int)]; w=max(font(11).getlength(i[1]) for i in items)+44; x=min(m[0],975-w); y=m[3]+2; room=min(400,655-y); inner=''
@@ -178,4 +179,4 @@ def draw(n):
         out.append(f"<div style='position:absolute;left:{min(a[0],660)}px;bottom:{660-a[1]+2}px;max-width:300px;background:#0a0a0f;border:1px solid #8d8d9d;border-radius:4px;padding:8px 10px;font:500 12px/15px Inter;color:#fff'>{inner}</div>")
     p=f'{OUT}/{n}.html'; open(p,'w').write("<meta charset=utf8><style>@font-face{font-family:Inter;src:url(file://"+FONT+")}body{margin:0;background:#35502f}</style>"+''.join(out))
     subprocess.run([CHROME,'--headless','--no-sandbox','--disable-gpu','--hide-scrollbars','--allow-file-access-from-files',f'--screenshot={OUT}/{n}.png','--window-size=980,660','--force-device-scale-factor=2','file://'+os.path.abspath(p)],capture_output=True,timeout=60)
-for n in (sys.argv[2:] or G.PAGES[JOURNAL].split()) if JOURNAL else map(int,sys.argv[2:] or range(1,22)): draw(n)
+for n in (sys.argv[2:] or G.PAGES[JOURNAL].split()) if JOURNAL else map(int,sys.argv[2:] or [*range(1,22),32,33]): draw(n)

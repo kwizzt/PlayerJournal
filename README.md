@@ -30,7 +30,8 @@ The files load in the order of `PlayerJournal.toc`. They share one table, `ns`.
 | `Tags`, `Search` | Marks and labels, and finding entries and people |
 | `Look`, `Text`, `Controls`, `Lists`, `Card` | Building blocks of the window |
 | `People`, `SearchPage`, `RunsPage`, `Guild`, `Stats` | One tab each. `Recap` has "Who was there" and the box after a run |
-| `Window` | The window itself, its options, commands and keys |
+| `Options` | The page behind the gear, with every option |
+| `Window` | The window itself, its tabs, commands and keys |
 | `Status`, `Debug`, `DebugPanel` | The lines of `/pj status`, the log of the debug panel, and the panel with its report. `ns.Debug(kind, text, ...)` adds a line to the log; it does nothing while the panel is turned off under Options. Never pass it a player's name or chat text. |
 | `API` | What other addons can use |
 | `Path` | Saves where you and your group went |

@@ -12,9 +12,22 @@
 - It also shows how you traveled: hearthstone, teleport, portal, summoning, flight path, boat, zeppelin and the Deeprun Tram each look different. Trips from earlier test builds may only say "Portal or teleport".
 - On that map, point at a sign or a companion to see who or what it was, and click it to open the profile or the run. Drag the slider to any moment, or drag and zoom the map yourself. In a raid, people you know have a line and the others are dots.
 - If you have the addon OpenMap and play in English, the Journey tab uses its map when you zoom in, so every zone is sharp.
-- Paths are kept from this version on, so the map starts empty. An hour of play takes about 1 to 2 KB, and about 56 KB in an open world raid of 40. Paths stay on your computer, and a companion's path goes when you delete their profile. "Save where I go, and where my party or raid goes" under Options turns it off.
+- Paths are kept from this version on, so the map starts empty. An hour of play takes about 1 to 2 KB, and about 56 KB in an open world raid of 40. Paths stay on your computer, and a companion's path goes when you delete their profile. "Where you go" under Options turns it off.
 - Your level-ups and your deaths to monsters are now saved too. Find them on the Search tab under "Your level-ups and deaths".
 - The journal now saves whether someone's character is male or female, when the game shows it. Nothing in the window changes. People you already have get it when you see or hear from them again, or open their profile while the game still knows them. `/pj status` says for how many it is known.
+- Options now has its own page. The gear in the title bar opens it inside the journal, with the options in groups and a line on what each one does. Your choices stay as they were.
+- People and Shared runs show someone, or your latest run, as soon as you open the tab. Empty tabs say what will appear there.
+- A long name is now cut before the icons beside it, so you always see someone's tags. Point at a cut name to read all of it.
+- When someone whispers you from another zone, the journal no longer says you last saw them where you were standing. It says "last heard from" instead.
+- PvP counts are now sentences, such as "you killed them 2 times, they killed you 3 times".
+- In a list of runs, a group goes by the people in it: "Group with Anna, Roland".
+- After a battleground, only people you had never met before are called "new".
+- Your note on a profile shows two lines, and a gold "Read all" button when there is more. The box that warns you about someone in your group shows more of your note, and their labels.
+- Opening a profile, or typing `/pj Name`, clears a search or filter that was hiding the person in the list.
+- Search finds capital letters with accents and in Cyrillic when you type them small, and no longer finds the hidden code of item links.
+- `/pj help` lists the commands, and a new journal says in chat how to open it.
+- Fixed: "[Show them]" in chat, for people you met before, showed nobody once you had left the raid or battleground.
+- Fixed: renaming a label to nothing deleted it.
 - New under Options, off by default: a debug panel for finding bugs in Player Journal. It shows what `/pj status` says, a log of recent events and errors, and a report to copy. The report leaves out chat and the names of people in your journal, but read it before you share it: the text of an error can still hold a name.
 - Other addons can now read the people in your journal and add a tab to its window.
 - For those addons, the journal counts how often you met someone: everything until you were apart for half an hour is one meeting. Past meetings are counted once from what is saved.

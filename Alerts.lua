@@ -233,7 +233,8 @@ function ns.CheckGroup(present, complete)
 	local warned, told = ns.char.warned or {}, ns.char.told or {}
 	ns.char.warned, ns.char.told = warned, told -- saved, so a reload does not repeat them
 	if complete then
-		if not next(present) then ns.char.crowd = nil end
+		-- The link in chat still works after you left.
+		if not next(present) and ns.char.crowd then ns.char.lastCrowd, ns.char.crowd = ns.char.crowd, nil end
 		for _, set in ipairs({ told, warned }) do
 			for id in pairs(set) do
 				if not present[id] then set[id] = nil end
@@ -278,7 +279,7 @@ end
 EventRegistry:RegisterCallback("SetItemRef", function(_, link)
 	link = Plain(link)
 	if not link then return end
-	if link == "addon:PlayerJournal:met" then return ns.OpenPeople(ns.char.crowd or {}) end
+	if link == "addon:PlayerJournal:met" then return ns.OpenPeople(ns.char.crowd or ns.char.lastCrowd or {}) end
 	local id = ns.LinkedPlayer(link)
 	if id then ns.OpenPerson(id) end
 end, "PlayerJournal")

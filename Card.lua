@@ -92,7 +92,7 @@ function ns.CreateLabelRow(parent, width, addText)
 			x, shown = x + w, i
 		end
 		for i, pill in ipairs(self.pills) do pill:SetShown(i <= shown) end
-		if shown < #names then addWidth = SetAddText(#names - shown .. " more, " .. addText:sub(3):lower()) end
+		if shown < #names then addWidth = SetAddText("+" .. #names - shown .. " more") end
 		self.add:SetWidth(addWidth)
 		self.add:SetPoint("LEFT", x, 0)
 	end

@@ -1,0 +1,148 @@
+-- The page behind the gear in the title bar: every option, in groups by what it is for.
+local _, ns = ...
+local Look, ui = ns.Look, ns.ui
+local Color = Look.Color
+
+local WIDTH, GAP = 450, 12 -- of a group, and between two of them
+local TOP = 42 -- where the groups start, below the heading
+local HEAD = 32 -- the height of a group's title
+local PAD = 7 -- above and below the text of a row
+local ROOM = 515 -- the height there is for the groups
+local INDENT = 26 -- of an option that only matters with the one above it
+
+-- `needs` is the option that this one does nothing without; `off` replaces its `text`
+-- while that one is off. `set` turns it on or off where more has to happen.
+local SAVED = {
+	title = "What gets saved",
+	note = "Anyone who talks near you, and anyone you whisper, group, trade, duel, kill or exchange mail with, gets a profile. The rest is up to you:",
+	{ key = "targets", label = "Strangers you target", text = "They get a profile as soon as you target them." },
+	{ key = "nearby", label = "Everyone nearby",
+		text = "A profile for everyone you point at, target or see a nameplate of. A busy city fills your journal with people you never dealt with." },
+	{ key = "general", label = "General chat", text = "Also LocalDefense, community and custom channels. Only from people with a profile." },
+	{ key = "guild", label = "Guild chat", text = "Also officer chat. Only from people with a profile." },
+	{ key = "lootAll", label = "Grey and white loot", text = "From your group, dungeon or raid. Green and better items are saved either way." },
+	{ key = "buffs", label = "Buffs and revives", text = "When someone outside your group buffs or revives you, or you buff them, in the open world. Only buffs of five minutes or more. They get a profile." },
+	{ key = "paths", label = "Where you go",
+		text = "Your path and your group's in the open world. The Journey tab plays it back." },
+}
+local SHOWN = {
+	title = "What you see about people",
+	{ key = "hover", label = "Your history when you point at someone", text = "In the tooltip of a player, and of a name in chat." },
+	{ key = "chatIcon", label = "A journal icon in chat", text = "Before the names of people you have a history with." },
+	{ key = "finder", label = "People you know in the group finder", text = "An icon before their groups, and your history when you point at one." },
+	{ key = "autoTag", label = "Automatic tags",
+		text = "Your friends become Friend, and players on the Spy addon's list Kill on Sight, which also sets off the group warning." },
+}
+local TOLD = {
+	title = "Messages and pop-ups",
+	{ key = "warn", label = "Warning about people in your group", text = "A pop-up and a line in chat for anyone tagged Avoid or Kill on Sight." },
+	{ key = "warnSound", needs = "warn", label = "With a sound", text = "Played once, when the pop-up appears.", off = "Only plays with the warning, which is off." },
+	{ key = "notices", label = "When you meet someone again", text = "A line in chat when they join your group or whisper you." },
+	{ key = "recap", label = "Pop-up after a run", text = "Offers to show who was there in a dungeon, raid or PvP match." },
+	{ key = "thanks", label = "Offer to say thanks", text = "A pop-up with a /thank button when someone outside your group revives you or gives you a long buff in the open world. They get a profile." },
+}
+local BUGS = {
+	title = "For finding bugs in Player Journal", quiet = true,
+	{ key = "debug", label = "Debug panel", text = "You don't need this to play. A window with a log and a report to copy, and a Debug button at the top to open it. Turning it off deletes the log.",
+		set = function() ns.SwitchDebug() end },
+}
+
+local function CreateRow(group, option)
+	local settings = ns.db.settings
+	local row = CreateFrame("Button", nil, group)
+	Look.Highlight(row, 0.06)
+	local left = option.needs and INDENT or 0
+	-- The whole row takes the click; the box only shows the state.
+	row.box = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+	row.box:SetSize(26, 26)
+	row.box:SetPoint("TOPLEFT", 6 + left, -1)
+	row.box:EnableMouse(false)
+	row.label = Look.Text(row, "GameFontHighlight")
+	row.label:SetPoint("TOPLEFT", 38 + left, -PAD)
+	row.text = Look.Text(row, "GameFontHighlightSmall", true)
+	row.text:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -4)
+	row.text:SetWidth(WIDTH - 50 - left)
+	row.text:SetSpacing(2)
+
+	function row:Refresh()
+		local usable = not option.needs or settings[option.needs]
+		self.box:SetChecked(settings[option.key])
+		self.box:SetEnabled(usable)
+		self:SetEnabled(usable)
+		self.label:SetText(usable and option.label or Color("8f887a", option.label))
+		self.text:SetText(Color(usable and Look.GRAY or "8f887a", not usable and option.off or option.text))
+	end
+
+	row:SetScript("OnClick", function()
+		if option.set then option.set() else settings[option.key] = not settings[option.key] end
+		PlaySound(settings[option.key] and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+		ui.options:Refresh()
+	end)
+	return row
+end
+
+local function CreateGroup(page, holder, options)
+	local group = CreateFrame("Frame", nil, holder)
+	group:SetWidth(WIDTH)
+	Look.Fill(group, "000000", 0.25)
+	Look.Border(group, 0, 1):Paint("6d6554")
+	local title = Look.Text(group, "GameFontNormal")
+	title:SetPoint("TOPLEFT", 12, -11)
+	title:SetText(options.quiet and Color(Look.GRAY, options.title) or options.title)
+	local note
+	if options.note then
+		note = Look.Text(group, "GameFontHighlightSmall", true)
+		note:SetPoint("TOPLEFT", 12, -HEAD + 2)
+		note:SetWidth(WIDTH - 24)
+		note:SetSpacing(2)
+		note:SetText(Color(Look.TEXT, options.note))
+	end
+	for _, option in ipairs(options) do page.rows[option.key] = CreateRow(group, option) end
+
+	-- Places the rows below each other, by how many lines their text takes.
+	function group:Place()
+		local y = HEAD + (note and math.ceil(note:GetStringHeight()) + 4 or 0)
+		for _, option in ipairs(options) do
+			local row = page.rows[option.key]
+			local height = PAD + math.ceil(row.label:GetStringHeight()) + 4 + math.ceil(row.text:GetStringHeight()) + PAD
+			row:SetPoint("TOPLEFT", 1, -y)
+			row:SetPoint("TOPRIGHT", -1, -y)
+			row:SetHeight(height)
+			y = y + height
+		end
+		self:SetHeight(y + 5)
+		return y + 5
+	end
+	return group
+end
+
+-- `goBack` leaves the page for the tab it was opened from.
+function ns.BuildOptions(page, goBack)
+	ui.options, page.rows = page, {}
+	local title = Look.Text(page, "GameFontNormalLarge")
+	title:SetPoint("TOPLEFT", ns.INDENT, -3)
+	title:SetText("Options")
+	local about = Look.Text(page, "GameFontHighlightSmall")
+	about:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 14, 1)
+	about:SetText(Color(Look.GRAY, "The same for all your characters. Turning something off deletes nothing you have saved about people."))
+	page.back = Look.Button(page, 150, 25, "", goBack)
+	page.back:SetPoint("TOPRIGHT")
+
+	local holder = CreateFrame("Frame", nil, page)
+	holder:SetPoint("TOPLEFT", 0, -TOP)
+	holder:SetSize(2 * WIDTH + GAP, ROOM)
+	local groups = {}
+	for i, options in ipairs({ SAVED, BUGS, SHOWN, TOLD }) do groups[i] = CreateGroup(page, holder, options) end
+	local saved, bugs, shown, told = groups[1], groups[2], groups[3], groups[4]
+	saved:SetPoint("TOPLEFT")
+	bugs:SetPoint("TOPLEFT", saved, "BOTTOMLEFT", 0, -GAP)
+	shown:SetPoint("TOPLEFT", WIDTH + GAP, 0)
+	told:SetPoint("TOPLEFT", shown, "BOTTOMLEFT", 0, -GAP)
+
+	function page:Refresh()
+		for _, row in pairs(self.rows) do row:Refresh() end
+		-- With a wide font the texts take more lines; then everything gets a little smaller.
+		local tallest = GAP + math.max(saved:Place() + bugs:Place(), shown:Place() + told:Place())
+		holder:SetScale(math.min(1, ROOM / tallest))
+	end
+end

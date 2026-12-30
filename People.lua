@@ -76,7 +76,8 @@ local function RefreshList(keep)
 	local filtered = IsFiltered()
 	ui.peopleEmpty:SetShown(#items == 0 and filtered)
 	ui.peopleCount:SetText(ns.Count(#items, "person", "people")
-		.. (ui.onlyThese and " you met before" or ui.label and " with this label" or ""))
+		.. (ui.onlyThese and " you met before" or ui.label and " with this label" or "")
+		.. (ui.only and " marked " .. Look.MARK[ui.only].label or ""))
 	ui.peopleAll:SetShown(ui.onlyThese ~= nil or #items == 0 and filtered)
 	for mark, b in pairs(ui.onlyButtons) do b:SetOn(ui.only == mark) end
 end
@@ -149,10 +150,10 @@ local function RefreshBanner()
 	Look.SetIcon(b.star.icon, p.fav and "fav" or "favOff")
 	b.star.icon:SetDesaturated(not p.fav)
 	b.name:SetText(ns.ColorName(id))
-	b.guild:SetGuild(p.guild)
-
+	
 	-- Next to the name there is room for one of them; two go on the guild's line.
 	local both = tag ~= nil and p.ganker == true
+	b.guild:SetGuild(p.guild, both and 190 or 380)
 	b.ganker:ClearAllPoints()
 	b.tag:ClearAllPoints()
 	if both then
@@ -189,11 +190,14 @@ local function RefreshPerson()
 	if not ui.note:HasFocus() then ui.note:SetText(p.note or "") end
 end
 
--- The note shows its first lines until it is opened for writing.
+-- The note shows its first lines until it is opened for writing. The button is gold when there is more.
 local function SetNoteOpen(open)
 	ui.noteOpen = open
+	local p = ns.db.players[ui.personId]
+	ui.noteRuler:SetText(p and p.note or "")
+	local more = not open and ui.noteRuler:GetStringHeight() > NOTE_H + 1
 	ui.noteBox:SetHeight(open and NOTE_BIG_H or NOTE_H)
-	ui.noteToggle.text:SetText(open and "Collapse" or "Expand")
+	ui.noteToggle.text:SetText(open and "Collapse" or more and Color(Look.GOLD, "Read all") or "Expand")
 	if not open then ui.noteBox:SetVerticalScroll(0) end
 end
 
@@ -372,6 +376,10 @@ local function BuildNote(person)
 	box.CharCount:Hide()
 	ui.noteBox, ui.note = box, box.EditBox
 	ui.note.Instructions:SetText("Write a note")
+	ui.noteRuler = Look.Text(person, "GameFontHighlight", true) -- unseen, to tell how high a note is
+	ui.noteRuler:SetPoint("TOPLEFT")
+	ui.noteRuler:SetWidth(526)
+	ui.noteRuler:SetAlpha(0)
 	ns.SetUpNote(ui.note, 526, function() return ui.personId end)
 	ui.note:HookScript("OnEditFocusGained", function() SetNoteOpen(true) end)
 end

@@ -43,16 +43,16 @@ function ns.WhoText(p)
 end
 
 local FIGHTS = {
-	{ "kills", "killed by you " }, { "groupKills", "by your group " },
-	{ "deaths", "killed you " }, { "groupDeaths", "killed your group " }, { "attacks", "attacked you " },
+	{ "kills", "you killed them" }, { "deaths", "they killed you" },
+	{ "groupKills", "your group killed them" }, { "groupDeaths", "they killed your group" }, { "attacks", "they attacked you" },
 }
 
--- "killed by you 2, attacked you 1", or nil.
+-- "you killed them 2 times, they attacked you 1 time", or nil.
 function ns.PvPText(p)
 	local out = {}
 	for _, fight in ipairs(FIGHTS) do
 		local n = p[fight[1]]
-		if n then out[#out + 1] = fight[2] .. n end
+		if n then out[#out + 1] = fight[2] .. " " .. ns.Count(n, "time") end
 	end
 	return #out > 0 and table.concat(out, ", ") or nil
 end

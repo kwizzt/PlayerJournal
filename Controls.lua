@@ -117,7 +117,11 @@ end
 -- A gray text in the middle of `over`, for when there is nothing to show. `width` is
 -- where it wraps.
 function ns.CreateHint(parent, over, text, width)
-	local hint = parent:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+	-- On a frame of its own, or the shade of a list would lie over it.
+	local top = CreateFrame("Frame", nil, parent)
+	top:SetAllPoints(over)
+	top:SetFrameLevel(over:GetFrameLevel() + 5)
+	local hint = top:CreateFontString(nil, "ARTWORK", "GameFontDisable")
 	hint:SetPoint("CENTER", over)
 	if width then hint:SetWidth(width) end
 	hint:SetJustifyH("CENTER")

@@ -79,10 +79,10 @@ local SORTS = {
 
 -- Guilds in the chosen order. `text` is part of the name, `faction` keeps one side.
 function ns.ListGuilds(text, faction)
-	text = text:lower()
+	text = ns.Lower(text)
 	local out, key = {}, ns.ChosenSort(SORTS, "guildSort").key
 	for name, g in pairs(Collect()) do
-		if (not faction or g.faction == faction) and name:lower():find(text, 1, true) then out[#out + 1] = g end
+		if (not faction or g.faction == faction) and ns.Lower(name):find(text, 1, true) then out[#out + 1] = g end
 	end
 	table.sort(out, function(a, b)
 		if key then

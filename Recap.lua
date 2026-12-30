@@ -78,7 +78,7 @@ end
 local function History(p, d)
 	if p.deaths then return "killed you " .. p.deaths end
 	if p.groupDeaths then return "killed your group " .. p.groupDeaths end
-	if p.kills then return "killed by you " .. p.kills end
+	if p.kills then return "you killed " .. p.kills end
 	if p.groupKills then return "group killed " .. p.groupKills end
 	if d.times > 1 then return "together " .. d.times .. " times" end
 	if d.against > 1 then return "against you " .. d.against .. " times" end

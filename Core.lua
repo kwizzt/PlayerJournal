@@ -1,7 +1,7 @@
 -- Shared helpers: events, "secret value" guards, names, group members and text.
 local _, ns = ...
 
-ns.VERSION = "0.10.0-test8"
+ns.VERSION = "0.10.0-test10"
 
 -- The game hides some values from addons ("secret values"). Reading, comparing
 -- or saving one raises an error, so every outside value goes through here first.
@@ -129,6 +129,16 @@ end
 -- "1 person", "3 people". Without `many` an "s" is added.
 function ns.Count(n, one, many)
 	return ns.Number(n) .. " " .. (n == 1 and one or many or one .. "s")
+end
+
+-- The same text in small letters, also with accents and in Cyrillic, which string.lower leaves alone.
+function ns.Lower(text)
+	text = text:lower()
+	if not text:find("[\195\208]") then return text end
+	return (text:gsub("\195([\128-\150\152-\158])", function(c) return "\195" .. string.char(c:byte() + 32) end)
+		:gsub("\208([\144-\159])", function(c) return "\208" .. string.char(c:byte() + 32) end)
+		:gsub("\208([\160-\175])", function(c) return "\209" .. string.char(c:byte() - 32) end)
+		:gsub("\208\129", "\209\145"))
 end
 
 function ns.Capital(text) return (text:gsub("^%l", string.upper)) end

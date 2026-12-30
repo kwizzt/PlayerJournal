@@ -162,6 +162,8 @@ local function BuildDetail(page)
 	r.bosses = Look.Text(detail, "GameFontHighlightSmall")
 	r.bosses:SetPoint("TOPLEFT", 0, -68)
 	r.bosses:SetPoint("TOPRIGHT", -4, -68)
+	r.bosses:SetScript("OnEnter", function(self) Look.ShowCut(self, self) end) -- a whole raid is too long for a line
+	r.bosses:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 	r.bar = CreateFrame("Frame", nil, detail)
 	r.bar:SetPoint("TOPLEFT", 0, -66)
@@ -174,7 +176,7 @@ local function BuildDetail(page)
 	r.order:SetPoint("RIGHT", r.bar, "RIGHT", 0, 0)
 	r.category = ns.CreateDropdown(detail, 190, ns.CategoryMenu(r.state, RefreshLog))
 	r.category:SetPoint("RIGHT", r.order, "LEFT", -8, 0)
-	r.people = ns.CreatePeopleList(detail, 206, function(item) return item.foe and Color(Look.AGAINST, "opponent") or "" end,
+	r.people = ns.CreatePeopleList(detail, 206, function(item) return item.foe and Color(Look.AGAINST, "enemy") or "" end,
 		function() return false end, function(item) ns.OpenPerson(item.id) end)
 	r.people:SetPoint("TOPLEFT", r.bar, "BOTTOMLEFT", 0, -7)
 	r.people:SetPoint("BOTTOMRIGHT", detail, "BOTTOMLEFT", 206, 4)

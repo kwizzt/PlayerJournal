@@ -1,0 +1,45 @@
+-- The Options page: opens over the tab, goes back to it, and every option works and keeps its value.
+local n = 0
+local function eq(a, b, what) n = n + 1 if a ~= b then error(("FAIL %s: got %s, want %s"):format(what, tostring(a), tostring(b)), 2) end end
+local function has(text, part, what) n = n + 1 if not text:find(part, 1, true) then error(("FAIL %s: no %q in: %s"):format(what, part, text), 2) end end
+local function Boot(login) W.events, W.timers = {}, {} Load("", FILES, SRC) Fire("PLAYER_LOGIN") Fire("PLAYER_ENTERING_WORLD", login, not login) Advance(3) end
+local function Click(b) if not b.IsEnabled or b:IsEnabled() then b.__scripts.OnClick(b, "LeftButton") end end
+W.units.player = {"Hero", "Bright", "Player-1-ME", "PRIEST", "Human", "Alliance", 24}
+W.units.target = {"Roland", "Ironvale", "Player-1-A", "WARRIOR", "Human", "Alliance", 24}
+local selected PanelTemplates_SetTab = function(_, i) selected = i end
+
+Boot(true) local ui = NS.ui PlayerJournal_Toggle() local page = ui.options
+local function Shown() local out for i, p in ipairs(ui.pages) do if p:IsShown() then eq(out, nil, "one page at a time") out = i end end return out end
+eq(page:IsShown(), false, "closed at first") eq(Shown(), 1, "on People")
+
+-- In and out: the gear, the button, a tab, and closing the window.
+Click(ui.gear) eq(page:IsShown(), true, "the gear opens it") eq(Shown(), nil, "in place of the tab") eq(selected, 0, "no tab is lit") eq(page.back.text.__text, "Back to People", "says where back is")
+ui.gear.__scripts.OnEnter(ui.gear) eq(GameTooltip.lines[1], "Back to People", "so does the gear") Click(ui.gear) eq(page:IsShown(), false, "the gear closes it") eq(Shown(), 1, "back on People") eq(selected, 1, "lit again")
+ui.gear.__scripts.OnEnter(ui.gear) eq(GameTooltip.lines[1], "Options", "the gear's name")
+for i, tab in ipairs(ui.frame.Tabs) do Click(tab) Advance(1) Click(ui.gear) eq(page.back.text.__text, "Back to " .. tab.__text, "from each tab") Click(page.back) Advance(1) eq(Shown(), i, "and back to it") eq(selected, i, "lit") end
+Click(ui.frame.Tabs[3]) Click(ui.gear) Click(ui.frame.Tabs[3]) eq(Shown(), 3, "the tab it came from works too") Click(ui.gear) Click(ui.frame.Tabs[2]) eq(Shown(), 2, "and any other") eq(page:IsShown(), false, "closed by it")
+Click(ui.gear) PlayerJournal_Toggle() PlayerJournal_Toggle() eq(page:IsShown(), false, "the journal opens on its tab") eq(Shown(), 2, "the last one")
+Click(ui.frame.Tabs[2]) Advance(1) local filled = 0 local fill = ui.search.list.Fill ui.search.list.Fill = function(...) filled = filled + 1 return fill(...) end Click(ui.gear) eq(ui.gear.lit:IsShown(), true, "the gear is lit") Click(page.back) Advance(1) eq(filled, 0, "the results stay where they were scrolled to") eq(ui.gear.lit:IsShown(), false, "and dark") Click(ui.frame.Tabs[1]) Click(ui.frame.Tabs[2]) Advance(1) eq(filled, 1, "another tab still brings it up to date")
+-- What opens a profile leaves the page, also the key for the person already open.
+local id = NS.Snapshot("target", "target") NS.OpenPerson(id) Click(ui.gear) NS.PersonChanged() PlayerJournal_OpenTarget() eq(ui.frame:IsShown(), true, "the key does not close it") eq(page:IsShown(), false, "it leaves the options") eq(Shown(), 1, "for the profile") eq(ui.personId, id, "of them")
+Click(ui.gear) Click(page.back) eq(ui.personId, id, "the profile is still open") Click(ui.gear) NS.OpenPerson(id) eq(Shown(), 1, "a link too")
+
+-- Every option of the saved data has a row and works; nothing else changes with it.
+local settings, on = NS.db.settings, {} for k, v in pairs(settings) do if type(v) == "boolean" and k ~= "meterHint" then on[k] = v end end
+Click(ui.gear) local rows = 0
+for key, row in pairs(page.rows) do rows = rows + 1 eq(type(on[key]), "boolean", key .. " exists") eq(row.box:GetChecked(), on[key], key .. " shows its state") assert(#row.label.__text > 5 and #row.text.__text > 10)
+ Click(row) eq(settings[key], not on[key], key .. " switches") eq(row.box:GetChecked(), not on[key], key .. " is seen") for k, v in pairs(on) do if k ~= key then eq(settings[k], v, k .. " untouched by " .. key) end end Click(row) eq(settings[key], on[key], key .. " and back") end
+local all = 0 for _ in pairs(on) do all = all + 1 end eq(rows, all, "all of them are there") eq(rows, 17, "seventeen")
+
+-- The sound needs the warning: gray without it, and its own value stays.
+local sound = page.rows.warnSound Click(page.rows.warn) eq(sound:IsEnabled(), false, "gray") eq(sound.box:IsEnabled(), false, "its box too") eq(sound.box:GetChecked(), true, "still ticked") has(sound.text.__text, "which is off", "says why") Click(sound) eq(settings.warnSound, true, "no click") Click(page.rows.warn) eq(sound:IsEnabled(), true, "usable again") has(sound.text.__text, "Played once", "its own words")
+-- The debug switch starts and stops it.
+Click(page.rows.debug) eq(NS.debugPanel:IsShown(), true, "the panel opens") eq(ui.debugButton:IsShown(), true, "and its button") Click(page.rows.debug) eq(NS.db.debug, nil, "the log is gone")
+-- Automatic tags are gone from the list on the way back.
+W.friends = {{name = "Roland Ironvale", guid = "Player-1-A"}} C_FriendList.ShowFriends() Advance(3) eq(NS.TagOf(id), "friend", "tagged by itself") local signs = 0 Click(page.back) Advance(1) for _, r in ipairs(ui.peopleList.__rows) do for _, part in ipairs(r.__kids) do if tostring(part.__text):find("groupfinder-icon-friend", 1, true) then signs = signs + 1 end end end eq(signs, 1, "with its sign") Click(ui.gear) Click(page.rows.autoTag) Click(page.back) Advance(1) for _, r in ipairs(ui.peopleList.__rows) do for _, part in ipairs(r.__kids) do eq(tostring(part.__text):find("groupfinder-icon-friend", 1, true), nil, "no sign in the list") end end
+-- Choices last, also ones from before the page.
+settings.nearby, settings.recap = true, false Boot(false) PlayerJournal_Toggle() Click(NS.ui.gear) eq(NS.ui.options.rows.nearby.box:GetChecked(), true, "kept on") eq(NS.ui.options.rows.recap.box:GetChecked(), false, "kept off") eq(NS.ui.options.rows.autoTag.box:GetChecked(), false, "kept off too")
+-- A font so wide that the texts would leave the window: the groups shrink to fit.
+do local p = NS.ui.options local holder = p.rows.warn.__parent.__parent eq(holder.__scale <= 1, true, "never larger")
+ for _, row in pairs(p.rows) do row.text.GetStringHeight = function() return 60 end end p:Refresh() eq(holder.__scale < 0.8, true, "smaller") for _, key in ipairs({"debug", "thanks"}) do local _, last = p.rows[key], p.rows[key].__parent eq(last.__h * holder.__scale < 515, true, "fits") end end
+print(n .. " checks passed (options page)")

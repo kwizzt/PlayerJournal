@@ -11,6 +11,7 @@ local function Zone(z) W.zone = z Fire("ZONE_CHANGED_NEW_AREA") Advance(3) end
 W.units.player = {"Hero", "Bright", "Player-1-ME", "MAGE", "Human", "Alliance", 26}
 Load("", FILES, SRC) Fire("PLAYER_LOGIN") Fire("PLAYER_ENTERING_WORLD", true, false) Advance(5)
 
+Advance(5) has(W.prints[1], "/pj", "a new journal says how to open it")
 -- Empty pages say what they are for.
 PlayerJournal_Toggle() Advance(1) local ui = NS.ui
 has(ui.personNone.__text, "Your journal is empty", "People") Click(ui.frame.Tabs[3]) eq(ui.runs.none:IsShown(), true, "Shared runs") ui.frame:Hide()
@@ -45,4 +46,7 @@ local who = NS.BestKnown(run, run.players) local fresh = {} for _, d in ipairs(w
 Chat("SAY", "want |cff1eff00|Hitem:7721:0:0|h[Hand of Righteousness]|h|r?", "Anna Test", "Player-1-Anna") Advance(5)
 local function Found(word) local got NS.Search({text = word, limit = 10}, "test", function(rows) got = #rows end) Advance(5) return got end
 eq(Found("hand of"), 1, "the name") eq(Found("7721"), 0, "not the number") eq(Found("hitem"), 0, "not the code")
+-- Capitals with accents, and in Cyrillic.
+eq(NS.Lower("ÄRGER Élan Ночь ПРИВЕТ Ёж ß×"), "ärger élan ночь привет ёж ß×", "small letters") Chat("SAY", "So ein Ärger", "Anna Test", "Player-1-Anna") Advance(5) eq(Found("ärger"), 1, "found") eq(Found("ÄRGER"), 1, "either way")
+W.prints = {} SlashCmdList.PLAYERJOURNAL("help") eq(#W.prints, 2, "help")
 print(n .. " checks passed (improvement rounds)")

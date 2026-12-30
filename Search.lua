@@ -48,7 +48,11 @@ ns.Newest, ns.Oldest = Newest, Oldest
 local function Prepare(q)
 	local db = ns.db
 	local f = { from = q.from, to = q.to }
-	if q.text and q.text ~= "" then f.text = q.text:lower() end
+	if q.text and q.text ~= "" then 
+		f.text = ns.Lower(q.text)
+		-- Texts are compared the fast way unless the word needs more.
+		f.lower = f.text:find("[\128-\255]") and ns.Lower or string.lower
+	end
 	if q.kinds then
 		f.kinds = {}
 		for c in q.kinds:gmatch(".") do f.kinds[c] = true end
@@ -60,11 +64,11 @@ local function Prepare(q)
 		f.players = { [q.playerId] = true }
 		f.tag = ";p" .. q.playerId .. ";"
 	elseif q.player and q.player ~= "" then
-		local low = q.player:lower()
+		local low = ns.Lower(q.player)
 		f.players = {}
 		local only
 		for id, p in pairs(db.players) do
-			if p.name:lower():find(low, 1, true) then
+			if ns.Lower(p.name):find(low, 1, true) then
 				f.players[id] = true
 				only = only == nil and id or false
 			end
@@ -95,8 +99,8 @@ local function Readable(text)
 	return (text:gsub("|H.-|h(.-)|h", "%1"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn.-:", ""):gsub("|r", ""))
 end
 
-local function Has(text, word)
-	return text:lower():find(word, 1, true) and (not text:find("|", 1, true) or Readable(text):lower():find(word, 1, true))
+local function HasWord(f, text)
+	return f.lower(text):find(f.text, 1, true) and (not text:find("|", 1, true) or f.lower(Readable(text)):find(f.text, 1, true))
 end
 
 local function Test(f, row, n)
@@ -109,7 +113,7 @@ local function Test(f, row, n)
 	if f.to and t >= f.to then return nil end
 	if f.places and not f.places[z] then return nil end
 	if f.runs and not f.runs[r] then return nil end
-	if f.text and not Has(text, f.text) then return nil end
+	if f.text and not HasWord(f, text) then return nil end
 	return { t = t, p = p, k = k, l = l, z = z, r = r, c = c, xy = xy, text = text, n = n }
 end
 
@@ -147,7 +151,7 @@ function ns.Search(q, slot, done)
 			local skip = (f.tag and not chunk:find(f.tag, 1, true))
 				or (f.from and db.chunkTo[i] < f.from)
 				or (f.to and db.chunkFrom[i] >= f.to)
-				or (f.text and not chunk:lower():find(f.text, 1, true))
+				or (f.text and not f.lower(chunk):find(f.text, 1, true))
 			if not skip then
 				local n = i * ns.CHUNK
 				for row in chunk:gmatch("[^\n]+") do
@@ -235,7 +239,7 @@ end
 
 function ns.CurrentSort() return ns.ChosenSort(ns.SORTS, "sort") end
 
-local function Has(value, text) return value ~= nil and value:lower():find(text, 1, true) ~= nil end
+local function Has(value, text) return value ~= nil and ns.Lower(value):find(text, 1, true) ~= nil end
 
 -- Whether `text`, in small letters, is in someone's name, note, guild, class or labels.
 local function Matches(p, text)
@@ -255,7 +259,7 @@ function ns.ListPlayers(text, mark, label, only)
 	local players = ns.db.players
 	local out, value = {}, {}
 	local key = ns.CurrentSort().key
-	text = text and text ~= "" and text:lower() or nil
+	text = text and text ~= "" and ns.Lower(text) or nil
 	for id, p in pairs(players) do
 		if (not mark or ns.HasMark(id, mark)) and (not label or p.labels and p.labels[label])
 			and (not only or only[id]) and (not text or Matches(p, text)) then

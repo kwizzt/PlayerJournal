@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.10.0-test8, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.0-test10, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -6,6 +6,7 @@ COMMANDS
   /pj target    open the player you target, or point at
   /pj meter     turn on the game's damage meter (see PVP)
   /pj status    counts, and whether the game is hiding chat right now
+  /pj help      the commands, in chat
   /pj debug     open or close the debug panel, once it is turned on (see DEBUG PANEL)
 
 KEYS
@@ -14,12 +15,18 @@ KEYS
   player you target, or else the one under your mouse, and creates their profile
   if needed. Press it again to close the journal.
 
+OPTIONS
+  The gear at the top right of the window opens the Options page. Every option has a
+  line that says what it does. Click anywhere on it to turn it on or off. The button
+  at the top right of the page, the gear and any tab take you back. The options are the
+  same for all your characters. Turning one off deletes nothing you have saved about people.
+
 WHO GETS A PROFILE
   Anyone who talks near you, whispers you, joins your group, shares your
   battleground, trades, duels or exchanges mail with you, or whom you target. Also
   strangers who buff or revive you, or whom you buff.
   Both factions. Seeing someone in General chat does not create a profile.
-  "Options", the gear at the top right of the window, changes this.
+  Options changes this.
 
 LOOT
   Items your group members and you pick up in a dungeon, raid or group are saved,
@@ -65,7 +72,8 @@ LABELS
 HOVERING AND GROUPS
   Hover over a player who is in your journal, and the game's tooltip also shows
   their tag, the start of your note, your history together, when you met and where
-  you last saw them. What is from Player Journal stands between the gold lines.
+  you last saw them. For a whisper, mail, or guild or General chat it says "last heard
+  from", without a place. What is from Player Journal stands between the gold lines.
   When someone tagged Avoid or Kill on Sight is in your group, a box, a chat line
   and a sound tell you, once per group. Click the name in chat to open the profile.
   With Total RP 3 the hover info is in its tooltip when that one replaces the game's.
@@ -135,7 +143,8 @@ JOURNEY
 AFTER A RUN
   When a battleground ends or you leave a dungeon or raid, a small box offers to
   show who was there. It goes away after a minute. The same page is on the Shared
-  runs tab for every past run. "Options" turns the box off.
+  runs tab for every past run. In a battleground "new" means you had never met them,
+  and "met before" that you had, but not in a run. "Options" turns the box off.
 
 GUILDS
   The Guilds tab lists every guild you met someone from. Search by name, show one
@@ -151,12 +160,13 @@ STATS
   the one you are playing. "Messages" are the lines, whispers, emotes and mail you
   have from or to someone. A group and the dungeon it did count as one run in "You
   ran with most", but both are in the total of shared runs. People you delete are
-  no longer counted. "Buffs with nothing back" is out of all buffs you gave to people
-  outside your group of which the journal knows how they ended. For one character, a person was met when that character first
-  had something with them.
+  no longer counted. "Buffs unanswered" is out of all buffs you gave to people
+  outside your group of which the journal knows how they ended. For one character, a
+  person was met when that character first had something with them.
 
 NOTES
   Click the note to write; it opens to its full size. Enter starts a new line.
+  Closed, it shows two lines. "Read all" next to it means there is more.
   It is saved when you leave the box, up to 4,000 characters.
 
 WHAT IS NEVER SAVED
@@ -195,6 +205,7 @@ SAVED DATA (for a later backup, sync or website tool)
                   fav, tag (friend, avoid, kos, or none = no automatic tag),
                   why = what the profile was made for (chat, whisper, target...),
                   first, last (unix time), firstPlace, lastPlace (place ids),
+                  far = last heard from, not seen (then no lastPlace),
                   prev, prevPlace = last seen before the latest visit,
                   levels = { time, level, time, level, ... }, met = "crossed paths"
                   entries, visits = times met (all until you were apart for half

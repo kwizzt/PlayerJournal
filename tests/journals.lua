@@ -46,7 +46,7 @@ if JOURNAL == "year" then
  local own = {[true] = {1, 2, 4, 5, 7, 8, 10, 11, 13, 14}, [false] = {}}
  for t = 1, 430 do local start = NOW - 330 * DAY + math.floor(t * 330 * DAY / 432) + R(20000) local kind = t % 5 == 0 and "bg" or t % 5 < 3 and "dungeon" or "group" if t % 71 == 0 then kind = "raid" end
   local d = DUNGEONS[math.min(#DUNGEONS, math.floor(t / 70) + R(2))] local run = {kind = kind, char = t % 6 == 0 and 2 or 1, start = start, stop = start + 900 + R(5000), players = {}, foes = {}, bosses = {}, place = kind == "group" and R(world) or kind == "bg" and wsg or d[3]}
-  if kind == "dungeon" or kind == "raid" then run.name, run.diff = kind == "raid" and "Zul'Gurub" or d[1], "Normal" for i = 1, math.min(#d[2], R(6)) do run.bosses[i] = d[2][i] end elseif kind == "bg" then run.name, run.result = "Warsong Gulch", Pick({"Won", "Lost"}) end
+  if kind == "dungeon" or kind == "raid" then run.name, run.diff = kind == "raid" and "Zul'Gurub" or d[1], "Normal" if kind == "raid" then run.bosses = {"High Priest Venoxis", "High Priestess Jeklik", "High Priestess Mar'li", "Bloodlord Mandokir", "High Priest Thekal", "High Priestess Arlokk", "Jin'do the Hexxer", "Hakkar"} else for i = 1, math.min(#d[2], R(6)) do run.bosses[i] = d[2][i] end end elseif kind == "bg" then run.name, run.result = "Warsong Gulch", Pick({"Won", "Lost"}) end
   local has = {} local function Join(list, id) if not has[id] then has[id] = true list[#list + 1] = id end end
   for _ = 1, kind == "bg" and 2 or kind == "raid" and 6 or 1 + R(2) do Join(run.players, Pick(own[true])) end
   for _ = 1, kind == "bg" and 7 or kind == "raid" and 14 or R(3) - 1 do local i = R(6000) if i % 3 == 0 then i = i - 1 end Join(run.players, i) end
@@ -102,7 +102,7 @@ function S.people_card() S.friend() Settle() ui().labelRow.add.__scripts.OnClick
 function S.people_tip() S.friend() Settle() Point(ui().banner.buffs) end
 function S.people_entry_tip() S.friend() Settle() for _, r in ipairs(ui().timeline.__rows) do if not r.data.head and r.data.k ~= "R" then return Point(r) end end end
 function S.people_crowd() local set = {} for i = 1, 12 do set[i] = true end NS.OpenPeople(set) end
-function S.options() S.people() Settle() for _, k in ipairs(ui().frame.TitleContainer.__kids) do if rawget(k, "__tpl") == "UIPanelIconDropdownButtonTemplate" then MENU = k end end end
+function S.options() S.people() Settle() ui().gear.__scripts.OnClick(ui().gear) end
 function S.search() NS.OpenTab(NS.TAB.search) end
 function S.search_word() S.search() ui().search.text:SetText("healer") end
 function S.search_none() S.search() ui().search.text:SetText("xyzzy") end
@@ -136,7 +136,7 @@ function S.chat() W.prints = {} local p, q = NS.db.players[1], NS.db.players[2] 
  Chat("WHISPER", "up for Uldaman tonight?", p.name, p.guid) Advance(1) W.group, W.members = true, 3 W.units.party1, W.units.party2 = {"Bartholomew", "Stormwhisper", q.guid, q.class, q.race, q.faction, q.level, q.guild}, {"Pip", "Quickfoot", NS.db.players[4].guid, "HUNTER", "Dwarf", "Alliance", 38} Fire("GROUP_ROSTER_UPDATE") Advance(3)
  local icon = NS.Look.Icon("journal", 13) .. " " local out = {"|cffff80ff" .. icon .. "[" .. p.name .. "] whispers: up for Uldaman tonight?|r", unpack(W.prints)} return ChatWindow(out) end
 function S.status() W.prints = {} SlashCmdList.PLAYERJOURNAL("status") return ChatWindow(W.prints) end
-function S.chat_first() return ChatWindow(#W.prints > 0 and W.prints or {"(the journal prints nothing when it is new)"}) end
+function S.chat_first() Settle() return ChatWindow(#W.prints > 0 and W.prints or {"(the journal prints nothing when it is new)"}) end
 function Scene(name) MENU, TIP = nil, nil local shown = S[name]() Settle() return shown end
 PAGES = {empty = "people options search runs guilds stats status chat_first", day = "people once_met search runs guilds guild_history stats",
  year = "people people_nobody friend friend_note friend_oldest friend_nothing long_name hunted avoided unknown once people_none people_mark people_mark_none people_label people_sort people_card people_tip people_entry_tip people_crowd options search search_word search_none search_kind search_place search_loot runs run_who run_log run_bg run_bg_log run_raid run_group run_card guilds guild_history guild_enemy guild_enemy_members guild_none stats stats_mine hover_friend hover_enemy hover_avoid hover_stranger warning recap thanks chat status"}

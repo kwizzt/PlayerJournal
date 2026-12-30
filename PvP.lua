@@ -389,6 +389,9 @@ ns.On("PLAYER_REGEN_ENABLED", ns.Throttle(AFTER_FIGHT, ReadFights))
 
 ns.On("PLAYER_LOGIN", function()
 	local s = ns.db.settings
+	if not next(ns.db.players) then
+		C_Timer.After(6, function() ns.Print("Your journal is ready and writes by itself. Type |cffffd100/pj|r to open it.") end)
+	end
 	if C_DamageMeter and not ns.MeterOn() and not s.meterHint then
 		s.meterHint = true
 		C_Timer.After(8, function()
