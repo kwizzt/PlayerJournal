@@ -33,7 +33,7 @@ local CHAT = {
 local KEEP_CHANNEL = { [0] = true, [1] = true, [22] = true } -- custom, General, LocalDefense
 
 -- Kinds of chat that reach you from anywhere.
-local FROM_AFAR = { w = true, W = true, g = true, c = true }
+local FROM_AFAR = { w = true, W = true, g = true, c = true, p = true, r = true, i = true }
 
 -- Battle.net names are placeholders that mean nothing once saved, so these
 -- whispers are filed under the character the friend is playing.
@@ -93,7 +93,8 @@ end
 local function OnChat(event, text, name, _, _, _, _, zoneChannel, _, channel, _, line, guid, bnID)
 	local rule = CHAT[event]
 	if event == "CHAT_MSG_CHANNEL" then
-		if not KEEP_CHANNEL[Plain(zoneChannel) or 0] then return end
+		-- A hidden number could be that of Trade.
+		if isSecret(zoneChannel) or not KEEP_CHANNEL[zoneChannel or 0] then return end
 		channel = Plain(channel)
 	else
 		channel = nil

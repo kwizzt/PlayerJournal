@@ -359,7 +359,7 @@ end
 
 local TILES = {
 	{ "people", "people met" }, { "messages", "messages kept" }, { "runs", "shared runs" },
-	{ "kills", "players you killed" }, { "deaths", "times killed by players" },
+	{ "kills", "times you killed players" }, { "deaths", "times killed by players" },
 	{ "unanswered", "buffs unanswered" },
 }
 

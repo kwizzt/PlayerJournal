@@ -46,6 +46,11 @@ function ns.CreateScrollList(parent, extent, build, init, onClick, onEnter)
 	function box:Fill(items, keep)
 		self:SetDataProvider(CreateDataProvider(items), keep and ScrollBoxConstants.RetainScrollPosition or nil)
 	end
+	-- What a search or a choice called `key` found. The same again leaves the list where it was.
+	function box:FillFor(key, items)
+		self:Fill(items, key == self.key)
+		self.key = key
+	end
 	return box
 end
 
@@ -57,8 +62,8 @@ local KIND = {
 	p = { "Party", "aaaaff" }, r = { "Raid", "ff7f00" }, i = { "Instance", "ff7f00" }, g = { "Guild", "40ff40" },
 	c = { "Channel", "ffc0c0" }, m = { "Mail from", "ffd100" }, M = { "Mail to", "ffd100" },
 	t = { "Trade", "80d0ff" }, d = { "Duel", "ff6060" }, l = { "Loot", "e6cc80" }, x = { "Crossed paths", "999999" },
-	k = { "You killed", "60ff60" }, K = { "Your group killed", "a0e0a0" }, v = { "Killed by", "ff3030" },
-	V = { "Killed group", "ff5050" }, a = { "Attacked by", "ff9060" }, h = { "Hidden", "888888" },
+	k = { "You killed", "60ff60" }, K = { "Your group killed", "a0e0a0" }, v = { "Killed you", "ff3030" },
+	V = { "Killed your group", "ff5050" }, a = { "Attacked you", "ff9060" }, h = { "Hidden", "888888" },
 	L = { "Level up", "ffd100" }, D = { "You died", "ff3030" },
 	b = { "Buffed you", "9be28a" }, B = { "You buffed", "8fd0e8" }, u = { "Revived you", "9be28a" },
 }
@@ -209,6 +214,7 @@ local function EntryTooltip(row, e)
 	if e.head or e.note then return end
 	GameTooltip:SetOwner(row, "ANCHOR_TOPLEFT")
 	if e.k == "R" then RunTooltip(e.run) else MessageTooltip(e) end
+	if row.name and row.name:IsTruncated() then GameTooltip:AddLine(row.name:GetText()) end
 	GameTooltip:Show()
 end
 

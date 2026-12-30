@@ -49,4 +49,17 @@ eq(Found("hand of"), 1, "the name") eq(Found("7721"), 0, "not the number") eq(Fo
 -- Capitals with accents, and in Cyrillic.
 eq(NS.Lower("ÄRGER Élan Ночь ПРИВЕТ Ёж ß×"), "ärger élan ночь привет ёж ß×", "small letters") Chat("SAY", "So ein Ärger", "Anna Test", "Player-1-Anna") Advance(5) eq(Found("ärger"), 1, "found") eq(Found("ÄRGER"), 1, "either way")
 W.prints = {} SlashCmdList.PLAYERJOURNAL("help") eq(#W.prints, 2, "help")
+-- A member of your group who is elsewhere was not seen where you are.
+W.units.party1 = Unit("Carl") W.group, W.members, W.faraway = true, 2, {party1 = true} Fire("GROUP_ROSTER_UPDATE") Advance(3) local carl = P("Carl Test") eq(carl.far, true, "far away") W.faraway = nil Advance(301) eq(carl.far, nil, "seen while you play together") eq(carl.last > W.now - 300, true, "just now")
+W.units.party1 = nil W.group, W.members = false, 0 Fire("GROUP_ROSTER_UPDATE") Advance(3)
+-- Lists stay where they were when the question is the same.
+ui = NS.ui if not ui.frame:IsShown() then PlayerJournal_Toggle() end Click(ui.frame.Tabs[2]) local kept local fill = ui.search.list.Fill ui.search.list.Fill = function(s, items, keep) kept = keep return fill(s, items, keep) end
+NS.RefreshSearch() Advance(1) eq(kept, true, "the same search stays") ui.search.text:SetText("hello") Advance(1) eq(kept, false, "a new one starts at the top")
+eq(NS.IsThanks("need tanks for Deadmines"), false, "no thank-you")
+-- A hidden channel number may be Trade.
+local before = NS.CountEntries() Chat("CHANNEL", "wts", "Anna Test", "Player-1-Anna", Secret(), "Trade") Advance(5) eq(NS.CountEntries(), before, "not kept")
+-- Mail of someone you deleted does not bring them back; a new mail does.
+W.inbox = {{nil, nil, "Mail Er", "Hi", 0, 0, 20, nil, false, false, false, true, false, body = "Hello"}} InboxFrame.openMailID = 0 InboxFrame:Show() Fire("MAIL_INBOX_UPDATE") Advance(1)
+local _, er = P("Mail Er") eq(er ~= nil, true, "a profile") NS.DeletePlayer(er) Fire("MAIL_INBOX_UPDATE") Advance(1) eq(NS.FindPlayer("Mail Er"), nil, "stays gone")
+table.insert(W.inbox, 1, {nil, nil, "Mail Er", "Again", 0, 0, 30, nil, false, false, false, true, false}) Fire("MAIL_INBOX_UPDATE") Advance(1) eq(NS.FindPlayer("Mail Er") ~= nil, true, "back with a new mail")
 print(n .. " checks passed (improvement rounds)")

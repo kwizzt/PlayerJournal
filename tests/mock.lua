@@ -162,7 +162,9 @@ UnitLevel = function(u) return U(u)[7] end
 UnitIsEnemy = function(a, b) return U(a) ~= nil and U(b) ~= nil and U(a)[6] ~= U(b)[6] end
 UnitIsDeadOrGhost = function() return W.dead or false end
 UnitIsFeignDeath = function() return false end
-UnitIsVisible = function() return true end
+UnitIsVisible = function(u) return not (W.faraway and W.faraway[u]) end
+function tostringall(...) local out = {} for i = 1, select("#", ...) do out[i] = tostring((select(i, ...))) end return unpack(out) end
+function strjoin(sep, ...) return table.concat({...}, sep) end
 GetGuildInfo = function(u) return U(u)[8] end
 UnitTokenFromGUID = function(g) for k, x in pairs(W.units) do if x[3] == g then return k end end end
 GetPlayerInfoByGUID = function(g) local x = W.known and W.known[g] if x then return x[4], x[4], x[5], x.raceKey or x[5], x.sex or 2, x[1], "", x[7] end end

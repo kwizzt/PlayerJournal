@@ -37,10 +37,10 @@ PVP
   Group killed    killing blows by a group member, with their name, and honorable
                   kills where the game does not say who landed the blow. In
                   battlegrounds your own kills can end up here too.
-  Killed by       the player who landed the killing blow on you.
-  Killed group    the player who landed the killing blow on a group member. Read
-                  after the fight, and only while the damage meter is on.
-  Attacked by     players who damaged you, read after the fight. If you survive
+  Killed you      the player who landed the killing blow on you.
+  Killed your     the player who landed the killing blow on a group member. Read
+  group           after the fight, and only while the damage meter is on.
+  Attacked you    players who damaged you, read after the fight. If you survive
                   this needs the game's own damage meter to be on.
   Not possible: attacks that never hurt you, and kills by your group that the
   game does not report to you, such as far away ones.
@@ -72,7 +72,7 @@ LABELS
 HOVERING AND GROUPS
   Hover over a player who is in your journal, and the game's tooltip also shows
   their tag, the start of your note, your history together, when you met and where
-  you last saw them. For a whisper, mail, or guild or General chat it says "last heard
+  you last saw them. For a whisper, guild or General chat it says "last heard
   from", without a place. What is from Player Journal stands between the gold lines.
   When someone tagged Avoid or Kill on Sight is in your group, a box, a chat line
   and a sound tell you, once per group. Click the name in chat to open the profile.

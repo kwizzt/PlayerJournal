@@ -37,11 +37,14 @@ function ns.WhoIs(unit)
 	return ns.CanonName(UnitName(unit)) or ns.CanonName(UnitNameUnmodified(unit)), Plain(UnitGUID(unit))
 end
 
+-- Group members have a unit wherever they are.
+local function IsFar(unit) return Plain(UnitIsVisible(unit)) == false end
+
 -- `why` nil means: only if this player already has a profile.
 function ns.Snapshot(unit, why)
 	local name, guid = ns.WhoIs(unit)
 	local id = ns.GetPlayer(name, guid, why)
-	if id then ns.Touch(id, UnitDetails(unit)) end
+	if id then ns.Touch(id, UnitDetails(unit), IsFar(unit)) end
 	return id
 end
 
@@ -88,7 +91,7 @@ local waiting = {} -- player id -> whether a second try is on its way
 function ns.RefreshPlayer(id, guid, anywhere)
 	local now = GetTime()
 	local unit = guid and Plain(UnitTokenFromGUID(guid))
-	local far = anywhere and not unit
+	local far = anywhere and (not unit or IsFar(unit))
 	if infoAt[id] and now - infoAt[id] < INFO_AGE then
 		ns.Touch(id, nil, far)
 		return

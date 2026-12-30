@@ -17,11 +17,13 @@ function ns.RefreshSearch()
 	local s = ui.search
 	local oldest = ns.db.settings.oldest.search
 	s.count:SetText("Searching...")
+	local text, player, state = s.text:GetText(), s.player:GetText(), s.state
+	local key = strjoin("/", tostringall(text, player, state.category, state.zone, state.runName, state.days, oldest))
 	ns.Search({
-		text = s.text:GetText(), player = s.player:GetText(), kinds = ns.KindsOf(s.state.category),
-		zone = s.state.zone, runName = s.state.runName, from = TimeFrom(s.state.days), oldest = oldest,
+		text = text, player = player, kinds = ns.KindsOf(state.category),
+		zone = state.zone, runName = state.runName, from = TimeFrom(state.days), oldest = oldest,
 	}, "search", function(rows, more)
-		s.list:Fill(ns.WithHeadings(rows, false, more, oldest))
+		s.list:FillFor(key, ns.WithHeadings(rows, false, more, oldest))
 		s.empty:SetShown(#rows == 0)
 		s.empty:SetText(ns.HasEntries() and ns.NothingText(true)
 			or "Nothing to search yet.\nWhat people say to you or near you is kept here, with loot, trades, duels and fights.")

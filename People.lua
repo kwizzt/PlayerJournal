@@ -78,7 +78,7 @@ local function RefreshList(keep)
 	ui.peopleCount:SetText(ns.Count(#items, "person", "people")
 		.. (ui.onlyThese and " you met before" or ui.label and " with this label" or "")
 		.. (ui.only and " marked " .. Look.MARK[ui.only].label or ""))
-	ui.peopleAll:SetShown(ui.onlyThese ~= nil or #items == 0 and filtered)
+	ui.peopleAll:SetShown(filtered)
 	for mark, b in pairs(ui.onlyButtons) do b:SetOn(ui.only == mark) end
 end
 
@@ -105,7 +105,7 @@ local function RefreshTimeline()
 	local oldest = ns.db.settings.oldest.person
 	ns.Search({ playerId = id, text = text, kinds = ns.KindsOf(category), oldest = oldest }, "person", function(rows, more)
 		if not category and text == "" then ns.MixInRuns(rows, more, oldest, ns.RunsWith(id)) end
-		ui.timeline:Fill(ns.WithHeadings(rows, false, more, oldest))
+		ui.timeline:FillFor(strjoin("/", tostringall(id, text, category, oldest)), ns.WithHeadings(rows, false, more, oldest))
 		ui.timelineEmpty:SetShown(#rows == 0)
 		ui.timelineEmpty:SetText(ns.NothingText(category or text ~= ""))
 	end)
@@ -149,7 +149,9 @@ local function RefreshBanner()
 	b.frame:Paint(p.fav and Look.GOLD or p.class and ns.ClassColor(p) or side.edge)
 	Look.SetIcon(b.star.icon, p.fav and "fav" or "favOff")
 	b.star.icon:SetDesaturated(not p.fav)
+	b.name:SetWidth(0) -- no limit, to measure it
 	b.name:SetText(ns.ColorName(id))
+	b.name:SetWidth(math.min(math.ceil(b.name:GetStringWidth()) + 1, tag and 270 or 370))
 	
 	-- Next to the name there is room for one of them; two go on the guild's line.
 	local both = tag ~= nil and p.ganker == true
@@ -323,7 +325,7 @@ local function CreateBanner(parent)
 	b.icon:SetAllPoints()
 	b.frame = Look.Border(slot, 3, 3)
 
-	b.name = b:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
+	b.name = Look.Text(b, "GameFontNormalHuge")
 	b.name:SetPoint("TOPLEFT", 84, -9)
 	b.star = CreateFrame("Button", nil, b)
 	b.star:SetSize(22, 22)

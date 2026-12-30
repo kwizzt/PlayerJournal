@@ -47,23 +47,23 @@ local FIGHTS = {
 	{ "groupKills", "your group killed them" }, { "groupDeaths", "they killed your group" }, { "attacks", "they attacked you" },
 }
 
--- "you killed them 2 times, they attacked you 1 time", or nil.
+-- "you killed them 2 times, they attacked you once", or nil.
 function ns.PvPText(p)
 	local out = {}
 	for _, fight in ipairs(FIGHTS) do
 		local n = p[fight[1]]
-		if n then out[#out + 1] = fight[2] .. " " .. ns.Count(n, "time") end
+		if n then out[#out + 1] = fight[2] .. " " .. ns.Times(n) end
 	end
 	return #out > 0 and table.concat(out, ", ") or nil
 end
 
 -- Buffs ------------------------------------------------------------------------
 
--- "buffed you 4 times, revived you 1 time", or nil.
+-- "buffed you 4 times, revived you once", or nil.
 function ns.HelpText(p)
 	local out = {}
-	if p.buffs then out[1] = "buffed you " .. ns.Count(p.buffs, "time") end
-	if p.revives then out[#out + 1] = "revived you " .. ns.Count(p.revives, "time") end
+	if p.buffs then out[1] = "buffed you " .. ns.Times(p.buffs) end
+	if p.revives then out[#out + 1] = "revived you " .. ns.Times(p.revives) end
 	return #out > 0 and table.concat(out, ", ") or nil
 end
 
@@ -83,7 +83,7 @@ end
 function ns.GaveText(p)
 	local n = ns.Gave(p)
 	if n == 0 then return nil end
-	return "You buffed them " .. ns.Count(n, "time") .. (p.unanswered and ", " .. p.unanswered .. " with " .. ns.NothingBack(p) or "")
+	return "You buffed them " .. ns.Times(n) .. (p.unanswered and ", " .. p.unanswered .. " with " .. ns.NothingBack(p) or "")
 end
 
 -- The two numbers alone, for lines of text: answered and not. nil when you gave none.

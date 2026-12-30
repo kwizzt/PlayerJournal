@@ -131,6 +131,9 @@ function ns.Count(n, one, many)
 	return ns.Number(n) .. " " .. (n == 1 and one or many or one .. "s")
 end
 
+-- "once", "2 times".
+function ns.Times(n) return n == 1 and "once" or ns.Count(n, "time") end
+
 -- The same text in small letters, also with accents and in Cyrillic, which string.lower leaves alone.
 function ns.Lower(text)
 	text = text:lower()

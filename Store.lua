@@ -448,7 +448,7 @@ function ns.DeletePlayer(id)
 	ns.ForgetPath(id)
 	for _, mails in pairs(db.mail) do
 		for i = #mails, 1, -1 do
-			if mails[i].p == id then mails[i].r = nil end
+			if mails[i].p == id then mails[i].p, mails[i].r = p.name, nil end -- so that it is not saved again
 		end
 	end
 	if byName[p.name] == id then byName[p.name] = nil end

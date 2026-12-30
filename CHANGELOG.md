@@ -19,7 +19,8 @@
 - People and Shared runs show someone, or your latest run, as soon as you open the tab. Empty tabs say what will appear there.
 - A long name is now cut before the icons beside it, so you always see someone's tags. Point at a cut name to read all of it.
 - When someone whispers you from another zone, the journal no longer says you last saw them where you were standing. It says "last heard from" instead.
-- PvP counts are now sentences, such as "you killed them 2 times, they killed you 3 times".
+- PvP counts are now sentences, such as "you killed them 2 times, they killed you 3 times". In lists, "Killed by" is now "Killed you".
+- When you come back to a tab, its lists are where you left them. This was only so for some of them.
 - In a list of runs, a group goes by the people in it: "Group with Anna, Roland".
 - After a battleground, only people you had never met before are called "new".
 - Your note on a profile shows two lines, and a gold "Read all" button when there is more. The box that warns you about someone in your group shows more of your note, and their labels.
@@ -27,6 +28,9 @@
 - Search finds capital letters with accents and in Cyrillic when you type them small, and no longer finds the hidden code of item links.
 - `/pj help` lists the commands, and a new journal says in chat how to open it.
 - Fixed: "[Show them]" in chat, for people you met before, showed nobody once you had left the raid or battleground.
+- Fixed: people in your group could be "last seen" where you were while they were somewhere else, and long quiet groups did not count as seeing them.
+- Fixed: mail from someone whose profile you deleted brought the profile back while it was still in your mailbox.
+- Fixed: "need tanks" counted as a thank-you.
 - Fixed: renaming a label to nothing deleted it.
 - New under Options, off by default: a debug panel for finding bugs in Player Journal. It shows what `/pj status` says, a log of recent events and errors, and a report to copy. The report leaves out chat and the names of people in your journal, but read it before you share it: the text of an error can still hold a name.
 - Other addons can now read the people in your journal and add a tab to its window.

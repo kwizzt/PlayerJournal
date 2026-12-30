@@ -8,7 +8,7 @@ local Color = Look.Color
 
 -- Whole words in small letters, and beginnings of words, in the languages of the game.
 local WORDS, STARTS = {}, { "thank", "thanx", "thx", "obrigad", "bedank", "appreciat", "agrade", "te\197\159ekk" }
-for word in ([[ty tyy tyyy tyvm tysm tyty tks tnx thnx thnks tanks cheers danke dankesch\195\182n dank merci
+for word in ([[ty tyy tyyy tyvm tysm tyty tks tnx thnx thnks cheers danke dankesch\195\182n dank merci
 	mci gracias grax grazie grz obg vlw valeu tack takk bedankt dzieki dzi\196\153ki dzi\196\153kuj\196\153
 	sa\196\159ol spasibo arigato kiitos 3q]]):gsub("\\(%d+)", function(n) return string.char(n) end):gmatch("%S+") do
 	WORDS[word] = true

@@ -172,7 +172,7 @@ eq(P(ROLAND).unanswered, nil, "and not judged yet")
 Advance(125)
 eq(P(ROLAND).unanswered, 1, "no answer in two minutes")
 has(RowOf(ROLAND, "B-"), "Fortitude (no emote or thanks back)", "a warrior has no buff to give")
-eq(NS.GaveText(P(ROLAND)), "You buffed them 1 time, 1 with no emote or thanks back", "in words")
+eq(NS.GaveText(P(ROLAND)), "You buffed them once, 1 with no emote or thanks back", "in words")
 -- answers
 Buff(ROLAND, 21562) Chat("SAY", "ty!", "Roland Vale", "Player-1-R") Advance(125)
 eq(P(ROLAND).answered, 1, "thanks count")
@@ -232,7 +232,7 @@ eq(box():IsShown(), true, "but after")
 has(box().title:GetText(), "revived you", "it says why")
 Chat("WHISPER_INFORM", "thank you so much", "Tobin Harrow", "Player-1-T")
 eq(box():IsShown(), false, "a whisper with thanks closes it")
-eq(NS.HelpText(P(TOBIN)), "buffed you 2 times, revived you 1 time", "in words")
+eq(NS.HelpText(P(TOBIN)), "buffed you 2 times, revived you once", "in words")
 
 -- Words -----------------------------------------------------------------------
 for _, text in ipairs({"ty", "Thanks!", "thx m8", "THANK YOU", "danke dir", "merci", "gracias", "obrigado", "спасибо", "谢谢", "감사합니다", "tyvm :)"}) do eq(NS.IsThanks(text), true, text) end
@@ -243,7 +243,7 @@ SlashCmdList.PLAYERJOURNAL("status")
 has(Said("Thank-you button"), "worked 1 of 2 times", "status names the button")
 has(Said("Group finder"), "leader", "and the group finder")
 NS.OpenPerson(Id(TOBIN)) Advance(1)
-has(NS.ui.personFacts:GetText(), "Buffed you 2 times, revived you 1 time", "the profile's line")
+has(NS.ui.personFacts:GetText(), "Buffed you 2 times, revived you once", "the profile's line")
 eq(NS.ui.personFacts:GetText():find("You buffed them"), nil, "without the buffs you gave")
 local pill = NS.ui.banner.buffs
 eq(pill:IsShown(), true, "which are on a pill")

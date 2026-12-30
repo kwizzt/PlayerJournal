@@ -76,10 +76,10 @@ end
 
 -- What stands out most between you and someone in a battleground.
 local function History(p, d)
-	if p.deaths then return "killed you " .. p.deaths end
-	if p.groupDeaths then return "killed your group " .. p.groupDeaths end
-	if p.kills then return "you killed " .. p.kills end
-	if p.groupKills then return "group killed " .. p.groupKills end
+	if p.deaths then return "killed you " .. ns.Times(p.deaths) end
+	if p.groupDeaths then return "killed group " .. ns.Times(p.groupDeaths) end
+	if p.kills then return "you killed " .. ns.Times(p.kills) end
+	if p.groupKills then return "group killed " .. ns.Times(p.groupKills) end
 	if d.times > 1 then return "together " .. d.times .. " times" end
 	if d.against > 1 then return "against you " .. d.against .. " times" end
 	return d.new and "new" or "met before"
@@ -129,12 +129,13 @@ local function CreateSide(who, x, title, look)
 	name:SetText(Color(look.ink, title))
 	local count = Look.Text(bar, "GameFontHighlightSmall")
 	count:SetPoint("RIGHT", -10, 0)
-	s.list = ns.CreateScrollList(s, SHORT, BuildShort, InitShort, function(d) ns.OpenPerson(d.id) end)
+	s.list = ns.CreateScrollList(s, SHORT, BuildShort, InitShort, function(d) ns.OpenPerson(d.id) end,
+		function(row) Look.ShowCut(row, row.name, row.sub) end)
 	s.list:SetPoint("TOPLEFT", 0, -26)
 	s.list:SetPoint("BOTTOMRIGHT", -20, 0)
 	function s:SetPeople(run, ids)
 		count:SetText(Color(look.ink, #ids))
-		self.list:Fill(Items(run, ids))
+		self.list:FillFor(run.start, Items(run, ids))
 	end
 	return s
 end
@@ -165,7 +166,7 @@ function ns.CreateWho(parent)
 			self.mine:SetPeople(run, run.players)
 			self.foes:SetPeople(run, run.foes)
 		else
-			self.all:Fill(Items(run, run.players))
+			self.all:FillFor(run.start, Items(run, run.players))
 		end
 	end
 

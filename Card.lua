@@ -35,8 +35,28 @@ function ns.CreateNoteBox(parent, width, height)
 	local box = CreateFrame("ScrollFrame", nil, parent, "InputScrollFrameTemplate")
 	box:SetSize(width, height)
 	box.CharCount:Hide()
-	if height < 30 and box.ScrollBar then box.ScrollBar:SetAlpha(0) end -- no room for one; the wheel still works
 	local edit = box.EditBox
+	if height < 30 then
+		if box.ScrollBar then box.ScrollBar:SetAlpha(0) end -- no room for one; the wheel still works
+		box.more = Look.Text(box, "GameFontNormal")
+		box.more:SetPoint("RIGHT", -2, 0)
+		box.more:SetText("...")
+		box.ruler = Look.Text(box, "GameFontHighlight", true) -- unseen, to tell whether the note has a second line
+		box.ruler:SetPoint("TOPLEFT")
+		box.ruler:SetWidth(width - 20)
+		box.ruler:SetAlpha(0)
+		edit:HookScript("OnEnter", function()
+			if not box.more:IsShown() then return end
+			GameTooltip:SetOwner(box, "ANCHOR_TOPLEFT")
+			GameTooltip:AddLine(edit:GetText(), 1, 1, 1, true)
+			GameTooltip:Show()
+		end)
+		edit:HookScript("OnLeave", function() GameTooltip:Hide() end)
+		edit:HookScript("OnTextChanged", function()
+			box.ruler:SetText(edit:GetText())
+			box.more:SetShown(box.ruler:GetStringHeight() > height + 1)
+		end)
+	end
 	edit.Instructions:SetText("Write a note")
 	edit:SetScript("OnEnterPressed", function() edit:ClearFocus() end)
 	ns.SetUpNote(edit, width - 20, function() return box.id end)
@@ -57,6 +77,7 @@ end
 function ns.PaintMarkButton(b, id, mark)
 	local on = ns.HasMark(id, mark)
 	b.text:SetText(Icon(mark == "fav" and not on and "favOff" or mark, 15))
+	b.text:SetAlpha(on and 1 or mark == "fav" and 0.45 or 0.8)
 	b:SetOn(on, nil, Look.MARK[mark].hex)
 end
 
@@ -217,7 +238,7 @@ local function Build()
 	card.help:SetPoint("TOPLEFT", card.new, "BOTTOMLEFT", -6, -6)
 	card.help:SetWidth(WIDTH - 24)
 	card.help:SetText("Right-click a label to rename or delete it.")
-	card.note = ns.CreateNoteBox(card, WIDTH - 36, 48)
+	card.note = ns.CreateNoteBox(card, WIDTH - 36, 41) -- three lines
 	card.note:SetPoint("TOPLEFT", card.help, "BOTTOMLEFT", 5, -14)
 
 	-- A click elsewhere in the journal closes it. Menus and questions that belong

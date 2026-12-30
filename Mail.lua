@@ -45,10 +45,12 @@ local function ScanInbox()
 		local _, _, sender, subject, money, cod, daysLeft, items, _, returned, _, canReply, isGM = GetInboxHeaderInfo(i)
 		-- Auctions, vendors and system mail cannot be replied to.
 		local name = canReply and not isGM and not returned and ns.CanonName(sender)
-		local id = name and ns.GetPlayer(name, nil, "mail")
+		subject = Plain(subject) or "(no subject)"
+		local expiry = math.floor(now + (daysLeft or 30) * 86400)
+		-- Mail that was saved with a profile you deleted since goes by the name, and stays gone.
+		local gone = name and FindMail(mails, name, subject, expiry, taken)
+		local id = name and not gone and ns.GetPlayer(name, nil, "mail")
 		if id then
-			subject = Plain(subject) or "(no subject)"
-			local expiry = math.floor(now + (daysLeft or 30) * 86400)
 			local m = FindMail(mails, id, subject, expiry, taken)
 			if not m then
 				m = { p = id, s = subject, x = expiry }

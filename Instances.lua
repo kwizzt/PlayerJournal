@@ -60,7 +60,7 @@ ns.On("PLAYER_LOGIN", function()
 		if group then group.stop = time() end
 		if instance and not instance.result then instance.stop = time() end
 		for unit in ns.GroupUnits() do
-			local id = ns.FindPlayer(ns.WhoIs(unit))
+			local id = ns.Snapshot(unit) -- also "last seen"
 			if id then ns.CountMeeting(id) end
 		end
 	end)
