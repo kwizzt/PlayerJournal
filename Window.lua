@@ -1,28 +1,8 @@
--- The journal's window, its options, and the commands and keys that open it.
+-- The journal's window, and the commands and keys that open it.
 local _, ns = ...
 local Look, ui = ns.Look, ns.ui
 
 local WIDTH, HEIGHT = 940, 600
-
-local OPTIONS = {
-	{ "targets", "Save strangers I target" },
-	{ "nearby", "Save everyone nearby (makes many profiles)" },
-	{ "general", "Keep General chat from people I already met" },
-	{ "guild", "Keep guild chat from people I already met" },
-	{ "lootAll", "Also keep grey and white loot" },
-	{ "autoTag", "Tag friends and Spy's Kill on Sight list automatically" },
-	{ "hover", "Show journal info when I hover over a player or a name in chat" },
-	{ "warn", "Warn me about marked players in my group" },
-	{ "warnSound", "Play a sound with the warning" },
-	{ "notices", "Tell me in chat when I meet someone again" },
-	{ "chatIcon", "Show a journal icon in chat before people I have a history with" },
-	{ "recap", "Offer who was there after a dungeon or battleground" },
-	{ "finder", "Show people I know in the group finder" },
-	{ "buffs", "Count buffs and revives between me and people outside my group" },
-	{ "thanks", "Offer to thank strangers who buff or revive me" },
-	{ "paths", "Save where I go, and where my party or raid goes" },
-	{ "debug", "Debug panel, for finding bugs in Player Journal" },
-}
 
 -- `refresh` brings a page up to date when it is opened, `marked` after a mark or label
 -- of someone changed while it is open.
@@ -54,13 +34,27 @@ local function LeavePage()
 	ui.runs.who:Leave()
 end
 
+-- Also leaves the options, which cover the tab that is open.
 local function ShowTab(n)
-	if ui.tab == n then return end
+	if ui.tab == n and not ui.options:IsShown() then return end
 	ui.tab = n
+	ui.options:Hide()
 	PanelTemplates_SetTab(ui.frame, n)
 	LeavePage()
 	for i, page in ipairs(ui.pages) do page:SetShown(i == n) end
 	TABS[n].refresh()
+end
+
+local function CloseOptions() ShowTab(ui.tab) end
+
+local function ToggleOptions()
+	if ui.options:IsShown() then return CloseOptions() end
+	LeavePage()
+	ui.pages[ui.tab]:Hide()
+	PanelTemplates_SetTab(ui.frame, 0) -- none, so that every tab can be clicked
+	ui.options.back.text:SetText("Back to " .. TABS[ui.tab].label)
+	ui.options:Refresh()
+	ui.options:Show()
 end
 
 -- Called after a mark or label changed, from any page.
@@ -83,7 +77,7 @@ local function ShowDebugButton()
 	if debugButton then debugButton:SetShown(on) end
 end
 
-local function SwitchDebug()
+function ns.SwitchDebug()
 	local on = not ns.db.settings.debug
 	if not on then ns.CloseDebug() end
 	ns.SetDebug(on)
@@ -91,28 +85,30 @@ local function SwitchDebug()
 	ShowDebugButton()
 end
 
-local function BuildOptions(f)
-	local options = CreateFrame("DropdownButton", nil, f.TitleContainer, "UIPanelIconDropdownButtonTemplate") -- a gear
-	options:SetupMenu(function(_, root)
-		for _, option in ipairs(OPTIONS) do
-			local key = option[1]
-			root:CreateCheckbox(option[2], function() return ns.db.settings[key] end, function()
-				if key == "debug" then return SwitchDebug() end
-				ns.db.settings[key] = not ns.db.settings[key]
-				if key == "autoTag" then ns.RefreshPeople() end
-			end)
-		end
+local function BuildGear(f)
+	local gear = CreateFrame("Button", nil, f.TitleContainer)
+	gear:SetSize(20, 20)
+	gear:SetPoint("RIGHT", -7, 0)
+	Look.SetIcon(Look.Picture(gear, 16, "CENTER"), "gear")
+	Look.Highlight(gear, 0.15)
+	gear:SetScript("OnClick", function()
+		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+		ToggleOptions()
 	end)
-	options:SetPoint("RIGHT", -9, 0)
-	Look.Tip(options, "Options")
+	Look.Tip(gear, function() return ui.options:IsShown() and ui.options.back.text:GetText() or "Options" end)
+	ui.gear = gear
 end
 
-local function BuildTab(f, i)
+local function CreatePage(f)
 	local page = CreateFrame("Frame", nil, f)
 	page:SetPoint("TOPLEFT", 16, -33)
 	page:SetPoint("BOTTOMRIGHT", -12, 10)
 	page:Hide()
-	ui.pages[i] = page
+	return page
+end
+
+local function BuildTab(f, i)
+	ui.pages[i] = CreatePage(f)
 	local tab = CreateFrame("Button", "PlayerJournalFrameTab" .. i, f, "PanelTabButtonTemplate")
 	tab:SetID(i)
 	tab:SetText(TABS[i].label)
@@ -154,7 +150,8 @@ local function Build()
 	Look.MakeWindow(f)
 	table.insert(UISpecialFrames, "PlayerJournalFrame") -- closes with Escape
 
-	BuildOptions(f)
+	BuildGear(f)
+	ns.BuildOptions(CreatePage(f), CloseOptions)
 	ShowDebugButton()
 	for i in ipairs(TABS) do BuildTab(f, i) end
 	PanelTemplates_SetNumTabs(f, #TABS)
@@ -188,7 +185,8 @@ end
 -- The entry of the player you target, or point at. Again on the same one closes it.
 function PlayerJournal_OpenTarget()
 	local id = ns.Snapshot("target", "target") or ns.Snapshot("mouseover", "target")
-	if IsOpen() and (not id or ui.tab == ns.TAB.people and ui.personId == id) then
+	local onPeople = IsOpen() and ui.tab == ns.TAB.people and not ui.options:IsShown()
+	if IsOpen() and (not id or onPeople and ui.personId == id) then
 		ui.frame:Hide()
 	elseif id then
 		ns.OpenPerson(id)

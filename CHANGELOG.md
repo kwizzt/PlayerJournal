@@ -12,9 +12,10 @@
 - It also shows how you traveled: hearthstone, teleport, portal, summoning, flight path, boat, zeppelin and the Deeprun Tram each look different. Trips from earlier test builds may only say "Portal or teleport".
 - On that map, point at a sign or a companion to see who or what it was, and click it to open the profile or the run. Drag the slider to any moment, or drag and zoom the map yourself. In a raid, people you know have a line and the others are dots.
 - If you have the addon OpenMap and play in English, the Journey tab uses its map when you zoom in, so every zone is sharp.
-- Paths are kept from this version on, so the map starts empty. An hour of play takes about 1 to 2 KB, and about 56 KB in an open world raid of 40. Paths stay on your computer, and a companion's path goes when you delete their profile. "Save where I go, and where my party or raid goes" under Options turns it off.
+- Paths are kept from this version on, so the map starts empty. An hour of play takes about 1 to 2 KB, and about 56 KB in an open world raid of 40. Paths stay on your computer, and a companion's path goes when you delete their profile. "Where you go" under Options turns it off.
 - Your level-ups and your deaths to monsters are now saved too. Find them on the Search tab under "Your level-ups and deaths".
 - The journal now saves whether someone's character is male or female, when the game shows it. Nothing in the window changes. People you already have get it when you see or hear from them again, or open their profile while the game still knows them. `/pj status` says for how many it is known.
+- Options now has its own page. The gear in the title bar opens it inside the journal, with the options in groups and a line on what each one does. Your choices stay as they were.
 - New under Options, off by default: a debug panel for finding bugs in Player Journal. It shows what `/pj status` says, a log of recent events and errors, and a report to copy. The report leaves out chat and the names of people in your journal, but read it before you share it: the text of an error can still hold a name.
 - Other addons can now read the people in your journal and add a tab to its window.
 - For those addons, the journal counts how often you met someone: everything until you were apart for half an hour is one meeting. Past meetings are counted once from what is saved.

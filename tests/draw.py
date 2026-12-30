@@ -76,7 +76,7 @@ def solve(f,memo):
     if 'm' in ys and ('t' in ys) != ('b' in ys): # a corner and a middle stretch it, and texts sit in the middle; top and bottom together win (seen in the game)
         print('STRETCHED',s[:40] if kind=='FontString' else kind); half=abs(ys['m']-(t if 't' in ys else b)); t,b=ys['m']-half,ys['m']+half
     memo[k]=(l,t,r,b); return memo[k]
-ICON={'ganker':('†','#d9a0ff'),'label':('◆','#f0dcae'),'UI-CheckBox-Check':('✓','#ffd100'),'AlertNew':('▲','#ffb84d'),'fav':('★','#ffd100'),'friend':('☻','#4fe08a'),'RaidTargetingIcon_8':('☠','#fff'),'pin':('⚑','#ffd100'),'Alliance':('♞','#8ab8ff'),'Horde':('♜','#ff6a5a'),'sortarrow':('▼','#ffd100'),'Question':('?','#ccc')}
+ICON={'ganker':('†','#d9a0ff'),'label':('◆','#f0dcae'),'UI-CheckBox-Check':('✓','#ffd100'),'AlertNew':('▲','#ffb84d'),'fav':('★','#ffd100'),'friend':('☻','#4fe08a'),'RaidTargetingIcon_8':('☠','#fff'),'pin':('⚑','#ffd100'),'Alliance':('♞','#8ab8ff'),'Horde':('♜','#ff6a5a'),'sortarrow':('▼','#ffd100'),'setting':('⚙','#d9c48a'),'Question':('?','#ccc')}
 CLASS={'mage':'#3fc7eb','warrior':'#c69b6d','priest':'#ddd','rogue':'#d8cf50','hunter':'#aad372'}
 def icon(a,s,flip=False,gray=False,inline=False):
     m=re.match('classicon-(.*)',a)
@@ -141,7 +141,8 @@ def draw(n):
         if tpl=='WowStyle1DropdownTemplate':
             ms=f.Menu(f); lab='Options' if ms[1][1].startswith('Save') else next((x[1] for x in ms.values() if len(x)>1 and x[2] is True),'')
             put(r,'background:#2a241b;border:1px solid #7a6a45;box-sizing:border-box;color:#ffd100;font:500 11px/23px Inter;padding-left:8px;overflow:hidden;white-space:nowrap;',html.escape(lab)+'<span style="position:absolute;right:6px">▾</span>')
-        if tpl=='UIPanelIconDropdownButtonTemplate': c=((r[0]+r[2])/2,(r[1]+r[3])/2); put((c[0]-8,c[1]-9,c[0]+8,c[1]+9),'color:#d9c48a;font:15px/18px DejaVu Sans,sans-serif;text-align:center;','⚙')
+        if tpl=='UICheckButtonTemplate': # the game's box has a wide empty edge
+            off=rg(f,'__off'); put((r[0]+5,r[1]+5,r[2]-5,r[3]-5),f"background:#0b0a08;border:1px solid {'#4a453a' if off else '#9a8a65'};border-radius:2px;box-sizing:border-box;color:{'#777' if off else '#ffd100'};font:bold 15px/14px DejaVu Sans,sans-serif;text-align:center;",'✓' if rg(f,'__checked') else '')
         if tpl=='UIPanelButtonTemplate': put(r,'background:#6d1410;border:1px solid #a33;box-sizing:border-box;color:#ffd100;font:500 11px/19px Inter;text-align:center;',str(rg(f,'__text')))
         if tpl=='InputBoxTemplate': put((r[0]-5,r[1],r[2],r[3]),'background:#0b0a08;border:1px solid #6b6253;box-sizing:border-box;color:#fff;font:500 12px/20px Inter;padding-left:6px;white-space:nowrap;overflow:hidden;',html.escape(str(rg(f,'__text') or '')))
         if tpl=='InputScrollFrameTemplate':
@@ -159,13 +160,13 @@ def draw(n):
         for t in sorted([k for k in kids if rg(k,'__kind') in('Texture','FontString')],key=lambda k:LAY.get(rg(k,'__layer'),2)): walk(t,clip)
         for k in kids:
             if rg(k,'__kind') not in('Texture','FontString') and rg(k,'__tpl')!='PanelTabButtonTemplate': walk(k,clip)
-    walk(G.NS.warning if n==8 else G.NS.recap if n==14 else G.GameTooltip if 17<n<22 or n==29 else G.PICTURE if n in (24,25,26,30,31,32) else ui().frame,None)
+    walk(G.NS.warning if n==8 else G.NS.recap if n==14 else G.GameTooltip if 17<n<22 or n==29 else G.PICTURE if n in (24,25,26,30,31) else ui().frame,None)
     for f in late: f()
     if ui() and ui().frame and rg(ui().frame,'__shown') and n not in (8,14,18,19,20,21,24,25,26,29,30,31):
         fr=solve(ui().frame,memo); x=fr[0]+12
         for i,tab in enumerate(ui().frame.Tabs.values(),1):
-            nm=str(rg(tab,'__text')); on=ui().tab==i; w=font(11).getlength(nm)+34
+            nm=str(rg(tab,'__text')); on=ui().tab==i and not rg(ui().options,'__shown'); w=font(11).getlength(nm)+34
             put((x,fr[3]-1,x+w,fr[3]+24),f"background:{'#3a2f1e' if on else '#221c14'};border:1px solid #6b6253;border-top:{'none' if on else '1px solid #6b6253'};border-radius:0 0 5px 5px;box-sizing:border-box;color:{'#fff' if on else '#ffd100'};font:500 11px/24px Inter;text-align:center;",nm); x+=w+3
     p=f'{OUT}/{n}.html'; open(p,'w').write("<meta charset=utf8><style>@font-face{font-family:Inter;src:url(file://"+FONT+")}body{margin:0;background:#35502f}</style>"+''.join(out))
     subprocess.run([CHROME,'--headless','--no-sandbox','--disable-gpu','--hide-scrollbars','--allow-file-access-from-files',f'--screenshot={OUT}/{n}.png','--window-size=980,660','--force-device-scale-factor=2','file://'+os.path.abspath(p)],capture_output=True,timeout=60)
-for n in map(int,sys.argv[2:] or range(1,22)): draw(n)
+for n in map(int,sys.argv[2:] or [*range(1,22),32,33]): draw(n)

@@ -7,7 +7,7 @@ local function Listeners() local all = 0 for _, l in pairs(W.events) do all = al
 local function Boot(login) W.events = {} Load("", FILES, SRC) Fire("PLAYER_LOGIN") Fire("PLAYER_ENTERING_WORLD", login, not login) Advance(3) end
 local function Click(b) b.__scripts.OnClick(b) end
 local function Log() local out = {} for i, d in ipairs(NS.DebugLog()) do out[i] = d.kind .. ": " .. d.text end return table.concat(out, "\n") end
-local OPTION = "Debug panel, for finding bugs in Player Journal"
+local function Switch() Click(NS.ui.options.rows.debug) end -- on the Options page
 local MINE = "Interface/AddOns/PlayerJournal/Path.lua:12: attempt to index a nil value"
 W.units.player = {"Hero", "Bright", "Player-1-ME", "PRIEST", "Human", "Alliance", 24}
 W.at.player = {1000, 1000, 0}
@@ -26,8 +26,8 @@ W.prints = {} SlashCmdList.PLAYERJOURNAL("debug") has(W.prints[1], "off", "/pj d
 NS.db.settings.debug = nil Boot(false) eq(NS.db.settings.debug, false, "off after an update") Nothing("updated") eq(Listeners(), quiet, "as many listeners as before")
 
 -- Turned on.
-PlayerJournal_Toggle() local gear = NS.ui.frame.TitleContainer.__kids[2] local timers = #W.timers
-gear:Menu()[OPTION]() eq(NS.db.settings.debug, true, "on") eq(PlayerJournalDebug:IsShown(), true, "opens at once") eq(NS.ui.debugButton:IsShown(), true, "a button")
+PlayerJournal_Toggle() local timers = #W.timers
+Switch() eq(NS.db.settings.debug, true, "on") eq(PlayerJournalDebug:IsShown(), true, "opens at once") eq(NS.ui.debugButton:IsShown(), true, "a button")
 local panel = NS.debugPanel W.prints = {} SlashCmdList.PLAYERJOURNAL("status") local said = {} for i, p in ipairs(W.prints) do said[i] = p:gsub("^.-|r ", "") end
 eq(panel.live.status.__text, table.concat(said, "\n"), "the same as /pj status") eq(#said, 10, "all ten lines")
 W.locked = true Advance(6) has(panel.live.status.__text, "hidden by the game", "updates by itself") has(Log(), "State: Chat is hidden", "and is logged") W.locked = false Advance(6)
@@ -78,7 +78,7 @@ W.timers = {} ScriptErrorsFrame.errorData = {{message = "Interface/AddOns/Player
 NS.CloseDebug() W.timers = {} Boot(false) eq(NS.debugPanel, nil, "closed stays closed")
 
 -- Turned off again: everything is gone, also after a /reload.
-PlayerJournal_Toggle() gear = NS.ui.frame.TitleContainer.__kids[2] eq(NS.ui.debugButton:IsShown(), true, "the button is there from the start") Click(NS.ui.debugButton) eq(NS.debugPanel:IsShown(), true, "open")
-gear:Menu()[OPTION]() eq(NS.debugPanel:IsShown(), false, "closed") eq(NS.ui.debugButton:IsShown(), false, "no button") Nothing("turned off") eq(Listeners(), quiet, "no listener left")
-gear:Menu()[OPTION]() gear:Menu()[OPTION]() Nothing("on and off again") W.timers = {} Boot(false) Nothing("after a reload") eq(NS.debugPanel, nil, "never made")
+PlayerJournal_Toggle() eq(NS.ui.debugButton:IsShown(), true, "the button is there from the start") Click(NS.ui.debugButton) eq(NS.debugPanel:IsShown(), true, "open")
+Switch() eq(NS.debugPanel:IsShown(), false, "closed") eq(NS.ui.debugButton:IsShown(), false, "no button") Nothing("turned off") eq(Listeners(), quiet, "no listener left")
+Switch() Switch() Nothing("on and off again") W.timers = {} Boot(false) Nothing("after a reload") eq(NS.debugPanel, nil, "never made")
 print(n .. " checks passed (debug panel)")

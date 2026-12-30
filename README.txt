@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.10.0-test8, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.0-test9, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -14,12 +14,18 @@ KEYS
   player you target, or else the one under your mouse, and creates their profile
   if needed. Press it again to close the journal.
 
+OPTIONS
+  The gear at the top right of the window opens the Options page. Every option has a
+  line that says what it does. Click anywhere on it to turn it on or off. The button
+  at the top right of the page, the gear and any tab take you back. The options are the
+  same for all your characters. Turning one off deletes nobody and no messages.
+
 WHO GETS A PROFILE
   Anyone who talks near you, whispers you, joins your group, shares your
   battleground, trades, duels or exchanges mail with you, or whom you target. Also
   strangers who buff or revive you, or whom you buff.
   Both factions. Seeing someone in General chat does not create a profile.
-  "Options", the gear at the top right of the window, changes this.
+  Options changes this.
 
 LOOT
   Items your group members and you pick up in a dungeon, raid or group are saved,

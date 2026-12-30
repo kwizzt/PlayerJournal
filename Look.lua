@@ -80,6 +80,7 @@ local ART = {
 	label = { nil, "Interface\\AddOns\\PlayerJournal\\label.tga" },
 	sparkle = { nil, "Interface\\AddOns\\PlayerJournal\\sparkle.tga" },
 	journal = { nil, "Interface\\AddOns\\PlayerJournal\\logo.tga" },
+	gear = { "questlog-icon-setting", "Interface\\Buttons\\UI-OptionsButton" },
 	check = { nil, "Interface\\Buttons\\UI-CheckBox-Check" },
 	pin = { "waypoint-mappin-minimap-untracked", "Interface\\Icons\\INV_Misc_Map_01" },
 	Alliance = { "UI-HUD-UnitFrame-Player-PVP-AllianceIcon", "Interface\\Timer\\Alliance-Logo" },

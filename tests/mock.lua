@@ -62,6 +62,7 @@ function M:SetFontObject(o) self.__fontobj = o end function M:GetFontObject() re
 function M:SetTextColor(r, g, b) assert(r and g and b) self.__rgb = {r, g, b} end function M:SetFont(f, z, how) assert(f and z > 0) self.__outline = how == "OUTLINE" end function M:GetFont() return "f", 16, "" end
 function M:SetGradient(o, a, b) assert(o == "HORIZONTAL" and a[1] and b[1]) self.__grad = {a, b} end
 function M:ClearAllPoints() self.__points = nil end
+function M:SetChecked(b) assert(self.__kind == "CheckButton") self.__checked = b and true or false end function M:GetChecked() return rawget(self, "__checked") or false end function M:SetEnabled(b) self.__off = not b end function M:IsEnabled() return not rawget(self, "__off") end
 function M:HasFocus() return self.__focus or false end
 function M:GetParent() return self.__parent end
 function M:IsMouseOver() return W.over ~= nil and W.over[self] or false end
@@ -80,7 +81,7 @@ local function OnSecret(f) if issecretvalue(rawget(f, "__text")) then return tru
  for _, pt in pairs(rawget(f, "__points") or {}) do if OnSecret(pt[2]) then return true end end return false end
 function M:GetStringWidth() if OnSecret(self) then return Secret() end return #Seen(self.__text) * 6 end
 function M:GetWidth() return rawget(self, "__w") or self:GetStringWidth() end function M:GetHeight() return self.__h or 0 end
-function M:GetStringHeight() return math.ceil(#Seen(self.__text) * 6 / self.__w) * 12 end
+function M:GetStringHeight() return (self.__w and math.ceil(#Seen(self.__text) * 6 / self.__w) or 1) * 12 end
 function M:SetText(t) assert(type(t) == "string" or type(t) == "number", "SetText " .. type(t)) self.__text = t if self.__scripts.OnTextChanged then self.__scripts.OnTextChanged(self) end end
 function M:GetText() return self.__text end
 function M:Show() local w = self.__shown self.__shown = true if not w and self.__scripts.OnShow then self.__scripts.OnShow(self) end end
