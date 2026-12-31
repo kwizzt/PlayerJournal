@@ -83,12 +83,19 @@ local SORTS = {
 	{ id = "name", label = "A to Z" },
 }
 
--- Guilds in the chosen order. `text` is part of the name, `faction` keeps one side.
+-- Guilds in the chosen order, your own on top. `text` is part of the name, `faction` keeps one side.
 function ns.ListGuilds(text, faction)
 	text = ns.Lower(text)
 	local out, key = {}, ns.ChosenSort(SORTS, "guildSort").key
-	for name, g in pairs(Collect()) do
-		if (not faction or g.faction == faction) and ns.Lower(name):find(text, 1, true) then out[#out + 1] = g end
+	local all, own = Collect(), ns.OwnGuild()
+	local mine = own and (all[own] or NewInfo(own)) -- also before you met anyone from it
+	if mine then
+		all[own] = nil
+		mine.faction = UnitFactionGroup("player")
+	end
+	local function Fits(g) return (not faction or g.faction == faction) and ns.Lower(g.name):find(text, 1, true) end
+	for _, g in pairs(all) do
+		if Fits(g) then out[#out + 1] = g end
 	end
 	table.sort(out, function(a, b)
 		if key then
@@ -100,12 +107,13 @@ function ns.ListGuilds(text, faction)
 		if la ~= lb then return la < lb end
 		return a.name < b.name
 	end)
+	if mine and Fits(mine) then table.insert(out, 1, mine) end
 	return out
 end
 
 -- How often each player in `set` was in a run: id -> kind of run -> times. `side` is
 -- "players" for those on your side, "foes" for those against you.
-local function TimesIn(set, side)
+function ns.TimesIn(set, side)
 	local out = {}
 	for _, run in pairs(ns.db.runs) do
 		for _, id in ipairs(run[side]) do
@@ -159,12 +167,18 @@ local function CreateHead(page)
 	local side = Look.Text(head, "GameFontNormalLarge")
 	side:SetPoint("RIGHT", crest, "LEFT", -6, 0)
 
-	function head:SetGuild(g)
+	-- `roster` is given for your own guild, if the game gives its members; see ns.Roster.
+	function head:SetGuild(g, mine, roster, grouped)
 		local look = Look.Faction(g)
 		Look.Paint(fill, look.fill)
-		border:Paint(look.edge)
+		border:Paint(mine and Look.GOLD or look.edge)
 		title:SetText(Color(Look.GOLD, "<" .. g.name .. ">"))
-		if #g.ids == 0 then
+		if roster then
+			facts:SetText("You and " .. ns.Count(#roster.members, "other") .. ", " .. roster.online .. " online. You have grouped with " .. grouped .. "."
+				.. (ns.ChatLocked() and " Read " .. ns.Ago(roster.at) .. "." or ""))
+		elseif mine then
+			facts:SetText("The game does not give the member list here. These are the members you know.")
+		elseif #g.ids == 0 then
 			facts:SetText("You have not met anyone from this guild")
 		else
 			local place = ns.db.places[g.lastPlace or 0]
@@ -173,7 +187,7 @@ local function CreateHead(page)
 		end
 		crest:SetShown(g.faction ~= nil)
 		if g.faction then Look.SetIcon(crest, g.faction) end
-		side:SetText(g.faction and Look.FactionText(g.faction) or "")
+		side:SetText(mine and Color(Look.GOLD, "YOUR GUILD") or g.faction and Look.FactionText(g.faction) or "")
 	end
 	return head
 end
@@ -299,7 +313,7 @@ local function CreateMembers(page)
 			if la ~= lb then return la > lb end
 			return a.id < b.id
 		end)
-		self.with, self.against = TimesIn(g.set, "players"), TimesIn(g.set, "foes")
+		self.with, self.against = ns.TimesIn(g.set, "players"), ns.TimesIn(g.set, "foes")
 		self:Fill(items, keep)
 	end
 	return list
@@ -330,6 +344,7 @@ local function CreateGuildPage(parent)
 			page.empty:SetText(ns.NothingText(filter.category, filter.category))
 		end)
 	end
+	page.own = ns.CreateOwnMembers(page, bar)
 	page.order = ns.CreateOrderButton(bar, "guild", RefreshHistory)
 	page.order:SetPoint("RIGHT")
 	page.category = ns.CreateDropdown(bar, 190, ns.CategoryMenu(filter, RefreshHistory))
@@ -350,10 +365,16 @@ local function CreateGuildPage(parent)
 	function page:Refresh(keep)
 		local g = ns.GuildInfo(self.guild)
 		self.set = g.set
-		head:SetGuild(g)
+		local mine = self.guild == ns.OwnGuild()
+		local roster = mine and ns.Roster()
+		if mine then g.faction = UnitFactionGroup("player") end
 		local log = self.view == "log"
+		local grouped = roster and self.own:Refresh(keep)
+		head:SetGuild(g, mine, roster, grouped)
+		self.own:SetShown(roster and not log)
+		self.own.sort:SetShown(roster and not log)
 		for view, b in pairs(self.views) do b:SetOn(view == self.view) end
-		self.members:SetShown(not log)
+		self.members:SetShown(not log and not roster)
 		for _, part in ipairs({ self.list, self.order, self.category }) do part:SetShown(log) end
 		if log then
 			local height = self.pvp:SetGuild(g)
@@ -362,7 +383,7 @@ local function CreateGuildPage(parent)
 		else
 			self.pvp:Hide()
 			self.empty:Hide()
-			self.members:SetGuild(g, keep)
+			if not roster then self.members:SetGuild(g, keep) end
 		end
 	end
 	return page
@@ -404,7 +425,15 @@ function ns.BuildGuilds(page)
 		row.icon:SetShown(g.faction ~= nil)
 		if g.faction then Look.SetIcon(row.icon, g.faction) end
 		row.top:SetText(Color(Look.GOLD, g.name))
-		row.right:SetText(Color(Look.GOLD, #g.ids) .. Color(Look.GRAY, " met"))
+		local mine = g.name == ns.OwnGuild()
+		local roster = mine and ns.Roster()
+		row.right:SetText(roster and Color(Look.GOLD, ns.Number(#roster.members)) .. Color(Look.GRAY, " others")
+			or Color(Look.GOLD, #g.ids) .. Color(Look.GRAY, " met"))
+		if mine then
+			Look.Paint(row.stripe, Look.GOLD)
+			row.bottom:SetText(Color(Look.GOLD, "Your guild") .. (roster and Color(Look.GRAY, ", " .. roster.online .. " online") or ""))
+			return
+		end
 		local fights = Fights(g)
 		row.bottom:SetText(Color(Look.GRAY, "Seen " .. ns.Ago(g.last))
 			.. (fights > 0 and "  " .. Color(Look.AGAINST, ns.Count(fights, "fight")) or ""))
@@ -458,6 +487,19 @@ function ns.BuildGuilds(page)
 end
 
 function ns.RefreshGuilds() ui.guilds:Refresh() end
+
+-- When the tab is opened: your guild may have changed since.
+function ns.ShowGuilds()
+	ns.RequestRoster()
+	ns.Roster(true)
+	ns.RefreshGuilds()
+end
+
+ns.On("GUILD_ROSTER_UPDATE", ns.Throttle(2, function()
+	if not ui.frame or not ui.guilds.page:IsVisible() then return end
+	ns.Roster(true)
+	ns.RefreshGuilds()
+end))
 
 function ns.OpenGuild(name)
 	ns.OpenTab(ns.TAB.guilds)

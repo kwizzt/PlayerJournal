@@ -83,6 +83,44 @@ local function Hover(who) local p = NS.db.players[id(who)] local g = GameTooltip
  for i = 1, #g.lines do g:GetLeftLine(i) end NS.AddJournal(g, id(who)) local w, h = 0, 18 for i = 1, #g.lines do w = math.max(w, math.min(300, MEASURE_W(g:GetLeftLine(i)))) end
  for i = 1, #g.lines do local f = g:GetLeftLine(i) f:Show() f:SetWidth(w) h = h + MEASURE_H(f) + 2 end g.__points = nil g:SetPoint("TOPLEFT", 20, -20) g:SetSize(w + 20, h) return g end
 local S = {}
+-- Your own guild. Draw these pages apart from the others: they change the journal. Names are made up.
+local function SetUpGuild()
+ if #W.guild > 0 then return end
+ local own, name, D = {}, "The Wandering Alehouse", DAY
+ for i, p in ipairs(NS.db.players) do if p.guild == name then p.guild = nil end end
+ local R0 = seed seed = 99
+ -- id, days since you last saw them, hours since they were online, rank, note
+ local KNOWN = { {1, .06, 0, "Officer", "main tank for Uldaman"}, {5, .3, 0, "Member"}, {7, 1, 0, "Member", "alt of " .. NS.db.players[5].name}, {8, 2, 5, "Veteran"}, {10, 4, 0, "Member"}, {11, 6, 30, "Member"}, {13, 9, 0, "Veteran", "leatherworker"}, {14, 38, 700, "Member"},
+  {16, 26, 0, "Member"}, {17, 33, 52, "Veteran"}, {19, 47, 1100, "Member"}, {20, 3, 9, "Initiate"}, {22, 12, 20, "Member"}, {23, 24, 3, "Member"}, {25, 56, 1300, "Member"}, {26, 5, 0, "Initiate"}, {28, 29, 70, "Member"}, {29, 8, 14, "Member"}, {31, 2, 0, "Initiate"}, {32, 15, 100, "Member"} }
+ local members = {}
+ for n, k in ipairs(KNOWN) do local p = NS.db.players[k[1]] p.guild, p.faction = name, "Alliance" p.last = NOW - math.floor(k[2] * D) p.level = p.level or 40 p.class = p.class or "MAGE"
+  members[#members + 1] = {name = p.name, class = p.class, level = p.level, rank = k[4], note = k[5], hours = k[3], zone = Pick(ZONES), id = k[1]} end
+ -- some runs with those who are not in any of the generated ones
+ for i, id in ipairs({5, 7, 8, 10, 11, 13, 14, 16, 17, 19, 22, 23, 25, 29}) do local n = 0 for _, r in pairs(NS.db.runs) do for _, x in ipairs(r.players) do if x == id then n = n + 1 end end end end
+ -- the made-up journal has far too many runs with ten people: thin them out
+ local keep = {[1] = 34, [5] = 21, [7] = 6, [8] = 15, [10] = 9, [11] = 4, [13] = 12, [14] = 7} local had = {}
+ local ids = {} for i in pairs(NS.db.runs) do ids[#ids + 1] = i end table.sort(ids)
+ for _, i in ipairs(ids) do local r = NS.db.runs[i] for j = #r.players, 1, -1 do local id = r.players[j] if keep[id] then had[id] = (had[id] or 0) + 1 if had[id] > keep[id] then table.remove(r.players, j) end elseif id < 34 and id > 14 then table.remove(r.players, j) end end end
+ for id, n in pairs({[16] = 2, [17] = 3, [19] = 1, [22] = 2, [23] = 5, [25] = 2, [29] = 1}) do for t = 1, n do local r = NS.db.runs[ids[id * 7 + t * 5]] r.players[#r.players + 1] = id end end
+ for i = 1, 64 do local cls = ORDER[R(8)] members[#members + 1] = {name = Pick(FIRST) .. Pick(LAST) .. " " .. Pick(SUR1) .. Pick(SUR2), class = cls, level = 5 + R(48), rank = Pick({"Initiate", "Member", "Member"}), zone = Pick(ZONES), hours = i % 7 == 0 and 0 or R(24 * 25)} end
+ seed = R0
+ local CLASS = {WARRIOR = 1, PALADIN = 2, HUNTER = 3, ROGUE = 4, PRIEST = 5, SHAMAN = 7, MAGE = 8, WARLOCK = 9, DRUID = 11} local RANK = {Officer = 1, Veteran = 2, Member = 3, Initiate = 4}
+ for i, m in ipairs(members) do W.guild[i] = {m.name, m.id and NS.db.players[m.id].guid or "Player-9-" .. i, CLASS[m.class], m.level, m.rank, RANK[m.rank], m.zone, m.note, m.hours == 0 and 1 or 3, m.hours > 0 and {0, 0, math.floor(m.hours / 24), m.hours % 24} or nil} end
+ W.units.player[8] = name NS.ForgetRunSets()
+end
+local function Filter(key) NS.ui.guilds.page.own.filters[key].__scripts.OnClick() Settle() end
+local function OwnRow(n) return NS.ui.guilds.page.own.list.__rows[n] end
+function S.own() SetUpGuild() NS.OpenGuild("The Wandering Alehouse") end
+function S.own_never() S.own() Settle() Filter("never") Point(OwnRow(4)) end
+function S.own_weeks() S.own() Settle() Filter("long") end
+function S.own_tip() S.own() Settle() Point(OwnRow(5)) end
+function S.own_sort() S.own() Settle() MENU = NS.ui.guilds.page.own.sort end
+function S.own_locked() S.own() Advance(1500) W.locked = true NS.RefreshGuilds() end
+function S.own_history() S.own() NS.ui.guilds.page.views.log.__scripts.OnClick() end
+function S.hello() SetUpGuild() Advance(100) NS.db.hello = nil W.prints = {} local a, b, c = NS.db.players[5], NS.db.players[16], NS.db.players[11] a.fav, b.tag = true, "friend" a.last = time() - 3 * DAY
+ for _, id in ipairs({5, 13}) do local r = NS.LastRuns({[id] = true})[id].run r.kind, r.name, r.stop = "dungeon", id == 5 and "Uldaman" or "The Deadmines", time() - (id == 5 and 3 or 14) * DAY end c.note = "Great healer, ask them for Uldaman."
+ local out = {} local function Say(text) out[#out + 1] = "|cffffff00" .. text .. "|r" W.prints = {} Fire("CHAT_MSG_SYSTEM", text) Advance(1) for _, l in ipairs(W.prints) do out[#out + 1] = l end end
+ NS.Roster(true) Say(ERR_FRIEND_ONLINE_SS:format(a.name, a.name)) Advance(400) Say(ERR_FRIEND_ONLINE_SS:format(b.name, b.name)) Say(ERR_GUILD_JOIN_S:format(c.name)) Say(ERR_GUILD_JOIN_S:format(NS.db.players[13].name)) return ChatWindow(out) end
 function S.people() SlashCmdList.PLAYERJOURNAL("") end
 function S.people_nobody() SlashCmdList.PLAYERJOURNAL("Xyzzy") end
 function S.friend() NS.OpenPerson(id("Anselm Thornwood")) end

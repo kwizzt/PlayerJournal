@@ -89,7 +89,7 @@ function M:Show() local w = self.__shown self.__shown = true if not w and self._
 function M:Hide() local w = self.__shown self.__shown = false if w and self.__scripts.OnHide then self.__scripts.OnHide(self) end end
 function M:SetShown(b) if b then self:Show() else self:Hide() end end
 function M:IsShown() return self.__shown end
-function M:IsVisible() return self.__shown end
+function M:IsVisible() local f = self while f do if f.__shown == false then return false end f = f.__parent end return true end
 function M:SetFocus() if not self.__focus then self.__focus = true if self.__scripts.OnEditFocusGained then self.__scripts.OnEditFocusGained(self) end end end
 function M:ClearFocus() if self.__focus then self.__focus = false if self.__scripts.OnEditFocusLost then self.__scripts.OnEditFocusLost(self) end end end
 function M:SetupMenu(g) self.__menu = g self:Menu() end
@@ -165,6 +165,18 @@ UnitIsFeignDeath = function() return false end
 UnitIsVisible = function(u) return not (W.faraway and W.faraway[u]) end
 function tostringall(...) local out = {} for i = 1, select("#", ...) do out[i] = tostring((select(i, ...))) end return unpack(out) end
 function strjoin(sep, ...) return table.concat({...}, sep) end
+-- Your guild: W.guild = { { name, guid, classID, level, rank, order, zone, note, presence, {y, m, d, h} }, ... }. W.noClub: only the older list gives it.
+IsInGuild = function() return W.units.player ~= nil and W.units.player[8] ~= nil end W.guild, W.asked = {}, 0
+C_GuildInfo = {GuildRoster = function() W.asked = W.asked + 1 end}
+GetClassInfo = function(i) return ({"Warrior", "Paladin", "Hunter", "Rogue", "Priest", nil, "Shaman", "Mage", "Warlock", nil, "Druid"})[i], ({"WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", nil, "SHAMAN", "MAGE", "WARLOCK", nil, "DRUID"})[i], i end
+C_CreatureInfo = {GetClassInfo = function(i) local n, f = GetClassInfo(i) return {className = n, classFile = f, classID = i} end}
+C_Club = {AreMembersReady = function() return W.ready ~= false end, FocusMembers = function() W.ready = true end, GetGuildClubId = function() return IsInGuild() and "club" or nil end,
+ GetClubMembers = function() if W.locked then return Secret() end if W.noClub then return {} end local t = {} for i in ipairs(W.guild) do t[i] = i end return t end,
+ GetMemberInfo = function(_, i) if W.locked then return Secret() end local m = W.guild[i] local o = m[10] or {} return {name = m[1], guid = m[2], classID = m[3], level = m[4], guildRank = m[5], guildRankOrder = m[6], zone = m[7], memberNote = m[8], presence = m[9], lastOnlineYear = o[1], lastOnlineMonth = o[2], lastOnlineDay = o[3], lastOnlineHour = o[4]} end}
+GetNumGuildMembers = function() return #W.guild end
+GetGuildRosterInfo = function(i) if W.locked then return Secret() end local m = W.guild[i] local n, f = GetClassInfo(m[3]) return m[1], m[5], m[6], m[4], n, m[7], m[8], "", m[9] ~= 3, 0, f, 0, 0, false, false, 4, m[2] end
+GetGuildRosterLastOnline = function(i) return unpack(W.guild[i][10] or {}, 1, 4) end
+ERR_FRIEND_ONLINE_SS = "|Hplayer:%s|h[%s]|h has come online." ERR_GUILD_JOIN_S = "%s has joined the guild."
 GetGuildInfo = function(u) return U(u)[8] end
 UnitTokenFromGUID = function(g) for k, x in pairs(W.units) do if x[3] == g then return k end end end
 GetPlayerInfoByGUID = function(g) local x = W.known and W.known[g] if x then return x[4], x[4], x[5], x.raceKey or x[5], x.sex or 2, x[1], "", x[7] end end
@@ -221,7 +233,7 @@ GetSendMailItem = function() end GetSendMailMoney = function() return 0 end GetS
 SendMail = function() end StartDuel = function() end InboxFrame_OnClick = function() end
 hooksecurefunc = function(t, n, f) if type(t) == "string" then t, n, f = _G, t, n end local o = t[n] assert(o, n) t[n] = function(...) o(...) f(...) end end
 COMBATLOG_HONORGAIN = "%s dies, honorable kill Rank: %s (Estimated Honor Points: %d)" COMBATLOG_HONORGAIN_NO_RANK = "%s dies, honorable kill (%d Honor Points)" UNKNOWN = "Unknown"
-Enum = {TooltipDataType = {Unit = 2}, DamageMeterType = {DamageDone = 0, DamageTaken = 7, Deaths = 9}}
+Enum = {ClubMemberPresence = {Unknown = 0, Online = 1, OnlineMobile = 2, Offline = 3, Away = 4, Busy = 5}, TooltipDataType = {Unit = 2}, DamageMeterType = {DamageDone = 0, DamageTaken = 7, Deaths = 9}}
 W.cvar, W.fights = false, {}
 InCombatLockdown = function() return W.combat or false end
 C_CVar = {GetCVarBool = function() return W.cvar end, SetCVar = function(_, v) W.cvar = v == "1" end}

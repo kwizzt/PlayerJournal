@@ -127,7 +127,7 @@ for event in pairs(CHAT) do ns.On(event, OnChat) end
 -- Turns the game's texts, such as "%s receives loot: %s.", into patterns that find the
 -- parts again. Each is { global, pat, order }: part i of a match is value order[i] of
 -- the text, which other languages may put in another order.
-local function Patterns(...)
+function ns.Patterns(...)
 	local out = {}
 	for i = 1, select("#", ...) do
 		local global = select(i, ...)
@@ -142,6 +142,8 @@ local function Patterns(...)
 	end
 	return out
 end
+
+local Patterns = ns.Patterns
 
 -- Duels ---------------------------------------------------------------------
 

@@ -29,7 +29,7 @@ The files load in the order of `PlayerJournal.toc`. They share one table, `ns`.
 | `Players`, `Capture`, `Trade`, `Mail`, `Instances`, `PvP`, `CatchUp` | Turn what happens in the game into saved data |
 | `Tags`, `Search` | Marks and labels, and finding entries and people |
 | `Look`, `Text`, `Controls`, `Lists`, `Card` | Building blocks of the window |
-| `People`, `SearchPage`, `RunsPage`, `Guild`, `Stats` | One tab each. `Recap` has "Who was there" and the box after a run |
+| `People`, `SearchPage`, `RunsPage`, `Guild`, `Stats` | One tab each. `OwnGuild` is the member list of your own guild, read by `Roster`. `Recap` has "Who was there" and the box after a run |
 | `Choice` | What is saved: the questions of a new journal (who gets a profile, and whether words are saved), and the choice under Options |
 | `Backup`, `BackupPanel` | The journal as a text to copy and back, and the window for it |
 | `Options` | The page behind the gear, with every option |
@@ -39,7 +39,7 @@ The files load in the order of `PlayerJournal.toc`. They share one table, `ns`.
 | `API` | What other addons can use |
 | `Path` | Saves where you and your group went |
 | `Journey`, `JourneyMap`, `JourneyPage` | The Journey tab: the film made from the paths, the map with its lines, and the page that plays it. The pictures are in `journey/` |
-| `Alerts`, `Tooltip`, `Chat`, `GroupFinder` | Outside the window: group warning, hover info, names in chat, known people in the group finder |
+| `Alerts`, `Hello`, `Tooltip`, `Chat`, `GroupFinder` | Outside the window: group warning, hello lines for your guild, hover info, names in chat, known people in the group finder |
 | `Buffs`, `Thanks` | Buffs and revives between you and strangers, and the thank-you box |
 
 Values that come from the game can be hidden during fights, and using one raises an error. Pass them through `ns.Plain` first.

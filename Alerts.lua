@@ -35,6 +35,7 @@ end
 ns.MarkText = MarkText
 
 local function Link(id) return "|Haddon:PlayerJournal:" .. id .. "|h[" .. ns.ColorName(id) .. "]|h" end
+ns.PersonLink = Link
 
 -- Hovering over or grouping with someone already counts as seeing them, so this
 -- is about the time before.
@@ -280,6 +281,8 @@ EventRegistry:RegisterCallback("SetItemRef", function(_, link)
 	link = Plain(link)
 	if not link then return end
 	if link == "addon:PlayerJournal:met" then return ns.OpenPeople(ns.char.crowd or ns.char.lastCrowd or {}) end
+	local hello = tonumber(link:match("^addon:PlayerJournal:hello:(%d+)$"))
+	if hello then return ns.ShowHello(hello) end
 	local id = ns.LinkedPlayer(link)
 	if id then ns.OpenPerson(id) end
 end, "PlayerJournal")

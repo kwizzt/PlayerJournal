@@ -29,7 +29,7 @@ NS.db.settings.debug = nil Boot(false) eq(NS.db.settings.debug, false, "off afte
 PlayerJournal_Toggle() local timers = #W.timers
 Switch() eq(NS.db.settings.debug, true, "on") eq(PlayerJournalDebug:IsShown(), true, "opens at once") eq(NS.ui.debugButton:IsShown(), true, "a button")
 local panel = NS.debugPanel W.prints = {} SlashCmdList.PLAYERJOURNAL("status") local said = {} for i, p in ipairs(W.prints) do said[i] = p:gsub("^.-|r ", "") end
-eq(panel.live.status.__text, table.concat(said, "\n"), "the same as /pj status") eq(#said, 10, "all ten lines")
+eq(panel.live.status.__text, table.concat(said, "\n"), "the same as /pj status") eq(#said, 11, "all eleven lines")
 W.locked = true Advance(6) has(panel.live.status.__text, "hidden by the game", "updates by itself") has(Log(), "State: Chat is hidden", "and is logged") W.locked = false Advance(6)
 Click(NS.ui.debugButton) eq(panel:IsShown(), false, "the button closes it") Click(NS.ui.debugButton) eq(panel:IsShown(), true, "and opens it") SlashCmdList.PLAYERJOURNAL("debug") eq(panel:IsShown(), false, "so does the command") SlashCmdList.PLAYERJOURNAL("debug")
 

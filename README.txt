@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.10.0-test13, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.0-test14, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -186,6 +186,22 @@ GUILDS
   a profile, in the People list, after a run or on the Stats tab opens it too.
   People count under the guild you last saw them in, also for what happened before
   they joined it.
+
+  Your own guild stands on top, and its page lists every member the game shows you,
+  also those you have never met. "Last seen by you" is from your journal, "Last
+  online" from the game. "Never grouped" means since you installed Player Journal.
+  Point at a member for their rank, zone and guild note. The list is not saved, and
+  nobody gets a profile for being on it. In dungeons, raids and PvP matches the game
+  hides the member list: then you see the last one read, or the members you know.
+
+HELLO LINES
+  When someone joins your guild whom you grouped with, tagged, labelled or wrote a
+  note about, a line in chat says how you know them. When a guild member tagged
+  Friend or marked as favorite logs in, a line says what you did together. People on
+  your friends list count as Friend while "Automatic tags" is on. Those who were
+  online before you share one line. Nobody gets more than one line a day, and there
+  are none in dungeons, raids and PvP matches. Lines for logins need the game's own
+  message that a guild member came online. "Options" turns hello lines off.
 
 STATS
   The Stats tab counts everything in your journal, for all your characters or only

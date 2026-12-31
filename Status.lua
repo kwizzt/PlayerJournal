@@ -67,11 +67,18 @@ local function Spy()
 	return "Spy's Kill on Sight list: " .. (spy and ns.Count(spy, "player") or "not found, Spy is not running") .. "."
 end
 
+local function Guild()
+	if not ns.OwnGuild() then return "Your guild: you are in none." end
+	local roster = ns.Roster()
+	return "Your guild: " .. (roster and Good("read " .. ns.Count(#roster.members + 1, "member")) .. " by " .. roster.by or Bad("the game gives no members"))
+		.. ". The game's login messages for guild members: " .. (C_CVar.GetCVarBool("guildMemberNotify") and Good("on") or Bad("off") .. ", so there are no hello lines for logins") .. "."
+end
+
 -- A list of lines. It changes nothing in the journal: your target gets no profile by this.
 -- With `hideName` the target is not named.
 function ns.StatusLines(hideName)
 	local people, gender = People(ns.FindPlayer(nil, Plain(UnitGUID("target"))), hideName)
-	return { people, gender, Chat(), Attackers(), Killers(), Finder(), Thanks(), Paths(), LastMove(), Spy() }
+	return { people, gender, Chat(), Attackers(), Killers(), Finder(), Thanks(), Paths(), LastMove(), Spy(), Guild() }
 end
 
 function ns.PrintStatus()

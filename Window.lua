@@ -10,7 +10,7 @@ local TABS = {
 	[ns.TAB.people] = { label = "People", build = ns.BuildPeople, refresh = ns.ShowPeople, marked = ns.RefreshPeople },
 	[ns.TAB.search] = { label = "Search", build = ns.BuildSearch, refresh = ns.RefreshSearch, stays = true },
 	[ns.TAB.runs] = { label = "Shared runs", build = ns.BuildRuns, refresh = ns.RefreshRuns, marked = function() ui.runs.who:Refresh() end },
-	[ns.TAB.guilds] = { label = "Guilds", build = ns.BuildGuilds, refresh = ns.RefreshGuilds, marked = ns.RefreshGuilds },
+	[ns.TAB.guilds] = { label = "Guilds", build = ns.BuildGuilds, refresh = ns.ShowGuilds, marked = ns.RefreshGuilds },
 	[ns.TAB.journey] = { label = "Journey", build = ns.BuildJourney, refresh = ns.RefreshJourney },
 	[ns.TAB.stats] = { label = "Stats", build = ns.BuildStats, refresh = ns.RefreshStats },
 }

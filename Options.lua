@@ -39,6 +39,7 @@ local TOLD = {
 	{ key = "warn", label = "Warning about people in your group", text = "A pop-up and a line in chat for anyone tagged Avoid or Kill on Sight." },
 	{ key = "warnSound", needs = "warn", label = "With a sound", text = "Played once, when the pop-up appears.", off = "Only plays with the warning, which is off." },
 	{ key = "notices", label = "When you meet someone again", text = "A line in chat when they join your group or whisper you." },
+	{ key = "hello", label = "Hello lines for your guild", text = "A line in chat when someone you know joins, or a friend or favorite logs in. At most one a day for each person." },
 	{ key = "recap", label = "Pop-up after a run", text = "Offers to show who was there in a dungeon, raid or PvP match." },
 	{ key = "thanks", label = "Offer to say thanks", text = "A pop-up with a /thank button when someone outside your group revives you or gives you a long buff in the open world. They get a profile." },
 }

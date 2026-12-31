@@ -24,8 +24,8 @@ local DEFAULTS = {
 	settings = {
 		words = true, talk = true, targets = true, nearby = false, general = true, guild = true, lootAll = false, -- what is saved
 		autoTag = true, hover = true, warn = true, warnSound = true, notices = true, chatIcon = true, recap = true,
-		finder = true, buffs = true, thanks = true, paths = true, debug = false,
-		sort = "recent", guildSort = "members",
+		finder = true, buffs = true, thanks = true, hello = true, paths = true, debug = false,
+		sort = "recent", guildSort = "members", ownSort = "online", ownLongSort = "seen",
 		oldest = { person = false, search = false, run = false, guild = false },
 	},
 }
