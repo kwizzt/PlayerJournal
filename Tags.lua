@@ -10,6 +10,12 @@ local Plain = ns.Plain
 local friends = {}      -- names and character ids on your friends lists right now
 local battleTags = nil  -- your Battle.net friends, or nil while not connected
 
+-- Whether a Battle.net friend is on this version of WoW. Their characters on another one,
+-- or in another game, are nobody you can meet here.
+function ns.PlaysHere(game)
+	return game ~= nil and Plain(game.wowProjectID) == WOW_PROJECT_ID
+end
+
 local function Remember(name, guid)
 	if name then friends[name] = true end
 	if guid then friends[guid] = true end
@@ -31,7 +37,7 @@ local function ReadFriends()
 			battleTags[tag] = true
 			for j = 1, C_BattleNet.GetFriendNumGameAccounts(i) or 0 do
 				local game = C_BattleNet.GetFriendGameAccountInfo(i, j)
-				local guid = game and Plain(game.playerGuid)
+				local guid = ns.PlaysHere(game) and Plain(game.playerGuid)
 				if guid then
 					local name = Plain(game.characterName) and ns.CanonName(game.characterName)
 					Remember(name, guid)

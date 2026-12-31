@@ -214,7 +214,9 @@ EventRegistry = {UnregisterCallback = function(_, e, o) assert(e and o) W[e] = n
 ChatFrameUtil = {AddSenderNameFilter = function(f) W.senderName = function(name) local shown = type(name) == "string" and "<" .. name .. ">" or "?" return f("CHAT_MSG_SAY", shown, "text", name) or shown end end}
 FACTION_ALLIANCE, FACTION_HORDE = "Alliance", "Horde"
 C_BattleNet = {GetFriendAccountInfo = function(i) return W.bnet[i] end, GetFriendNumGameAccounts = function(i) return #W.bnet[i].games end, GetFriendGameAccountInfo = function(i, j) return W.bnet[i].games[j] end,
- GetAccountInfoByID = function() return {gameAccountInfo = {characterName = "Bnet Friend", playerGuid = "Player-1-BN"}} end}
+ GetAccountInfoByID = function() return {gameAccountInfo = W.bnetGame} end}
+WOW_PROJECT_MAINLINE, WOW_PROJECT_CLASSIC, WOW_PROJECT_ID = 1, 2, 18
+W.bnetGame = {characterName = "Bnet Friend", playerGuid = "Player-1-BN", wowProjectID = 18}
 W.scores = {}
 C_PvP = {GetScoreInfo = function(i) return W.scores[i] end, IsMatchFactional = function() return true end}
 GetNumBattlefieldScores = function() return #W.scores end

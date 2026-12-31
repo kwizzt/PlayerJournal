@@ -41,7 +41,7 @@ local function BattleNetCharacter(bnID)
 	if not Plain(bnID) or bnID == 0 then return nil end
 	local acc = C_BattleNet.GetAccountInfoByID(bnID)
 	local game = acc and acc.gameAccountInfo
-	if not game or not Plain(game.characterName) then return nil end
+	if not ns.PlaysHere(game) or not Plain(game.characterName) then return nil end
 	return ns.CanonName(game.characterName, Plain(game.realmName)), Plain(game.playerGuid)
 end
 

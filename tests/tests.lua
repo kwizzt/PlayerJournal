@@ -103,6 +103,10 @@ table.insert(W.inbox, 1, {nil, nil, "Mail Er", "Hi", 0, 0, 30, nil, false, false
 SendMail("roland ironvale", "Thanks", "bye") Fire("MAIL_SEND_SUCCESS") eq(rows{kinds = "M"}[1].p, id, "sent mail finds the profile")
 -- battle.net
 Fire("CHAT_MSG_BN_WHISPER", "hey bn", "|Kq1|k", "", "", "", "", 0, 0, "", 0, 1, "", 7) assert(P("Bnet Friend"), "bnet")
+-- a friend on another version of WoW, in another game, or on one the game hides gets no profile, in both directions
+for what, project in pairs({Retail = WOW_PROJECT_MAINLINE, Classic = WOW_PROJECT_CLASSIC, Other = false, Hidden = Secret()}) do W.bnetGame = {characterName = what .. " Friend", playerGuid = "Player-9-" .. what, wowProjectID = project or nil}
+ for _, e in ipairs({"CHAT_MSG_BN_WHISPER", "CHAT_MSG_BN_WHISPER_INFORM"}) do Fire(e, "bn elsewhere", "|Kq1|k", "", "", "", "", 0, 0, "", 0, 1, "", 7) end eq(P(what .. " Friend"), nil, "no profile: " .. what) end eq(#rows{text = "bn elsewhere"}, 0, "nor their words")
+W.bnetGame = {characterName = "Bnet Friend", playerGuid = "Player-1-BN", wowProjectID = WOW_PROJECT_ID} Fire("CHAT_MSG_BN_WHISPER_INFORM", "bn back here", "|Kq1|k", "", "", "", "", 0, 0, "", 0, 1, "", 7) eq(#rows{text = "bn back here"}, 1, "here it is kept")
 -- restart drops stale line numbers
 W.locked = true Chat("SAY", "old", "Anna Lake", "Player-1-L") Boot(true) W.locked = false Advance(20) eq(#rows{text = "old"}, 0, "stale lines not misread") eq(#rows{kinds = "h"}, 2, "marked instead")
 -- PvP
@@ -185,7 +189,8 @@ W.friends = {{name = "Roland Ironvale", guid = "Player-1-A"}, {name = "Never Met
 SpyPerCharDB = {KOSData = {["Grom Skull"] = 1, ["Roland Ironvale"] = 1}} eq(NS.TagOf(gid), "kos", "Spy list") eq(select(2, NS.TagOf(gid)), "On Spy's Kill on Sight list", "says why") eq(NS.TagOf(id), "kos", "kos beats friend") eq(NS.SpyCount(), 2, "Spy count")
 Click(ui.tagButtons.kos) eq(NS.TagOf(id), nil, "switched off by hand") eq(NS.db.players[id].tag, "none", "stays off") Click(ui.tagButtons.friend) eq(NS.TagOf(id), "friend", "by hand beats Spy") Click(ui.tagButtons.kos) eq(NS.db.players[id].tag, nil, "back to automatic") eq(SpyPerCharDB.KOSData["Roland Ironvale"], 1, "Spy untouched")
 SpyPerCharDB = {KOSData = "odd"} eq(NS.TagOf(gid), nil, "odd Spy data") SpyPerCharDB = "odd" eq(NS.TagOf(gid), nil, "odd Spy data 2") SpyPerCharDB = nil W.friends = {} Fire("FRIENDLIST_UPDATE") Advance(3) eq(NS.TagOf(id), nil, "unfriended")
-W.bnet = {{battleTag = "Rol#1", games = {{playerGuid = "Player-1-A", characterName = "Roland Ironvale"}, {characterName = "", playerGuid = nil}}}} Fire("BN_FRIEND_INFO_CHANGED", 1) Advance(3) eq(NS.TagOf(id), "friend", "Battle.net friend online")
+W.bnet = {{battleTag = "Rol#1", games = {{playerGuid = "Player-9-A", characterName = "Roland Ironvale", wowProjectID = WOW_PROJECT_MAINLINE}}}} Fire("BN_FRIEND_INFO_CHANGED", 1) Advance(3) eq(NS.TagOf(id), nil, "a friend's namesake on Retail") eq(NS.db.bnet[id], nil, "not linked")
+W.bnet = {{battleTag = "Rol#1", games = {{playerGuid = "Player-9-A", characterName = "Else Where", wowProjectID = WOW_PROJECT_MAINLINE}, {playerGuid = "Player-1-A", characterName = "Roland Ironvale", wowProjectID = WOW_PROJECT_ID}, {characterName = "", playerGuid = nil}}}} Fire("BN_FRIEND_INFO_CHANGED", 1) Advance(3) eq(NS.TagOf(id), "friend", "Battle.net friend online")
 W.bnet[1].games = {} Fire("BN_FRIEND_INFO_CHANGED", 1) Advance(3) eq(NS.TagOf(id), "friend", "Battle.net friend offline") W.bnet = {{battleTag = "Other#2", games = {}}} Fire("BN_FRIEND_LIST_SIZE_CHANGED") Advance(3) eq(NS.TagOf(id), nil, "removed Battle.net friend")
 W.friends = {{name = Secret(), guid = Secret()}} W.bnet = {{battleTag = Secret(), games = {}}} Fire("FRIENDLIST_UPDATE") Advance(3) W.friends, W.bnet = {}, {} Fire("FRIENDLIST_UPDATE") Advance(3)
 -- order, on every page, and with the limit

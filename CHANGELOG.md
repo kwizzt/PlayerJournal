@@ -4,7 +4,7 @@
 
 - A new journal asks whether to save what people say: whispers, chat, emotes and mail. This is off until you turn it on. With it off, you still see who you met, when and where, and what you did together. If you already have a journal, it keeps saving messages until you turn off "What people say" under Options. Turning it off deletes nothing.
 - It also asks who it should remember: the people you play with, or everyone you meet. If you already have a journal, nothing changes. The same choice is under Options, where strangers who talk near you now have a switch of their own.
-- New "Back up or import" under Options, also `/pj backup`: copy your whole journal as text, and add a backup to a journal. An import deletes and replaces nothing, and you can undo it for a week.
+- New "Back up or import" under Options, also `/pj backup`: copy your whole journal as text, and add a backup to a journal. An import deletes and replaces nothing, and you can undo it for a week. Your friends' BattleTags are not in the text.
 - Group finder: a journal icon before groups with someone you know, and your history with them when you point at the listing. People you avoid or hunt get a warning sign there.
 - When someone outside your group buffs or revives you, the journal remembers it and offers a "Say thanks" button that uses the game's thank emote.
 - When you buff someone outside your group, the journal notes whether a buff, an emote or a thank-you came back within two minutes. A small pill on their profile and in the hover info shows how many were answered and how many were not, and the Stats tab has the total. Buffs from a fight are read after it, and what can't be known isn't counted.
@@ -37,6 +37,7 @@
 - Fixed: "[Show them]" in chat, for people you met before, showed nobody once you had left the raid or battleground.
 - Fixed: people in your group could be "last seen" where you were while they were somewhere else, and long quiet groups did not count as seeing them.
 - Fixed: mail from someone whose profile you deleted brought the profile back while it was still in your mailbox.
+- Fixed: a whisper with a Battle.net friend who was playing another version of WoW gave their character there a profile in your journal. It could also tag a player here with the same name as a friend.
 - Fixed: "need tanks" counted as a thank-you.
 - Fixed: renaming a label to nothing deleted it.
 - New under Options, off by default: a debug panel for finding bugs in Player Journal. It shows what `/pj status` says, a log of recent events and errors, and a report to copy. The report leaves out chat and the names of people in your journal, but read it before you share it: the text of an error can still hold a name.

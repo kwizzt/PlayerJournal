@@ -81,8 +81,9 @@ end
 
 -- Making a backup -------------------------------------------------------------------------
 
--- What is only about this moment or this computer stays out.
-local LEAVE = { debug = true, pending = true, before = true, undo = true, ask = true }
+-- What is only about this moment or this computer stays out, and so do BattleTags, which
+-- are your friends' own. Backups from before 0.10.0-test15 still have them.
+local LEAVE = { debug = true, pending = true, before = true, undo = true, ask = true, bnet = true }
 
 -- The texts to copy, each a part of the backup.
 function ns.MakeBackup()

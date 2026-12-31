@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.10.0-test14, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.0-test15, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -86,7 +86,8 @@ FRIENDS, AVOID, KILL ON SIGHT AND FAVORITES
   Tags also come by themselves: Friend from your friends lists, Kill on Sight
   from the Spy addon's list for this character while Spy is running. A tag you set
   or remove yourself wins. The journal never changes those lists.
-  Battle.net friends count once you have been online with that character.
+  Battle.net friends count once they have been online with that character while you
+  were. Only their characters in World of Warcraft: Forever count.
   "Options" can turn the automatic tags off.
 
 GANKERS
@@ -243,7 +244,10 @@ BACKUP
   "Copy my journal" turns all of it into one long text: people, messages, notes, runs,
   paths and options. Press Ctrl+C (Cmd+C on a Mac) and paste it into a text file. A large
   journal comes in several parts, which can go into the same file. The text is not
-  encrypted: whoever has it can read your notes and saved messages.
+  encrypted: whoever has it can read your notes and saved messages. The BattleTags of
+  your friends are not in it. In a journal brought back on another computer, a Battle.net
+  friend therefore gets the automatic Friend tag again once they are online with that
+  character. Tags you set yourself are in the backup.
   "Import a backup" takes such a text, shows what is in it, and then adds it to your
   journal. Nothing you have is deleted or replaced, and importing the same backup twice
   adds nothing. When both have a note on someone, both texts are kept, yours first; if
