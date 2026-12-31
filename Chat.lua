@@ -85,9 +85,31 @@ local function HasHistory(id)
 			or ns.Helped(p) > 0 or ns.Gave(p) > 0)
 end
 
--- Size 0 is the height of the chat text. The game skips this for names it hides from addons.
+-- The icon to put before the name of someone who speaks, or nil. Needs only the saved
+-- data: ElvUI shows its older chat again while you are still logging in.
+local function SpeakerIcon(name)
+	if not ns.db or not ns.db.settings.chatIcon then return nil end
+	local id = ns.FindPlayer(ns.CanonName(name))
+	-- Size 0 is the height of the chat text.
+	if id and HasHistory(id) then return Look.Icon("journal", 0) .. " " end
+end
+
+-- The game skips this for names it hides from addons.
 ChatFrameUtil.AddSenderNameFilter(function(_, shown, _, sender)
-	if not ns.ready or not ns.db.settings.chatIcon then return nil end
-	local id = ns.FindPlayer(ns.CanonName(sender))
-	if id and HasHistory(id) then return Look.Icon("journal", 0) .. " " .. shown end
+	local icon = SpeakerIcon(sender)
+	return icon and icon .. shown
 end)
+
+-- ElvUI's chat writes the names itself and skips the filter above. It hands over each
+-- finished line instead, in which the first link to a player is the one who speaks. The
+-- lines it keeps for the next login are saved without this.
+local function AddIcon(line)
+	if ns.isSecret(line) then return line end
+	local before, kind, name, after = line:match("^(.-|H(player%a*):([^:|]+)[^|]*|h%[?)(.*)$")
+	local icon = (kind == "player" or kind == "playerCommunity") and SpeakerIcon(name)
+	if not icon or after:sub(1, #icon) == icon then return line end
+	return before .. icon .. after
+end
+
+local elvChat = ElvUI and ElvUI[1]:GetModule("Chat", true)
+if elvChat then elvChat:AddPluginMessageFilter(AddIcon) end
