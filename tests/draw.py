@@ -166,9 +166,9 @@ def draw(n):
         for t in sorted([k for k in kids if rg(k,'__kind') in('Texture','FontString')],key=lambda k:LAY.get(rg(k,'__layer'),2)): walk(t,clip)
         for k in kids:
             if rg(k,'__kind') not in('Texture','FontString') and rg(k,'__tpl')!='PanelTabButtonTemplate': walk(k,clip)
-    walk(own if own is not None else ui().frame if JOURNAL else G.NS.warning if n==8 else G.NS.recap if n==14 else G.GameTooltip if 17<n<22 or n==29 else G.PICTURE if n in (24,25,26,30,31,34,35,36,37,38,39,40,41,42,45) else ui().frame,None)
+    walk(own if own is not None else ui().frame if JOURNAL else G.NS.warning if n==8 else G.NS.recap if n==14 else G.GameTooltip if 17<n<22 or n in (29,48) else G.PICTURE if n in (24,25,26,30,31,34,35,36,37,38,39,40,41,42,45) else ui().frame,None)
     for f in late: f()
-    if own is None and ui() and ui().frame and rg(ui().frame,'__shown') and n not in (8,14,18,19,20,21,24,25,26,29,30,31,34,35,36,37,38,39,40,41,42,45):
+    if own is None and ui() and ui().frame and rg(ui().frame,'__shown') and n not in (8,14,18,19,20,21,24,25,26,29,30,31,34,35,36,37,38,39,40,41,42,45,48):
         fr=solve(ui().frame,memo); x=fr[0]+12
         for i,tab in enumerate(ui().frame.Tabs.values(),1):
             nm=str(rg(tab,'__text')); on=ui().tab==i and not rg(ui().options,'__shown'); w=font(11).getlength(nm)+34
@@ -179,8 +179,8 @@ def draw(n):
             inner+=f"<div style='height:20px;white-space:nowrap;color:{'#ffd100' if len(i)<2 else '#fff'}'>{'' if len(i)<2 else '<span style=color:#ffd100>'+(('☑' if i[2] else '☐') if rg(G.MENU,'__tpl')=='UIPanelIconDropdownButtonTemplate' else '◉' if i[2] else '○')+'</span> '}{html.escape(i[1])}</div>"
         out.append(f"<div style='position:absolute;left:{x}px;top:{y}px;width:{w}px;max-height:{room}px;overflow:hidden;background:#14110d;border:1px solid #7a6a45;padding:6px 8px;box-sizing:border-box;font:500 11px/20px Inter'>{inner}</div>")
     if G.TIP:
-        a=solve(G.TIP[1],memo); inner=''.join('<div style="min-height:6px">'+''.join(f"<span style='color:{p[2] or 'inherit'}'>{html.escape(p[1])}</span>" if p[0]=='t' else icon(p[1],p[2],inline=True) for p in parts(str(l)))+'</div>' for l in G.TIP[2].values())
+        a=solve(G.TIP[1],memo); inner=''.join('<div style="min-height:6px">'+''.join(f"<span style='color:{p[2] or 'inherit'}'>{html.escape(p[1]).replace(chr(10),'<br>')}</span>" if p[0]=='t' else icon(p[1],p[2],inline=True) for p in parts(str(l)))+'</div>' for l in G.TIP[2].values())
         out.append(f"<div style='position:absolute;left:{min(a[0],660)}px;bottom:{660-a[1]+2}px;max-width:300px;background:#0a0a0f;border:1px solid #8d8d9d;border-radius:4px;padding:8px 10px;font:500 12px/15px Inter;color:#fff'>{inner}</div>")
     p=f'{OUT}/{n}.html'; open(p,'w').write("<meta charset=utf8><style>@font-face{font-family:Inter;src:url(file://"+FONT+")}body{margin:0;background:#35502f}</style>"+''.join(out))
     subprocess.run([CHROME,'--headless','--no-sandbox','--disable-gpu','--hide-scrollbars','--allow-file-access-from-files',f'--screenshot={OUT}/{n}.png','--window-size=980,660','--force-device-scale-factor=2','file://'+os.path.abspath(p)],capture_output=True,timeout=60)
-for n in (sys.argv[2:] or G.PAGES[JOURNAL].split()) if JOURNAL else map(int,sys.argv[2:] or [*range(1,22),32,33,34,35,36,37,38,39,40,41,42,43,44,45]): draw(n)
+for n in (sys.argv[2:] or G.PAGES[JOURNAL].split()) if JOURNAL else map(int,sys.argv[2:] or [*range(1,22),32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48]): draw(n)

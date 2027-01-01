@@ -5,7 +5,8 @@ local Color, Icon = Look.Color, Look.Icon
 local LEFT, INDENT = ns.LEFT, ns.INDENT
 
 local PERSON_H = 42
-local FACTS_Y = 95 -- where the facts below the banner start
+local CARDS_Y, CARD_W, CARD_H = 92, 250, 56 -- when you last saw and first met them, below the banner
+local FACTS_Y = CARDS_Y + CARD_H + 9 -- where the facts below the cards start
 local NOTE_H, NOTE_BIG_H = 27, 170 -- two lines, and room to write
 
 -- Lists of people --------------------------------------------------------------
@@ -112,10 +113,7 @@ local function RefreshTimeline()
 end
 
 local function PersonFacts(id, p)
-	local first = ns.FirstText(p, ns.When(p.first), p.firstPlace)
-	if p.levels and p.levels[2] ~= p.level then first = first .. " at level " .. p.levels[2] end
-	if p.formerly then first = first .. "  (formerly " .. p.formerly .. ")" end
-	local lines = { first, ns.Capital(ns.LastText(p.last, p.lastPlace, p.far)) }
+	local lines = { p.formerly and "Formerly " .. p.formerly }
 	-- Runs are on one line, because there is room for five. Gankers are on
 	-- the other side and cannot buff you.
 	local together, against = ns.Together(id)
@@ -189,6 +187,9 @@ local function RefreshPerson()
 	local p = ui.personId and ns.db.players[ui.personId]
 	if not p then return end
 	RefreshBanner()
+	ui.lastCard:SetTime(p.last, ns.LastSeenParts(p.last, p.lastPlace, p.far))
+	ui.firstCard:SetTime(p.first, ns.FirstMetParts(p))
+	ui.firstCard.level:SetText(p.levels and p.levels[2] ~= p.level and "at level " .. p.levels[2] or "")
 	ui.personFacts:SetText(PersonFacts(ui.personId, p))
 	-- What is below moves down when there is more to tell than usual.
 	ui.personBelow:SetPoint("TOPLEFT", 0, -math.max(164, FACTS_Y + math.ceil(ui.personFacts:GetStringHeight()) + 8))
@@ -373,6 +374,36 @@ local function CreateBanner(parent)
 	return b
 end
 
+-- A time on the profile: an icon and a label, the time in large, and the place.
+local function CreateTimeCard(person, icon, x)
+	local card = CreateFrame("Frame", nil, person)
+	card:SetSize(CARD_W, CARD_H)
+	card:SetPoint("TOPLEFT", x, -CARDS_Y)
+	Look.Fill(card, "2a241b")
+	Look.Border(card, 0, 1):Paint("5d5138")
+	Look.SetIcon(Look.Picture(card, 14, "TOPLEFT", 9, -6), icon)
+	card.label = Look.Text(card, "GameFontNormalSmall")
+	card.label:SetPoint("TOPLEFT", 27, -8)
+	card.level = Look.Text(card, "GameFontHighlightSmall")
+	card.level:SetPoint("TOPRIGHT", -9, -8)
+	card.level:SetTextColor(Look.RGB(Look.GRAY))
+	card.time = Look.Text(card, "GameFontHighlightLarge")
+	card.time:SetPoint("TOPLEFT", 9, -22)
+	card.place = Look.Text(card, "GameFontHighlightSmall")
+	card.place:SetPoint("TOPLEFT", 9, -41)
+	card.place:SetWidth(CARD_W - 18)
+	card.place:SetTextColor(Look.RGB(Look.GRAY))
+	card:EnableMouse(true)
+	Look.Tip(card, function() return ns.Date(card.t) .. date(" at %H:%M", card.t) .. "\n" .. card.place:GetText() end)
+	function card:SetTime(t, label, when, place)
+		self.t = t
+		self.label:SetText(label)
+		self.time:SetText(when)
+		self.place:SetText(place or "Place not known")
+	end
+	return card
+end
+
 local function BuildNote(person)
 	local label = person:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
 	label:SetPoint("TOPLEFT", ui.personBelow, "TOPLEFT", 0, -28)
@@ -448,6 +479,8 @@ local function BuildProfile(page)
 	ui.person = person
 	ui.personNone = ns.CreateHint(page, person, nil, 420)
 	ui.banner = CreateBanner(person)
+	ui.lastCard = CreateTimeCard(person, "clock", 0)
+	ui.firstCard = CreateTimeCard(person, "flag", CARD_W + 6)
 	ui.personFacts = person:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	ui.personFacts:SetPoint("TOPLEFT", 0, -FACTS_Y)
 	ui.personFacts:SetWidth(506)

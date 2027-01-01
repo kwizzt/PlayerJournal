@@ -47,3 +47,13 @@ def ask(name,left,right,icons):
     i.resize((64,64),Image.LANCZOS).save(O+f'/ask{name}.tga')
 W,F,OK=(18,48,80),(74,50,18),(20,56,33)
 ask('water',W,W,[('water',20,7)]); ask('food',F,F,[('food',20,7)]); ask('both',W,F,[('water',14,3.5),('food',14,16.5)]); ask('done',OK,OK,[])
+# the clock for when you last saw someone and the flag for when you first met, 14 by 14 on screen
+def drawn(name,draw):
+    i=Image.new('RGBA',(256,256),(0,0,0,0)); draw(ImageDraw.Draw(i)); i.resize((32,32),Image.LANCZOS).save(O+f'/{name}.tga')
+def clock(d):
+    d.ellipse((10,10,246,246),fill=(232,196,104,255)); d.ellipse((38,38,218,218),fill=(38,31,20,255))
+    for p in ((128,68),(178,152)): d.line([(128,128),p],fill=(255,240,200,255),width=24); d.ellipse((p[0]-12,p[1]-12,p[0]+12,p[1]+12),fill=(255,240,200,255))
+    d.ellipse((114,114,142,142),fill=(255,240,200,255))
+def flag(d):
+    d.polygon([(66,24),(236,82),(66,146)],fill=(79,200,110,255)); d.rounded_rectangle((40,10,68,248),14,fill=(222,200,150,255))
+drawn('clock',clock); drawn('flag',flag)

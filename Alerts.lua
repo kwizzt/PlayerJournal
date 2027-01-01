@@ -38,15 +38,20 @@ local function Link(id) return "|Haddon:PlayerJournal:" .. id .. "|h[" .. ns.Col
 ns.PersonLink = Link
 
 -- Hovering over or grouping with someone already counts as seeing them, so this
--- is about the time before.
+-- is about the time before: when, where, and whether you only heard from them.
+-- Nothing on the first visit.
+function ns.SeenBefore(p)
+	if time() - p.last < ns.SAME_VISIT then return p.prev, p.prevPlace, p.prevFar end
+	return p.last, p.lastPlace, p.far
+end
+
 local function LastSeen(p)
-	local t, place, far = p.last, p.lastPlace, p.far
-	if time() - t < ns.SAME_VISIT then t, place, far = p.prev, p.prevPlace, p.prevFar end
+	local t, place, far = ns.SeenBefore(p)
 	if not t then return ns.FirstText(p, ns.Ago(p.first)) end
 	return ns.FirstText(p, ns.Day(p.first)) .. ", " .. ns.LastText(t, place, far)
 end
 
--- What there was between you before now, a line each: runs, fights, and when you met.
+-- What there was between you before now, a line each: runs, fights and help.
 local function HistoryLines(id)
 	local p, out = ns.db.players[id], {}
 	local together, against = ns.Together(id, true)
@@ -57,7 +62,6 @@ local function HistoryLines(id)
 	local helped, counts = ns.HelpText(p), ns.CountsText(p)
 	if helped then out[#out + 1] = ns.Capital(helped) end
 	if counts then out[#out + 1] = counts end
-	out[#out + 1] = LastSeen(p)
 	return out
 end
 ns.HistoryLines = HistoryLines
@@ -136,6 +140,7 @@ function ShowNext()
 	local note = ShortNote(p, WARN_CHARS)
 	if note then lines[#lines + 1] = Color(Look.NOTE, note) end
 	for _, line in ipairs(HistoryLines(id)) do lines[#lines + 1] = Color("c9c4b8", line) end
+	lines[#lines + 1] = Color("c9c4b8", LastSeen(p))
 	box.text:SetText(table.concat(lines, "\n"))
 	box.ok.text:SetText(#queue > 1 and "Next (" .. #queue - 1 .. " more)" or "OK")
 	box:SetHeight(96 + math.ceil(box.text:GetStringHeight()) + 12 + 25 + 12)

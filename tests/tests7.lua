@@ -51,24 +51,24 @@ local function Hover(u)
 	ShowTRP3("mouseover")
 end
 Hover(TOBIN)
-eq(Count(theirs, "First met"), 1, "our lines move to Total RP 3's tooltip")
+eq(Count(theirs, "flag.tga"), 1, "our lines move to Total RP 3's tooltip")
 eq(theirs.shows, 2, "it is made larger for them")
 GameTooltip:Hide()
-eq(Count(theirs, "First met"), 1, "and are not added twice")
+eq(Count(theirs, "flag.tga"), 1, "and are not added twice")
 ShowTRP3("mouseover")
-eq(Count(theirs, "First met"), 1, "but again after it was filled again")
+eq(Count(theirs, "flag.tga"), 1, "but again after it was filled again")
 W.trpHides = false
 Hover(TOBIN)
-eq(Count(theirs, "First met"), 0, "nothing when the game's tooltip stays")
-eq(Count(GameTooltip, "First met"), 1, "because it is there")
+eq(Count(theirs, "flag.tga"), 0, "nothing when the game's tooltip stays")
+eq(Count(GameTooltip, "flag.tga"), 1, "because it is there")
 W.trpHides = true
 NS.db.settings.hover = false Hover(TOBIN)
-eq(Count(theirs, "First met"), 0, "the option turns it off") NS.db.settings.hover = true
+eq(Count(theirs, "flag.tga"), 0, "the option turns it off") NS.db.settings.hover = true
 theirs.isFading = true
 theirs:SetOwner(UIParent) GameTooltip:Hide()
-eq(Count(theirs, "First met"), 0, "not while it fades")
+eq(Count(theirs, "flag.tga"), 0, "not while it fades")
 Hover(MIRA)
-eq(Count(theirs, "First met"), Id(MIRA) and 1 or 0, "nothing for a stranger")
+eq(Count(theirs, "flag.tga"), Id(MIRA) and 1 or 0, "nothing for a stranger")
 W.units.mouseover = nil
 
 -- Group finder ----------------------------------------------------------------

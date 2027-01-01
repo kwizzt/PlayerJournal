@@ -4,6 +4,20 @@ local _, ns = ...
 local Plain, Look = ns.Plain, ns.Look
 local Color, Icon = Look.Color, Look.Icon
 
+-- "(clock) 2 days ago  Goldshire, Elwynn Forest". The icon stands for the label, which is
+-- there in words only when the icon would say too little.
+local function TimeLine(icon, label, when, place, inTouch)
+	local rest = not place and label:lower() or inTouch and label:lower() .. ", " .. place:lower() or place
+	return Icon(icon, 14) .. " " .. Color("ffffff", when) .. "  " .. Color(Look.GRAY, rest)
+end
+
+-- When you saw them before, and when you met, a line each.
+local function AddTimes(p, out)
+	local t, place, far = ns.SeenBefore(p)
+	if t then out[#out + 1] = TimeLine("clock", ns.LastSeenParts(t, place, far)) end
+	out[#out + 1] = TimeLine("flag", ns.FirstMetParts(p))
+end
+
 -- What the journal says about someone, a line each.
 function ns.JournalLines(id)
 	local p, tag = ns.db.players[id], ns.TagOf(id)
@@ -16,6 +30,7 @@ function ns.JournalLines(id)
 	local note = ns.ShortNote(p, ns.NOTE_CHARS)
 	if note then out[#out + 1] = Color(Look.NOTE, note) end
 	for _, line in ipairs(ns.HistoryLines(id)) do out[#out + 1] = line end
+	AddTimes(p, out)
 	return out
 end
 

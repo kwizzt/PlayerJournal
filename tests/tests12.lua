@@ -21,7 +21,7 @@ Zone("Westfall") See(Unit("Anna")) local anna, annaId = P("Anna Test") eq(anna.f
 Zone("Duskwood") Advance(4000) Chat("WHISPER", "hello", "Anna Test", "Player-1-Anna") Advance(5)
 eq(anna.lastPlace, nil, "no place") eq(anna.far, true, "heard, not seen") has(NS.LastText(anna.last, nil, anna.far), "last heard from", "in words")
 Advance(4000) See(Unit("Anna")) eq(anna.far, nil, "seen again") eq(NS.db.places[anna.lastPlace].zone, "Duskwood", "in the new place")
-Chat("WHISPER", "hi", "Berta Test", "Player-1-Berta") Advance(5) local berta, bertaId = P("Berta Test") has(NS.FirstText(berta, "today", berta.firstPlace), "First contact today, by whisper", "never met")
+Chat("WHISPER", "hi", "Berta Test", "Player-1-Berta") Advance(5) local berta, bertaId = P("Berta Test") has(NS.FirstText(berta, "today"), "First contact today, by whisper", "never met")
 
 -- The first time, the newest one is open; nothing changes what you chose.
 PlayerJournal_Toggle() Advance(1) Click(ui.frame.Tabs[1]) eq(ui.personId, bertaId, "the top one opens") NS.OpenPerson(annaId) Advance(1) Click(ui.frame.Tabs[2]) Click(ui.frame.Tabs[1]) eq(ui.personId, annaId, "your choice stays")

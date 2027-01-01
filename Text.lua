@@ -166,6 +166,19 @@ function ns.Ago(t)
 	return ns.Day(t)
 end
 
+-- "Dec 27, 2026".
+function ns.Date(t) return date("%b ", t) .. tonumber(date("%d", t)) .. date(", %Y", t) end
+
+-- The same as Ago in whole words, where there is room: "5 minutes ago".
+function ns.AgoInWords(t)
+	local s = time() - t
+	if s < 60 then return "Just now" end
+	if s < 3600 then return ns.Count(math.floor(s / 60), "minute") .. " ago" end
+	if s < 86400 then return ns.Count(math.floor(s / 3600), "hour") .. " ago" end
+	if s < 86400 * 60 then return ns.Count(math.floor(s / 86400), "day") .. " ago" end
+	return ns.Date(t)
+end
+
 -- From how many seconds on a unit is used, how long it is, and its name.
 local UNITS = {
 	{ 86400 * 60, 86400 * 30, "month" }, { 86400 * 14, 86400 * 7, "week" }, { 86400, 86400, "day" }, { 3600, 3600, "hour" },
@@ -179,10 +192,10 @@ local function InPlace(id)
 	return place and " in " .. place or ""
 end
 
--- "First met 2026-01-05 in Goldshire, Elwynn Forest"; `when` is the time in words.
-function ns.FirstText(p, when, place)
+-- "First met 2026-01-05"; `when` is the time in words.
+function ns.FirstText(p, when)
 	if ns.MetFar(p) then return "First contact " .. when .. (p.why == "mail" and ", by mail" or ", by whisper") end
-	return "First met " .. when .. InPlace(place)
+	return "First met " .. when
 end
 
 -- "last seen 2 h ago", or "last heard from 2 h ago".
@@ -191,6 +204,19 @@ function ns.LastAgo(t, far) return (far and "last heard from " or "last seen ") 
 -- The same with the place: "last seen 2 h ago in Goldshire, Elwynn Forest".
 function ns.LastText(t, place, far)
 	return ns.LastAgo(t, far) .. InPlace(place)
+end
+
+-- The last time and the first, for the cards on a profile and the hover info: a label, the
+-- time, and the place if it is known. Without a meeting it is how you were in touch, and then
+-- the last value is true.
+function ns.LastSeenParts(t, place, far)
+	return far and "Last heard from" or "Last seen", ns.AgoInWords(t), far and "In chat or by mail" or ns.PlaceText(place), far
+end
+
+function ns.FirstMetParts(p)
+	local when = time() - p.first < 86400 and ns.AgoInWords(p.first) or ns.Date(p.first)
+	if ns.MetFar(p) then return "First contact", when, p.why == "mail" and "By mail" or "By whisper", true end
+	return "First met", when, ns.PlaceText(p.firstPlace)
 end
 
 -- "6 days ago", for sentences.

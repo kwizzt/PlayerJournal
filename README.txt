@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.11.0-test3, for World of Warcraft: Forever
+PLAYER JOURNAL 0.11.0-test4, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -112,9 +112,10 @@ LABELS
 
 HOVERING AND GROUPS
   Hover over a player who is in your journal, and the game's tooltip also shows
-  their tag, the start of your note, your history together, when you met and where
-  you last saw them. For a whisper, guild or General chat it says "last heard
-  from", without a place. What is from Player Journal stands between the gold lines.
+  their tag, the start of your note, your history together, when and where you last
+  saw them (the clock) and when and where you first met (the green flag). After a
+  whisper, guild or General chat it says "last heard from", without a place. A
+  profile has both on cards; point at one for the exact date and time. What is from Player Journal stands between the gold lines.
   When someone tagged Avoid or Kill on Sight is in your group, a box, a chat line
   and a sound tell you, once per group. Click the name in chat to open the profile.
   With Total RP 3 the hover info is in its tooltip when that one replaces the game's.

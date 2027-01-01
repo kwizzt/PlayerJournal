@@ -118,7 +118,14 @@ local function ThankYou(n)
  if n > 43 then own.byWho = true for i, l in ipairs({{"PRIEST", nil, "female", "Light bless you, sister {name}!"}, {"PRIEST", nil, nil, "Light bless you, {name}!"}, {"MAGE", nil, nil, "Thank you, {name}! I feel smarter already."}, {nil, "NightElf", nil, "Elune-adore, {name}, and thank you!"}, {nil, nil, "female", "My thanks, lady {name}!"}}) do own.lines[i] = {class = l[1], race = l[2], gender = l[3], text = l[4]} end end
  if n == 45 then Advance(700) NS.OfferThanks(anna, "b", "Power Word: Fortitude, Shadow Protection", GetTime()) PICTURE = NS.thanksBox return end
  Options(n) NS.ui.options.rows.thanks.button.__scripts.OnClick() end
+-- Met a while ago: the cards while one is pointed at (46), with a whisper and a long place (47), and the hover info (48).
+local function Times(n) TIP = nil
+ local who = id("Roland Ironvale") local p = NS.db.players[who] p.first, p.levels = W.now - 86400 * 95, {W.now - 86400 * 95, 12} p.last, p.lastPlace, p.prev = W.now - 3700, p.firstPlace, nil
+ if n == 47 then p.last, p.lastPlace, p.far = W.now - 86400 * 3, nil, true NS.db.places[900] = {sub = "Ruins of the Bloodsail Buccaneers Camp", zone = "Stranglethorn Vale"} p.firstPlace = 900 end
+ if n == 48 then p.note = "Good tank, knows Deadmines well." return Tooltip(1) end
+ NS.OpenPerson(who) Advance(1) if n == 46 then local c = NS.ui.firstCard c.__scripts.OnEnter(c) TIP = {c, GameTooltip.lines} end end
 function Scene(n)
+ if n >= 46 then return Times(n) end
  if n >= 43 then return ThankYou(n) end
  if n >= 35 then return Backup(n) end
  if n == 34 then return GameOptions() end if n >= 32 then return Options(n) end if n >= 30 then return Debugging(n) end
