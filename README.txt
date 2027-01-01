@@ -174,8 +174,9 @@ JOURNEY
   You are the gold dot. A thin dashed line means the game did not tell where someone was
   for up to three minutes; they may have gone another way.
   Signs: a class icon where you met someone, a skull where you died, crossed swords
-  where you killed a player, a gate for a dungeon, raid or battleground. Playback
-  pauses briefly at the most important ones. Several visits to one place are one sign.
+  where you killed a player, a gate for a dungeon, raid or battleground, and a round
+  badge with the number where you reached a level. Playback pauses briefly at the most
+  important ones. Several visits to one place are one sign.
   When you die the map turns gray and blue, and dots show the way from the graveyard.
   A hearthstone, a swirl, a gryphon, a boat or a zeppelin shows how you traveled. The way
   on a boat is dotted. When the journal can't tell a portal from a teleport, it says so.

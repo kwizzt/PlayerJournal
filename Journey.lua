@@ -304,7 +304,7 @@ local function ReadEvents(char, stretches, from, done)
 			local text = kind == "D" and select(9, ns.ParseRow(row)) or nil
 			events[#events + 1] = { kind = kind, t = t, id = id, weight = FATE[kind], place = place, text = text }
 		elseif kind == "L" then
-			levels[#levels + 1] = { t = t, level = tonumber(row:match("%d+$")) }
+			levels[#levels + 1] = { kind = "level", t = t, level = tonumber(row:match("%d+$")), weight = 15, place = place }
 		end
 	end, function()
 		table.sort(events, function(a, b) return a.weight > b.weight end)
@@ -800,6 +800,7 @@ local function PlaceLevels(film, levels)
 		local s
 		l.x, l.y, _, s = Journey.At(film, l.f)
 		l.land = s.land
+		table.insert(film.signs, l)
 	end
 end
 

@@ -27,7 +27,7 @@ local WAY_BACK = 4 * 3600 -- seconds of someone's way shown when you point at th
 local TITLE = 60         -- pixels at the top that the title needs
 local SPIRIT = { 0.62, 0.82, 1 }
 
-local ICON = { v = "skull", D = "skull", k = "swords", run = "gate", leap = "teleport" } -- others are named like their picture
+local ICON = { v = "skull", D = "skull", k = "swords", run = "gate", leap = "teleport", level = "dot" } -- others are named like their picture
 local SIZE = { v = 24, k = 26, run = 26, met = 24, D = 15, boat = 24, zeppelin = 24 }
 local SMALL = 22         -- pixels, for all other signs of travel
 local INKS = { flight = "ffe6a0", hearth = "7fe0ff", teleport = "dcc8ff", portal = "dcc8ff", leap = "dcc8ff", summon = "f0b8ff", boat = "ffe6a0", zeppelin = "ffe6a0", tram = "ffe6a0" }
@@ -84,6 +84,7 @@ local function CardText(e)
 	local place = ns.PlaceText(e.place)
 	if e.kind == "run" then return ns.RunTitle(e.run), RunFacts(e.run) end
 	if e.kind == "D" then return Color(Look.AGAINST, e.text or "You died"), place end
+	if e.kind == "level" then return Color(Look.GOLD, "You reached level " .. e.level), place end
 	if e.kind == "v" then return ns.ColorName(e.id) .. Color(Look.AGAINST, " killed you"), place end
 	if e.kind == "k" then return Color(Look.GOLD, "You killed ") .. ns.ColorName(e.id), place end
 	local n = #(e.with or {})
@@ -139,7 +140,7 @@ local function ShowSign(sign)
 		if #e.more > 8 then names[9] = ns.Count(#e.more - 8, "other") end
 		GameTooltip:AddLine("Also met here: " .. table.concat(names, ", "), 1, 1, 1, true)
 	end
-	if e.kind ~= "D" then GameTooltip:AddLine(Color(Look.GRAY, e.kind == "run" and "Click for who was there" or "Click for their entry")) end
+	if e.kind ~= "D" and e.kind ~= "level" then GameTooltip:AddLine(Color(Look.GRAY, e.kind == "run" and "Click for who was there" or "Click for their entry")) end
 	GameTooltip:Show()
 end
 
@@ -147,7 +148,7 @@ local function OpenSign(sign)
 	local e = sign.event
 	if e.kind == "run" then
 		ns.OpenRun(e.visits[#e.visits].runId, "who")
-	elseif e.kind ~= "D" and not e.travel then
+	elseif e.kind ~= "D" and e.kind ~= "level" and not e.travel then
 		ns.OpenPerson(e.id)
 	end
 end
@@ -175,6 +176,8 @@ local function MakeSign()
 	sign.count = sign:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	sign.count:SetPoint("BOTTOMLEFT", sign, "BOTTOMRIGHT", -8, -2)
 	sign.name = sign:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	sign.number = sign:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	sign.number:SetPoint("CENTER")
 	sign:SetScript("OnEnter", function()
 		journey.onSign = sign
 		ShowSign(sign)
@@ -189,13 +192,15 @@ end
 
 local function FillSign(sign, e)
 	sign.event = e
-	local size, met = SIZE[e.kind] or SMALL, e.kind == "met"
+	local size, met, level = SIZE[e.kind] or SMALL, e.kind == "met", e.kind == "level"
 	sign:SetSize(size, size)
 	sign.face:SetSize(size, size)
 	sign.icon:SetSize(size, size)
 	sign.icon:SetShown(not met)
 	sign.round:SetShown(met)
-	sign.face:SetShown(met)
+	sign.face:SetShown(met or level)
+	sign.number:SetText(level and e.level or "")
+	sign.icon:SetVertexColor(level and 0.13 or 1, level and 0.09 or 1, level and 0.05 or 1)
 	if met then
 		Look.SetClassIcon(sign.round, ns.db.players[e.id])
 	else
@@ -206,7 +211,7 @@ end
 -- What a sign is called when the whole journey is lit up.
 local function SignName(e)
 	if e.kind == "run" then return Color(Look.PLACE.ink, e.run.name) end
-	if e.kind == "D" or e.travel then return "" end
+	if e.kind == "D" or e.travel or e.kind == "level" then return "" end
 	return Color(ns.ClassColor(ns.db.players[e.id]), ns.db.players[e.id].name:match("^%S+"))
 end
 
@@ -822,14 +827,15 @@ local function FillSlider()
 	for _, e in ipairs(film.ranked) do
 		for _, visit in ipairs(e.visits or { e }) do
 			local x = SliderX(visit.f)
-			if (visit.stops or visit.travel and visit.kind ~= "flight") and not TakeSpot(taken, x, 0, SLIDER_GAP, 1, visit) then
+			if (visit.stops or visit.kind == "level" or visit.travel and visit.kind ~= "flight") and not TakeSpot(taken, x, 0, SLIDER_GAP, 1, visit) then
 				local icon = bar.icons:Take()
 				icon.event = visit
 				FillSign(icon, visit)
-				icon:SetSize(15, 15)
-				icon.icon:SetSize(15, 15)
+				local size = visit.kind == "level" and 20 or 15 -- room for the number
+				icon:SetSize(size, size)
+				icon.icon:SetSize(size, size)
 				icon.round:SetSize(12, 12)
-				icon.face:SetSize(15, 15)
+				icon.face:SetSize(size, size)
 				icon:SetPoint("CENTER", bar, "LEFT", x, 19)
 			end
 		end
@@ -905,7 +911,8 @@ end
 local function RingLeave(l) Pop(l.x, l.y, l.land, Ink(INKS[l.kind]), nil, -1) end
 
 local function RingLevel(l)
-	if l.land then Pop(l.x, l.y, l.land, Ink(Look.GOLD), Color(Look.GOLD, "Level " .. l.level)) end
+	l.shownAt = journey.clock
+	Pop(l.x, l.y, l.land, Ink(Look.GOLD), Color(Look.GOLD, "Level " .. l.level))
 end
 
 local function Catch(f)

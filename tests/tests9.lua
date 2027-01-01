@@ -48,7 +48,7 @@ local film J.Make(1, 0, function(f) film = f end) Advance(1)
 assert(film, "made")
 local kinds, by = {}, {} for _, e in ipairs(film.events) do kinds[#kinds + 1] = e.kind by[e.kind] = by[e.kind] or e end
 eq(table.concat(kinds, " "), "met run run v k", "what happened, in order")
-eq(#film.signs, 4, "the dungeon is one sign") eq(#by.run.visits, 2, "with two visits")
+eq(#film.signs, 5, "the dungeon is one sign, and there is the badge of your level") eq(#by.run.visits, 2, "with two visits")
 local x, y, t = J.At(film, 0) near(x, 456, 0.1, "starts in the middle") near(y, 5400 / (20000 * 490 / 912) * 490, 0.7, "of the map") near(t, start, 3, "at the time")
 near(by.met.x, 456, 0.5, "met there") near(by.met.y, (5400 - 840) / 20000 * 912, 1.5, "after 840 yards") near(by.met.t, met, 1, "then")
 near(by.run.x, (10000 - door[2]) / 20000 * 912, 1, "the dungeon is at its door") near(by.run.y, (5400 - door[1]) / 20000 * 912, 1, "exactly")
@@ -204,4 +204,9 @@ local dashes = 0 for i = 1, film.theirs[2].n do if film.theirs[2].from[i] == gap
 list = Theirs(60, 5000) eq(#list, 2, "nobody walks that far") eq(list[1].leaps and list[2].leapt, true, "they fade out and in") eq(#Theirs(200, 1100), 2, "too long") eq(film.others[friend][1].leaps, false, "they just go")
 -- Places that came late: someone seems to stand, then to leap.
 list = Film({walk}, {Saved(t0, "w", "J", 0, 20, "0,0,9 126,0,1 0,0,9 126,0,1 0,0,9 126,0,1")}).others[friend] film = Film({walk}, {list[1].line}) s = J.OtherAt(film, friend, t0 + 5) local most = 0 for t = t0, t0 + 29 do local _, a = J.PlaceAt(s, t) local _, b = J.PlaceAt(s, t + 1) most = math.max(most, math.abs(b - a) / s.land.perYardDown) end eq(most < 20, true, "they run all the time: " .. most)
+-- A level-up has a badge with its number on the map and on the slider, and a click on it opens nothing.
+NS.db.paths = {c1 = {walk}, c2 = {walk}} NS.ReadLog, page.old = function(_, row, done) row(t0 + 100, 0, "L", nil, 1, "x|Reached level 25") row(t0 + 100, 0, "L", nil, 2, "x|Reached level 25") done() end, NS.ReadLog
+page.menu:Menu()["Whole journey"]() Advance(1) film = page.film page.Seek(film.levels[1].f - 0.1) page.SetPlaying(true) Play(0.5) local badge for _, s in ipairs(Signs()) do if s.event.kind == "level" then badge = s end end
+eq(badge.number.__text, 25, "the number") eq(badge.face.__shown, true, "in a ring") badge.__scripts.OnEnter(badge) has(plain(table.concat(GameTooltip.lines, "\n")), "You reached level 25", "said when you point at it") badge.__scripts.OnLeave(badge) NS.OpenTab(NS.TAB.journey) Click(badge) eq(NS.ui.tab, NS.TAB.journey, "nothing to open")
+local onBar = 0 for i = 1, page.bar.icons.used do if page.bar.icons.all[i].event.kind == "level" then onBar = onBar + 1 end end eq(onBar, 1, "on the slider too") NS.ReadLog = page.old
 print(n .. " checks passed (journey)")
