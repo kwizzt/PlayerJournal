@@ -32,7 +32,7 @@ The files load in the order of `PlayerJournal.toc`. They share one table, `ns`.
 | `People`, `SearchPage`, `RunsPage`, `Guild`, `Stats` | One tab each. `OwnGuild` is the member list of your own guild, read by `Roster`. `Recap` has "Who was there" and the box after a run |
 | `Choice` | What is saved: the questions of a new journal (who gets a profile, and whether words are saved), and the choice under Options |
 | `Backup`, `BackupPanel` | The journal as a text to copy and back, and the window for it |
-| `Options`, `ThankYou` | The page behind the gear, with every option, and the page for your thank-you message |
+| `Options`, `ThankYou`, `AskPage` | The page behind the gear, with every option, and the pages for your thank-you message and for asking mages |
 | `GameOptions` | The entry in the AddOns list of the game's own Options, which opens that page |
 | `MinimapButton` | The button at the minimap, made with LibDBIcon when another addon brings it |
 | `Window` | The window itself, its tabs, commands and keys |
@@ -42,6 +42,7 @@ The files load in the order of `PlayerJournal.toc`. They share one table, `ns`.
 | `Journey`, `JourneyMap`, `JourneyPage` | The Journey tab: the film made from the paths, the map with its lines, and the page that plays it. The pictures are in `journey/` |
 | `Alerts`, `Hello`, `Tooltip`, `Chat`, `GroupFinder` | Outside the window: group warning, hello lines for your guild, hover info, names in chat, known people in the group finder |
 | `Buffs`, `Thanks` | Buffs and revives between you and strangers, and the thank-you box |
+| `Ask` | Asking a mage for water and food: what you are short of, the button beside the target, and the box |
 
 Values that come from the game can be hidden during fights, and using one raises an error. Pass them through `ns.Plain` first.
 

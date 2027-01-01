@@ -163,6 +163,8 @@ function Is.text(v) return type(v) == "string" and v ~= "" and #v < 20000 and v 
 function Is.name(v) return Is.text(v) and #v <= 200 and not v:find("[|%c]") and v or nil end
 function Is.word(v) return type(v) == "string" and #v <= 40 and v:find("^%a+$") and v or nil end
 function Is.guid(v) return ns.IsPlayerGUID(v) and #v < 60 and v:find("^[%w%-]+$") and v or nil end
+function Is.askMode(v) return (v == "water" or v == "food" or v == "both") and v or nil end
+function Is.amount(v) return Is.number(v) and v <= 999 and v or nil end
 function Is.side(v) return (v == "Alliance" or v == "Horde") and v or nil end
 function Is.gender(v) return (v == "male" or v == "female") and v or nil end
 function Is.tag(v) return (v == "friend" or v == "avoid" or v == "kos" or v == "none") and v or nil end
@@ -212,7 +214,7 @@ local RUN = {
 	start = Is.number, stop = Is.number, result = Is.result,
 }
 local PLACE = { zone = Is.name, sub = Is.name, map = Is.number }
-local CHARACTER = { name = Is.name, guid = Is.guid }
+local CHARACTER = { name = Is.name, guid = Is.guid, askMode = Is.askMode, askWater = Is.amount, askFood = Is.amount }
 local MAIL = { p = Is.sender, s = Is.text, h = Is.number, x = Is.number, r = Is.text, b = Is.yes }
 
 local function Fields(from, spec)
@@ -299,7 +301,8 @@ local function Check(data)
 		places = Records(db.places, PLACE, "zone"),
 		runs = Records(db.runs, RUN, "kind", "start", "stop"),
 		chars = Records(db.chars, CHARACTER, "name", "guid"),
-		labels = List(db.labels, Is.label), settings = CheckSettings(db.settings), thankYou = CheckThankYou(db.thankYou), bnet = {}, longBuffs = {},
+		labels = List(db.labels, Is.label), settings = CheckSettings(db.settings), thankYou = CheckThankYou(db.thankYou),
+		askText = Is.name(db.askText) or "", bnet = {}, longBuffs = {},
 	}
 	for _, p in pairs(out.players) do
 		if not p.ganks then p.ganker = nil end
@@ -453,7 +456,10 @@ local function AddCharacters(backup, map)
 	local chars = ns.db.chars
 	for id, c in pairs(backup.chars) do
 		for i, mine in ipairs(chars) do
-			if mine.guid == c.guid then map.chars[id] = i end
+			if mine.guid == c.guid then
+				map.chars[id] = i
+				for _, field in ipairs({ "askMode", "askWater", "askFood" }) do mine[field] = mine[field] or c[field] end
+			end
 		end
 		if not map.chars[id] then
 			chars[#chars + 1] = c
@@ -608,7 +614,7 @@ local function Add(backup, result)
 	if db.ask then
 		backup.settings.words = backup.settings.words and db.settings.words
 		for key, value in pairs(backup.settings) do db.settings[key] = value end
-		db.thankYou = backup.thankYou
+		db.thankYou, db.askText = backup.thankYou, backup.askText
 		ns.Chosen()
 		ns.ShowMinimapButton()
 		result.options = true

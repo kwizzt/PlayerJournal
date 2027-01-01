@@ -43,8 +43,8 @@ local TOLD = {
 	{ key = "notices", label = "When you meet someone again", text = "A line in chat when they join your group or whisper you." },
 	{ key = "hello", label = "Hello lines for your guild", text = "A line in chat when someone you know joins, or a friend or favorite logs in. At most one a day for each person." },
 	{ key = "recap", label = "Pop-up after a run", text = "Offers to show who was there in a dungeon, raid or PvP match." },
-	{ key = "thanks", label = "Offer to say thanks", text = "A pop-up with a button that thanks someone outside your group who revives you or gives you a long buff. They get a profile.",
-		button = "Your message", open = function() ui.options:ShowThankYou(true) end },
+	{ key = "thanks", label = "Offer to say thanks", text = "A pop-up with a button that thanks a mage for water or food, or a stranger who revives you or gives you a long buff. Strangers get a profile.",
+		button = "Your message", open = function() ui.options:ShowPart(ui.options.thankYou) end },
 }
 local ITSELF = {
 	title = "The journal itself", beside = true,
@@ -146,22 +146,25 @@ end
 -- `goBack` leaves the page for the tab it was opened from.
 function ns.BuildOptions(page, goBack)
 	ui.options, page.rows = page, {}
-	-- The options themselves, and the page of your thank-you message in their place.
-	local main, thankYou = CreateFrame("Frame", nil, page), CreateFrame("Frame", nil, page)
-	main:SetAllPoints()
-	thankYou:SetAllPoints()
-	page.main, page.thankYou = main, thankYou
-	function page:ShowThankYou(shown)
-		main:SetShown(not shown)
-		thankYou:SetShown(shown)
-		if shown then
-			thankYou.person = nil -- starts with the newest
-			thankYou:Refresh()
-		end
+	-- The options themselves, and two pages that take their place: your thank-you message,
+	-- and asking for water and food.
+	local parts = {}
+	for i, name in ipairs({ "main", "thankYou", "ask" }) do
+		parts[i] = CreateFrame("Frame", nil, page)
+		parts[i]:SetAllPoints()
+		page[name] = parts[i]
 	end
-	ns.BuildThankYou(thankYou, function() page:ShowThankYou(false) end)
-	page:ShowThankYou(false)
-	page:HookScript("OnHide", function() page:ShowThankYou(false) end)
+	local main = page.main
+	function page:ShowPart(shown)
+		for _, part in ipairs(parts) do part:SetShown(part == shown) end
+		page.thankYou.person = nil -- starts with the newest
+		if shown ~= main then shown:Refresh() end
+	end
+	local function ShowMain() page:ShowPart(main) end
+	ns.BuildThankYou(page.thankYou, ShowMain)
+	ns.BuildAskPage(page.ask, goBack)
+	ShowMain()
+	page:HookScript("OnHide", ShowMain)
 	local title = Look.Text(main, "GameFontNormalLarge")
 	title:SetPoint("TOPLEFT", ns.INDENT, -3)
 	title:SetText("Options")

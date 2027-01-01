@@ -1,5 +1,5 @@
 -- Saying thanks: a small box that offers it after someone outside your group buffed or
--- revived you, what its button sends, and telling whether a message says thanks to you.
+-- revived you, or a mage gave you water or food, what its button sends, and telling whether a message says thanks to you.
 local _, ns = ...
 local Look = ns.Look
 local Color = Look.Color
@@ -114,7 +114,7 @@ local STAYS = 30           -- seconds
 local TOO_LATE = 5 * 60    -- seconds after which thanks would only puzzle them
 local AGAIN = 10 * 60      -- seconds before someone is offered again
 local MOST = 3             -- people waiting for their turn
-local DONE = { b = "buffed you", u = "revived you" }
+local DONE = { b = "buffed you", u = "revived you", f = "gave you" }
 
 local box
 local queue = {}           -- { id, kind, text, at }; the first one is on screen
@@ -196,8 +196,9 @@ function ShowNext()
 	box.id = item.id
 	ns.FillIn(item.id)
 	Look.SetClassIcon(box.icon, p)
-	box.title:SetText(ns.ColorName(item.id) .. " " .. DONE[item.kind])
-	box.text:SetText(Color(Look.GRAY, item.kind == "b" and item.text or "You were not in a group together"))
+	local what = item.kind == "f" and " " .. item.text:gsub("[%d,]+ ", "") or ""
+	box.title:SetText(ns.ColorName(item.id) .. " " .. DONE[item.kind] .. what)
+	box.text:SetText(Color(Look.GRAY, item.kind == "u" and "You were not in a group together" or item.text))
 	box.more:SetText(Color(Look.GRAY, #queue > 1 and #queue - 1 .. " more after this" or "Goes away after " .. STAYS .. " seconds"))
 	-- What you read in the box is what is sent, also when you change your message meanwhile.
 	box.to, box.how, box.message = p.name, ns.db.thankYou.how, (ns.ThankYouFor(p))
@@ -235,6 +236,7 @@ function ns.OfferThanks(id, kind, text, at)
 	for _, item in ipairs(queue) do
 		if item.id == id then
 			if item.kind == "b" and kind == "b" and not item.text:find(text, 1, true) then item.text = item.text .. ", " .. text end
+			if kind == "f" then item.kind, item.text = kind, text end
 			return ShowNext()
 		end
 	end

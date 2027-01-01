@@ -4,6 +4,9 @@
 
 - The journal now counts the water and food mages give you. A pill with a water drop and a loaf shows both numbers, on a mage's profile and when you point at them. Trades already in your journal count too.
 - The People list can be sorted by "Water and food", with the number beside each name.
+- Target a mage while you are short of water or food, and a button appears beside the target. Point at it to read the whisper, click it to send it. Right-click it to ask for water only, food only or both, or to change the amounts and the words. You can drag it elsewhere or turn it off.
+- Other ways to ask: right-click a mage, type /pj water, or set a key in Key Bindings. They open a small box that picks a mage from your group when you target none.
+- After a mage gives you water or food, the "Say thanks" box offers to thank them. Switch: "Offer to say thanks".
 
 ## 0.10.0
 

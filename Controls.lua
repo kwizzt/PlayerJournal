@@ -141,3 +141,49 @@ end
 function ns.NothingText(filtered, category)
 	return ns.WithoutWords(filtered and "Nothing found. Try another word or filter." or "Nothing recorded here yet", category)
 end
+
+-- Parts of the pages behind Options ------------------------------------------------
+
+local LONGEST = 200 -- bytes of a message; the game sends 255, and names can be longer than {name}
+
+-- A frame as wide as the page for options that belong together.
+function ns.CreateOptionGroup(page)
+	local group = CreateFrame("Frame", nil, page)
+	group:SetWidth(912)
+	Look.Fill(group, "000000", 0.25)
+	Look.Border(group, 0, 1):Paint("6d6554")
+	return group
+end
+
+function ns.AddText(frame, font, x, y)
+	local text = Look.Text(frame, font)
+	text:SetPoint("TOPLEFT", x, -y)
+	return text
+end
+
+-- `changed(text)` is called with what you type.
+function ns.CreateMessageBox(parent, width, changed)
+	local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+	box:SetSize(width - 5, 24) -- the template's left edge stands out by 5
+	box:SetAutoFocus(false)
+	box:SetMaxBytes(LONGEST + 1)
+	box:SetScript("OnEnterPressed", box.ClearFocus)
+	box:HookScript("OnTextChanged", function(self) changed(self:GetText()) end)
+	return box
+end
+
+-- A row at the top of a group that turns something on or off. Its `box` shows the state.
+function ns.CreateSwitch(group, label, text)
+	local switch = CreateFrame("Button", nil, group)
+	switch:SetPoint("TOPLEFT", 1, -1)
+	switch:SetPoint("TOPRIGHT", -1, -1)
+	switch:SetHeight(48)
+	Look.Highlight(switch, 0.06)
+	switch.box = CreateFrame("CheckButton", nil, switch, "UICheckButtonTemplate")
+	switch.box:SetSize(26, 26)
+	switch.box:SetPoint("TOPLEFT", 6, -5)
+	switch.box:EnableMouse(false)
+	ns.AddText(switch, "GameFontHighlight", 38, 12):SetText(label)
+	ns.AddText(switch, "GameFontHighlightSmall", 38, 29):SetText(Look.Color(Look.GRAY, text))
+	return switch
+end

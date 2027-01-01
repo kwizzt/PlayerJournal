@@ -5,4 +5,7 @@
 	<Binding name="PLAYERJOURNAL_TOGGLE" category="Player Journal">
 		PlayerJournal_Toggle();
 	</Binding>
+	<Binding name="PLAYERJOURNAL_WATER" category="Player Journal">
+		PlayerJournal_AskForWater();
+	</Binding>
 </Bindings>

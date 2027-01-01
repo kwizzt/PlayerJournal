@@ -22,11 +22,12 @@ local DEFAULTS = {
 	stats = { recovered = 0, lost = 0, groupRead = 0, groupMissed = 0, thanksSent = 0, thanksFailed = 0, buffsHidden = 0 },
 	longBuffs = {}, -- spell id -> true, for buffs that last at least five minutes
 	thankYou = { text = "", how = "whisper", byWho = false, lines = {} }, -- see Thanks.lua
+	askText = "", -- what you whisper to a mage, when not the usual; see Ask.lua
 	minimap = {}, -- where its button is; see MinimapButton.lua
 	settings = {
 		words = true, talk = true, targets = true, nearby = false, general = true, guild = true, lootAll = false, -- what is saved
 		autoTag = true, hover = true, warn = true, warnSound = true, notices = true, chatIcon = true, recap = true,
-		finder = true, buffs = true, thanks = true, hello = true, paths = true, minimapButton = true, debug = false,
+		finder = true, buffs = true, thanks = true, hello = true, paths = true, minimapButton = true, askButton = true, debug = false,
 		sort = "recent", guildSort = "members", ownSort = "online", ownLongSort = "seen",
 		oldest = { person = false, search = false, run = false, guild = false },
 	},
@@ -73,14 +74,19 @@ local CONJURED = {
 	[5349] = "food", [1113] = "food", [1114] = "food", [1487] = "food", [8075] = "food", [8076] = "food", [22895] = "food",
 }
 
+-- "water" or "food" for the link of an item that is one, or nil.
+function ns.Conjured(link)
+	local item, name = link:match("|Hitem:(%d+).-|h%[(.-)%]")
+	return item and (CONJURED[tonumber(item)] or name:find("^Conjured ") and (name:find("Water") and "water" or "food")) or nil
+end
+
 -- Adds what a mage gave you in a trade, from the text of its entry: "...; received [item] x20,
 -- [item] x20, 5s". Trade.lua writes it, each stack on its own.
 local function CountConjured(id, text)
 	local p = db.players[id]
 	local got = p and (not p.class or p.class == "MAGE") and text:match("[Rr]eceived (.*)$")
 	for stack in (got or ""):gmatch("[^,]+") do
-		local item, name = stack:match("|Hitem:(%d+).-|h%[(.-)%]")
-		local what = item and (CONJURED[tonumber(item)] or name:find("^Conjured ") and (name:find("Water") and "water" or "food"))
+		local what = ns.Conjured(stack)
 		if what then p[what] = (p[what] or 0) + (tonumber(stack:match(" x(%d+)$")) or 1) end
 	end
 end

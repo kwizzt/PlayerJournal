@@ -219,6 +219,7 @@ end
 -- Names for the game's Key Bindings screen; the keys are in Bindings.xml.
 BINDING_NAME_PLAYERJOURNAL_TARGET = "Open your target's entry"
 BINDING_NAME_PLAYERJOURNAL_TOGGLE = "Open the journal"
+BINDING_NAME_PLAYERJOURNAL_WATER = "Ask a mage for water and food"
 
 -- Commands -----------------------------------------------------------------------
 
@@ -231,12 +232,14 @@ end
 local function Help()
 	ns.Print("/pj opens the journal, /pj Name opens someone's profile, /pj target that of your target.")
 	ns.Print("/pj status tells how the journal is doing, /pj meter turns on the game's damage meter, to save who attacks you.")
+	ns.Print("/pj water asks a mage for water and food.")
 	ns.Print("/pj backup copies your journal out, or brings one back.")
 end
 
 local COMMANDS = {
 	[""] = PlayerJournal_Toggle, status = ns.PrintStatus, target = PlayerJournal_OpenTarget, meter = TurnMeterOn,
-	debug = ns.ToggleDebug, backup = ns.ShowBackup, help = Help, ["?"] = Help,
+	debug = ns.ToggleDebug, backup = ns.ShowBackup, water = function() PlayerJournal_AskForWater() end, food = function() PlayerJournal_AskForWater() end,
+	help = Help, ["?"] = Help,
 }
 
 SLASH_PLAYERJOURNAL1 = "/pj"

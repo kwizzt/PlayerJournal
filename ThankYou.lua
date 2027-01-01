@@ -7,7 +7,6 @@ local Color = Look.Color
 local WIDTH, GAP = 912, 12 -- of a group, and between two of them
 local TOP, ROW = 42, 31    -- where the groups start; the height of a line for some people
 local ROOM = 6             -- lines you see without scrolling
-local LONGEST = 200        -- bytes; the game sends 255, and names can be longer than {name}
 local MOST = 10            -- people to try it on
 
 local WAYS = {
@@ -28,31 +27,6 @@ local function Classes()
 	local out = {}
 	for i, class in ipairs(CLASS_SORT_ORDER) do out[i] = { class, LOCALIZED_CLASS_NAMES_MALE[class] } end
 	return out
-end
-
-local function CreateGroup(page)
-	local group = CreateFrame("Frame", nil, page)
-	group:SetWidth(WIDTH)
-	Look.Fill(group, "000000", 0.25)
-	Look.Border(group, 0, 1):Paint("6d6554")
-	return group
-end
-
-local function AddText(frame, font, x, y)
-	local text = Look.Text(frame, font)
-	text:SetPoint("TOPLEFT", x, -y)
-	return text
-end
-
--- `changed(text)` is called with what you type.
-local function CreateMessageBox(parent, width, changed)
-	local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
-	box:SetSize(width - 5, 24) -- the template's left edge stands out by 5
-	box:SetAutoFocus(false)
-	box:SetMaxBytes(LONGEST + 1)
-	box:SetScript("OnEnterPressed", box.ClearFocus)
-	box:HookScript("OnTextChanged", function(self) changed(self:GetText()) end)
-	return box
 end
 
 -- Who was last to buff or revive you, newest first.
@@ -89,11 +63,11 @@ local function FitText(from, fitting)
 end
 
 local function BuildMessage(page)
-	local group = CreateGroup(page)
+	local group = ns.CreateOptionGroup(page)
 	group:SetPoint("TOPLEFT", 0, -TOP)
 	group:SetHeight(130)
-	group.title = AddText(group, "GameFontNormal", 12, 11)
-	group.box = CreateMessageBox(group, 742, function(text)
+	group.title = ns.AddText(group, "GameFontNormal", 12, 11)
+	group.box = ns.CreateMessageBox(group, 742, function(text)
 		ns.db.thankYou.text = text
 		page:ShowExample()
 	end)
@@ -103,9 +77,9 @@ local function BuildMessage(page)
 		group.box:Insert("{name}")
 	end)
 	group.name:SetPoint("TOPRIGHT", -12, -34)
-	AddText(group, "GameFontHighlightSmall", 12, 65):SetText(Color(Look.GRAY,
+	ns.AddText(group, "GameFontHighlightSmall", 12, 65):SetText(Color(Look.GRAY,
 		"{name} becomes their first name. Leave the message empty to send the game's own /thank emote."))
-	AddText(group, "GameFontHighlight", 12, 99):SetText("Send it as")
+	ns.AddText(group, "GameFontHighlight", 12, 99):SetText("Send it as")
 	group.ways = {}
 	for i, way in ipairs(WAYS) do
 		local b = Look.Button(group, 90, 25, ns.THANK_BY[way.key].label, function()
@@ -115,7 +89,7 @@ local function BuildMessage(page)
 		b:SetPoint("TOPLEFT", 90 + (i - 1) * 98, -93)
 		group.ways[way.key] = b
 	end
-	group.note = AddText(group, "GameFontHighlightSmall", 396, 100)
+	group.note = ns.AddText(group, "GameFontHighlightSmall", 396, 100)
 	return group
 end
 
@@ -136,7 +110,7 @@ local function BuildLine(page, row)
 		return menu
 	end
 	row.menus = { Menu(11, "class", "Any class", Classes()), Menu(127, "race", "Any race", RACES), Menu(243, "gender", "Any gender", GENDERS) }
-	row.box = CreateMessageBox(row, 490, function(text)
+	row.box = ns.CreateMessageBox(row, 490, function(text)
 		if not row.data then return end
 		row.data.text = text
 		page:ShowExample()
@@ -151,19 +125,9 @@ local function BuildLine(page, row)
 end
 
 local function BuildLines(page)
-	local group = CreateGroup(page)
+	local group = ns.CreateOptionGroup(page)
 	group:SetPoint("TOPLEFT", page.message, "BOTTOMLEFT", 0, -GAP)
-	local switch = CreateFrame("Button", nil, group)
-	switch:SetPoint("TOPLEFT", 1, -1)
-	switch:SetPoint("TOPRIGHT", -1, -1)
-	switch:SetHeight(48)
-	Look.Highlight(switch, 0.06)
-	switch.box = CreateFrame("CheckButton", nil, switch, "UICheckButtonTemplate")
-	switch.box:SetSize(26, 26)
-	switch.box:SetPoint("TOPLEFT", 6, -5)
-	switch.box:EnableMouse(false)
-	AddText(switch, "GameFontHighlight", 38, 12):SetText("Different messages by class, race or gender")
-	AddText(switch, "GameFontHighlightSmall", 38, 29):SetText(Color(Look.GRAY, "Everyone who fits none of them gets the message above."))
+	local switch = ns.CreateSwitch(group, "Different messages by class, race or gender", "Everyone who fits none of them gets the message above.")
 	group.switch = switch
 
 	local function Add()
@@ -200,11 +164,11 @@ local function BuildLines(page)
 end
 
 local function BuildExample(page)
-	local group = CreateGroup(page)
+	local group = ns.CreateOptionGroup(page)
 	group:SetPoint("TOPLEFT", page.lines, "BOTTOMLEFT", 0, -GAP)
 	group:SetHeight(74)
-	AddText(group, "GameFontNormal", 12, 11):SetText("How it looks")
-	group.when = AddText(group, "GameFontHighlightSmall", 104, 13)
+	ns.AddText(group, "GameFontNormal", 12, 11):SetText("How it looks")
+	group.when = ns.AddText(group, "GameFontHighlightSmall", 104, 13)
 	group.when:SetText(Color(Look.GRAY, "when this person buffs you:"))
 	group.who = ns.CreateDropdown(group, 150, function(root)
 		for _, p in ipairs(Helpers()) do
@@ -215,8 +179,8 @@ local function BuildExample(page)
 		end
 	end)
 	group.who:SetPoint("TOPLEFT", 252, -6)
-	group.about = AddText(group, "GameFontHighlightSmall", 414, 13)
-	group.text = AddText(group, "GameFontHighlight", 12, 44)
+	group.about = ns.AddText(group, "GameFontHighlightSmall", 414, 13)
+	group.text = ns.AddText(group, "GameFontHighlight", 12, 44)
 	group.text:SetWidth(WIDTH - 24)
 	return group
 end

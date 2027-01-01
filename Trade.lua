@@ -58,6 +58,11 @@ end)
 
 ns.On("UI_INFO_MESSAGE", function(_, _, msg)
 	if not trade or Plain(msg) ~= ERR_TRADE_COMPLETE then return end
+	local p = ns.db.players[trade.id] or {} -- deleted meanwhile
+	local water, food = p.water or 0, p.food or 0
 	ns.Log("t", trade.id, trade.text or "Traded")
+	water, food = (p.water or 0) - water, (p.food or 0) - food
+	local got = ns.AmountsText({ water = water > 0 and water or nil, food = food > 0 and food or nil })
+	if got then ns.OfferThanks(trade.id, "f", got, GetTime()) end
 	trade = nil
 end)

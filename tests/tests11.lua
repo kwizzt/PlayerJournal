@@ -29,7 +29,7 @@ local settings, on = NS.db.settings, {} for k, v in pairs(settings) do if type(v
 Click(ui.gear) local rows = 0
 for key, row in pairs(page.rows) do rows = rows + 1 eq(type(on[key]), "boolean", key .. " exists") eq(row.box:GetChecked(), on[key], key .. " shows its state") assert(#row.label.__text > 5 and #row.text.__text > 10)
  Click(row) eq(settings[key], not on[key], key .. " switches") eq(row.box:GetChecked(), not on[key], key .. " is seen") for k, v in pairs(on) do if k ~= key then eq(settings[k], v, k .. " untouched by " .. key) end end Click(row) eq(settings[key], on[key], key .. " and back") end
-local all = 0 for _ in pairs(on) do all = all + 1 end eq(rows, all, "all of them are there") eq(rows, 21, "twenty-one")
+local all = 0 for key in pairs(on) do if key ~= "askButton" then all = all + 1 end end eq(rows, all, "all of them are there") eq(rows, 21, "twenty-one")
 
 -- The sound needs the warning: gray without it, and its own value stays.
 local sound = page.rows.warnSound Click(page.rows.warn) eq(sound:IsEnabled(), false, "gray") eq(sound.box:IsEnabled(), false, "its box too") eq(sound.box:GetChecked(), true, "still ticked") has(sound.text.__text, "which is off", "says why") Click(sound) eq(settings.warnSound, true, "no click") Click(page.rows.warn) eq(sound:IsEnabled(), true, "usable again") has(sound.text.__text, "Played once", "its own words")

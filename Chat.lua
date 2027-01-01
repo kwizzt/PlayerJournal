@@ -74,6 +74,8 @@ for _, which in ipairs({ "PLAYER", "ENEMY_PLAYER", "PARTY", "RAID_PLAYER", "RAID
 			local id = ns.GetPlayer(name, guid, "target")
 			if id then ns.OpenPerson(id) end
 		end)
+		local label, ask = ns.AskEntry(unit)
+		if label then root:CreateButton(Look.Icon(ns.AskMode() == "food" and "food" or "water", 16) .. " " .. label, ask) end
 	end)
 end
 

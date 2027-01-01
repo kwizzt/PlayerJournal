@@ -36,3 +36,14 @@ def end(name,fill,left):
     d.ellipse((0,0,18*k-1,18*k-1),fill=(201,162,74,255)); d.ellipse((k,k,17*k-1,17*k-1),fill=fill+(255,))
     i.crop((0,0,9*k,18*k) if left else (9*k,0,18*k,18*k)).resize((32,64),Image.LANCZOS).save(O+f'/{name}.tga')
 end('pillleft',(20,56,33),True); end('pillright',(74,20,18),False)
+# the button for asking a mage, 34 by 34 on screen: a gold ring with what it asks for, or a check once it is sent
+def ask(name,left,right,icons):
+    k=8; n=34*k; i=Image.new('RGBA',(n,n),(201,162,74,0)); d=ImageDraw.Draw(i)
+    d.ellipse((0,0,n-1,n-1),fill=(201,162,74,255)); inner=Image.new('RGBA',(n,n),right+(255,)); inner.paste(left+(255,),(0,0,n//2,n))
+    m=Image.new('L',(n,n),0); ImageDraw.Draw(m).ellipse((3*k,3*k,31*k-1,31*k-1),fill=255); i.paste(inner,(0,0),m)
+    for icon,size,x in icons:
+        p=Image.open(O+f'/{icon}.tga').convert('RGBA').resize((size*k,size*k),Image.LANCZOS); i.alpha_composite(p,(int(x*k),int((17-size/2)*k)))
+    if not icons: d.line([(11*k,17.5*k),(15*k,22*k),(23*k,12*k)],fill=(159,240,176,255),width=3*k,joint='curve')
+    i.resize((64,64),Image.LANCZOS).save(O+f'/ask{name}.tga')
+W,F,OK=(18,48,80),(74,50,18),(20,56,33)
+ask('water',W,W,[('water',20,7)]); ask('food',F,F,[('food',20,7)]); ask('both',W,F,[('water',14,3.5),('food',14,16.5)]); ask('done',OK,OK,[])

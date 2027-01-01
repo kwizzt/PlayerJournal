@@ -132,7 +132,7 @@ StaticPopup_Show = function(w, a, _, d) local s = StaticPopupDialogs[w] assert(s
  if s.OnShow then s.OnShow(dialog, d) end if s.hasEditBox then e:SetText(W.typed) s.EditBoxOnEnterPressed(e, d) else s.OnAccept(dialog, d) end end
 StaticPopup_Visible = function() return W.popup or false end
 Menu = {ModifyMenu = function(tag, f) W.menus = W.menus or {} W.menus[tag] = function(c) local items = {} f(nil, {CreateDivider = function() end, CreateButton = function(_, t, g) items[#items + 1] = {t, g} end}, c) return items end W.chatMenu = W.menus.MENU_UNIT_FRIEND end, GetManager = function() return {GetOpenMenu = function() return W.menu end} end}
-MenuUtil = {CreateContextMenu = function(o, g) local items = {} W.context = items g(o, {CreateTitle = function(_, t) end, CreateButton = function(_, t, f) items[t] = f end}) end}
+MenuUtil = {CreateContextMenu = function(o, g) local items = {} W.context = items g(o, {CreateTitle = function(_, t) end, CreateDivider = function() end, CreateRadio = function(_, t, is, set, d) items[t] = function() set(d) end if is(d) then items.on = t end end, CreateButton = function(_, t, f) items[t] = f end}) end}
 ACCEPT, DELETE, CANCEL = "Accept", "Delete", "Cancel"
 RAID_CLASS_COLORS = {MAGE = {colorStr = "ff3fc7eb"}, WARRIOR = {colorStr = "ffc69b6d"}}
 LOCALIZED_CLASS_NAMES_MALE = {MAGE = "Mage", WARRIOR = "Warrior", PRIEST = "Priest", ROGUE = "Rogue", HUNTER = "Hunter", DRUID = "Druid", PALADIN = "Paladin", SHAMAN = "Shaman", WARLOCK = "Warlock"}
@@ -160,7 +160,7 @@ UnitSex = function(u) return U(u).sex end
 UnitFactionGroup = function(u) return U(u)[6] end
 UnitLevel = function(u) return U(u)[7] end
 UnitIsEnemy = function(a, b) return U(a) ~= nil and U(b) ~= nil and U(a)[6] ~= U(b)[6] end
-UnitIsDeadOrGhost = function() return W.dead or false end
+UnitIsDeadOrGhost = function(u) if u ~= "player" then return U(u) ~= nil and U(u).dead or false end return W.dead or false end UnitIsConnected = function(u) return not U(u).offline end
 UnitIsFeignDeath = function() return false end
 UnitIsVisible = function(u) return not (W.faraway and W.faraway[u]) end
 function tostringall(...) local out = {} for i = 1, select("#", ...) do out[i] = tostring((select(i, ...))) end return unpack(out) end
@@ -344,3 +344,9 @@ function Paste(edit, text) edit.__text = text:sub(1, 2500) for i = 1, #text do e
 
 -- The minimap, in the middle of a screen of 1000 by 600.
 Minimap = New("Frame") Minimap:SetSize(140, 140) function M:GetCenter() return 500, 300 end KNOWN.SetHighlightTexture = true
+
+-- Bags: W.bags = { { link, count }, ... }, all in the first. The chat box, as the game opens it for a whisper.
+W.bags, NUM_BAG_SLOTS = {}, 4 KNOWN.SetNumeric = true
+C_Container = {GetContainerNumSlots = function(b) return b == 0 and 16 or 0 end, GetContainerItemInfo = function(b, i) local s = b == 0 and W.bags[i] return s and {hyperlink = s[1], stackCount = s[2], itemID = 1} or nil end}
+ChatFrameUtil.SendTell = function(name) W.chatBox = New("EditBox") W.chatBox.__text = "" C_Timer.After(0, function() W.chatBox:SetText("/w " .. name .. " ") end) end ChatFrameUtil.GetActiveWindow = function() return W.chatBox end
+TargetFrame = New("Frame") TargetFrame:SetSize(232, 100) TargetFrame:SetPoint("TOPLEFT", 250, -4)

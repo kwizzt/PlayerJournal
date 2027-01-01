@@ -86,12 +86,18 @@ function ns.GaveText(p)
 	return "You buffed them " .. ns.Times(n) .. (p.unanswered and ", " .. p.unanswered .. " with " .. ns.NothingBack(p) or "")
 end
 
+-- "80 water and 30 food", or nil without either.
+function ns.AmountsText(amounts)
+	local out = {}
+	if amounts.water then out[1] = ns.Number(amounts.water) .. " water" end
+	if amounts.food then out[#out + 1] = ns.Number(amounts.food) .. " food" end
+	return #out > 0 and table.concat(out, " and ") or nil
+end
+
 -- "Gave you 80 water and 30 food", or nil.
 function ns.FedText(p)
-	local out = {}
-	if p.water then out[1] = ns.Number(p.water) .. " water" end
-	if p.food then out[#out + 1] = ns.Number(p.food) .. " food" end
-	return #out > 0 and "Gave you " .. table.concat(out, " and ") or nil
+	local text = ns.AmountsText(p)
+	return text and "Gave you " .. text
 end
 
 -- The numbers alone, for lines of text. Buffs you gave: answered and not.

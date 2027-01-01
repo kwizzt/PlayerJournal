@@ -1,9 +1,10 @@
-PLAYER JOURNAL 0.11.0-test2, for World of Warcraft: Forever
+PLAYER JOURNAL 0.11.0-test3, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
   /pj Name      open that person
   /pj target    open the player you target, or point at
+  /pj water     ask a mage for water and food (also /pj food)
   /pj meter     turn on the game's damage meter (see PVP)
   /pj status    counts, and whether the game is hiding chat right now
   /pj help      the commands, in chat
@@ -11,8 +12,9 @@ COMMANDS
   /pj debug     open or close the debug panel, once it is turned on (see DEBUG PANEL)
 
 KEYS
-  In the game's Key Bindings, under Player Journal: "Open your target's entry" and
-  "Open the journal". Neither has a key until you pick one. The first opens the
+  In the game's Key Bindings, under Player Journal: "Open your target's entry",
+  "Open the journal" and "Ask a mage for water and food". None has a key until you pick
+  one. The first opens the
   player you target, or else the one under your mouse, and creates their profile
   if needed. Press it again to close the journal.
 
@@ -142,6 +144,7 @@ BUFFS, REVIVES AND THANKS
   This is about people outside your group in the open world, and about buffs that
   last at least five minutes. Shields and heals do not count.
   Buffed you, Revived you: saved with the person. A small box offers to thank them.
+  It also comes after a trade in which a mage gave you water or food.
   "Say thanks" makes your character use the game's /thank emote on them, or sends a
   message of your own (see YOUR THANK-YOU). The box goes
   away after 30 seconds, and comes at most once in ten minutes for the same person.
@@ -161,6 +164,21 @@ WATER AND FOOD FROM MAGES
   with its time and place. To see who gave you most, sort the People list
   by "Water and food"; the number is both together. Trades from before this was
   counted are included. Water someone of another class passes on does not count.
+
+ASKING A MAGE FOR WATER AND FOOD
+  Target a mage and a round button appears beside the target. Point at it to read the
+  whisper, click to send it. It asks for what your bags are short of, in full stacks of 20.
+  Right-click it for water only, food only or both, and drag it to move it. Each of your
+  characters has its own choice. Warriors and rogues start with food only.
+  The button stays away while you fight or are dead, when your bags hold enough, if you are
+  a mage yourself, for five minutes after you asked that mage, and for a mage who is of the
+  other faction, dead, too low to conjure it, or more than 10 levels below you.
+  Right-click a mage and choose "Ask for water and food", type /pj water, or use the key,
+  and a box asks instead: your target, or else the mage in your group who gave you most.
+  "Change" in it, or "Amounts and words" in the button's menu, opens the page for how much
+  you want to have and what you whisper. The button can be turned off there.
+  Where the game stops addons from sending messages, as in boss fights, a click writes the
+  whisper in your chat box and you press Enter.
 
 YOUR THANK-YOU
   "Your message", beside "Offer to say thanks" under Options, is for what the button
@@ -322,7 +340,8 @@ SAVED DATA (for a later backup, sync or website tool)
     places[id]    zone, sub, map
     runs[id]      kind (dungeon raid bg arena scenario group), name, diff, start,
                   stop, players, foes (player ids), bosses, result, char
-    chars[id]     your own characters
+    chars[id]     your own characters: name, guid, askMode (water, food, both),
+                  askWater, askFood = amounts, when you changed them
     labels[n]     your labels
     bnet[id]      the Battle.net friend a player belongs to
     longBuffs     { [spell id] = true } for buffs of five minutes or more
