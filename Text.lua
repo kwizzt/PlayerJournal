@@ -59,11 +59,15 @@ end
 
 -- Buffs ------------------------------------------------------------------------
 
--- "buffed you 4 times, revived you once", or nil.
+-- "buffed you 4 times, revived you once, gave you 40 water and 20 food", or nil.
 function ns.HelpText(p)
 	local out = {}
 	if p.buffs then out[1] = "buffed you " .. ns.Times(p.buffs) end
 	if p.revives then out[#out + 1] = "revived you " .. ns.Times(p.revives) end
+	local fed = {}
+	if p.water then fed[1] = ns.Number(p.water) .. " water" end
+	if p.food then fed[#fed + 1] = ns.Number(p.food) .. " food" end
+	if #fed > 0 then out[#out + 1] = "gave you " .. table.concat(fed, " and ") end
 	return #out > 0 and table.concat(out, ", ") or nil
 end
 

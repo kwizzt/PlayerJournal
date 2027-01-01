@@ -218,6 +218,7 @@ ns.SORTS = {
 	{ id = "messages", label = "Most messages", key = Total("messages"), show = Total("messages") },
 	{ id = "shared", label = "Most dungeons and battlegrounds", key = Total("shared"), show = Total("shared") },
 	{ id = "help", label = "Buffed or revived you most", key = ns.Helped, show = ns.Helped },
+	{ id = "fed", label = "Most water and food", key = ns.Fed, show = ns.Fed },
 	{ id = "gave", label = "Buffed by you most", key = ns.Gave, show = ns.Gave },
 	{ id = "killed", label = "Killed by you most", key = Total("kills"), show = Total("kills") },
 	{ id = "killer", label = "Killed you most", key = Total("deaths"), show = Total("deaths") },

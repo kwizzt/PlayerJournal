@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.10.0, for World of Warcraft: Forever
+PLAYER JOURNAL 0.11.0-test1, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -154,6 +154,13 @@ BUFFS, REVIVES AND THANKS
   dungeon while it waits, the answer is not known and the buff is not counted.
   "Options" turns the counting and the box off separately.
 
+WATER AND FOOD FROM MAGES
+  What a mage conjured and gave you in a trade is added up, on all your characters. Their
+  profile and the hover info show it: "Gave you 80 water and 30 food". Each trade is in
+  their history with its time and place. To see who gave you most, sort the People list
+  by "Most water and food"; the number is both together. Trades from before this was
+  counted are included. Water someone of another class passes on does not count.
+
 YOUR THANK-YOU
   "Your message", beside "Offer to say thanks" under Options, is for what the button
   sends. Write a message, and everyone you thank gets it as a whisper, or with say or as
@@ -182,8 +189,9 @@ JOURNEY
   on a boat is dotted. When the journal can't tell a portal from a teleport, it says so.
   As playback goes on, earlier lines and signs fade, so the newest part stands out. At the
   end the whole way lights up, one continent after the other, the oldest part faintest.
-  Point at a sign or a companion for more: playback waits, and a click opens the entry
-  or the run.
+  Point at a sign or a companion for more: playback waits. A click on a companion, or
+  on someone you met or fought, opens their profile, and one on a dungeon, raid or
+  battleground opens the run. The other signs open nothing.
   Drag the slider to any moment. Turn the mouse wheel to zoom and drag to move the
   map; "Follow the way" goes back. The menu at the bottom right picks a shorter time.
   Time you were away is left out and long stands are shortened, so the days on the
@@ -308,7 +316,8 @@ SAVED DATA (for a later backup, sync or website tool)
                   battlegrounds, arenas), groups, kills, groupKills, deaths,
                   groupDeaths, attacks = totals used for sorting,
                   buffs, revives = theirs to you, answered, unanswered = yours
-                  to them, by whether something came back
+                  to them, by whether something came back,
+                  water, food = what they conjured and gave you in trades
     places[id]    zone, sub, map
     runs[id]      kind (dungeon raid bg arena scenario group), name, diff, start,
                   stop, players, foes (player ids), bosses, result, char

@@ -14,7 +14,7 @@ local db
 local byName, byGUID, placeByKey = {}, {}, {}
 
 local DEFAULTS = {
-	schema = 4,
+	schema = 5,
 	nextPlayer = 1, nextPlace = 1, nextRun = 1,
 	players = {}, places = {}, runs = {}, chars = {},
 	chunks = {}, chunkFrom = {}, chunkTo = {}, tail = {},
@@ -65,9 +65,30 @@ function ns.TotalOf(kind)
 	return PVP_TOTAL[kind] or HELP_TOTAL[kind] or NOT_MESSAGE[kind] and "meetings" or "messages"
 end
 
-local function CountEntry(id, kind)
+-- What mages conjure to drink and to eat. Other languages have other names for it, so these
+-- go by item; one that is not here, such as a new rank, goes by its English name.
+local CONJURED = {
+	[5350] = "water", [2288] = "water", [2136] = "water", [3772] = "water", [8077] = "water", [8078] = "water",
+	[8079] = "water", [30703] = "water",
+	[5349] = "food", [1113] = "food", [1114] = "food", [1487] = "food", [8075] = "food", [8076] = "food", [22895] = "food",
+}
+
+-- Adds what a mage gave you in a trade, from the text of its entry: "...; received [item] x20,
+-- [item] x20, 5s". Trade.lua writes it, each stack on its own.
+local function CountConjured(id, text)
+	local p = db.players[id]
+	local got = p and (not p.class or p.class == "MAGE") and text:match("[Rr]eceived (.*)$")
+	for stack in (got or ""):gmatch("[^,]+") do
+		local item, name = stack:match("|Hitem:(%d+).-|h%[(.-)%]")
+		local what = item and (CONJURED[tonumber(item)] or name:find("^Conjured ") and (name:find("Water") and "water" or "food"))
+		if what then p[what] = (p[what] or 0) + (tonumber(stack:match(" x(%d+)$")) or 1) end
+	end
+end
+
+local function CountEntry(id, kind, text)
 	local total = ns.TotalOf(kind)
 	if total then Bump(id, total) end
+	if kind == "t" then CountConjured(id, text) end
 end
 
 -- When you two last dealt with each other directly, not counting runs.
@@ -90,6 +111,8 @@ end
 -- How often they buffed or revived you, and how often you buffed them.
 function ns.Helped(p) return (p.buffs or 0) + (p.revives or 0) end
 function ns.Gave(p) return (p.answered or 0) + (p.unanswered or 0) end
+-- How much water and food they gave you.
+function ns.Fed(p) return (p.water or 0) + (p.food or 0) end
 
 -- Everything between you: messages, trades, duels, meetings, runs, buffs and fights.
 function ns.Interactions(p)
@@ -99,14 +122,14 @@ end
 -- Counts the totals anew: once for data from an older version that lacks some, and after an import.
 local function CountAll()
 	for _, p in pairs(db.players) do
-		p.messages, p.meetings, p.shared, p.groups = nil, nil, nil, nil
+		p.messages, p.meetings, p.shared, p.groups, p.water, p.food = nil, nil, nil, nil, nil, nil
 		for _, field in pairs(PVP_TOTAL) do p[field] = nil end
 		for _, field in pairs(HELP_TOTAL) do p[field] = nil end
 	end
 	local function Row(row)
-		local t, id, kind = ns.ParseRow(row)
+		local t, id, kind, _, _, _, _, _, text = ns.ParseRow(row)
 		if id then
-			CountEntry(id, kind)
+			CountEntry(id, kind, text)
 			CountContact(id, kind, t)
 		end
 	end
@@ -160,6 +183,15 @@ local function CountPastMeetings()
 	end
 end
 
+-- The water and food from trades before they were counted.
+local function CountPastConjured()
+	local function Read(text)
+		for id, rest in ("\n" .. text):gmatch("\n%d+;p(%d+);t;([^\n]*)") do CountConjured(tonumber(id), rest) end
+	end
+	for _, chunk in ipairs(db.chunks) do Read(chunk) end
+	Read(table.concat(db.tail, "\n"))
+end
+
 local function LoadStore()
 	local isNew = PlayerJournalDB == nil
 	PlayerJournalDB = ns.UndoneImport(PlayerJournalDB) or PlayerJournalDB or {}
@@ -174,7 +206,7 @@ local function LoadStore()
 	end
 	-- Not part of the defaults, which would bring back the ones you delete.
 	db.labels = db.labels or { "crafter", "good healer", "good tank", "ninja looter" }
-	if from < 3 then CountAll() end
+	if from < 3 then CountAll() elseif from < 5 then CountPastConjured() end
 	if from < 4 then CountPastMeetings() end
 	db.schema = DEFAULTS.schema
 	for id, p in pairs(db.players) do
@@ -429,7 +461,7 @@ function ns.Log(kind, player, text, ctx)
 	}, ";")
 	local tail = db.tail
 	tail[#tail + 1] = row
-	CountEntry(player, kind)
+	CountEntry(player, kind, text)
 	CountContact(player, kind, ctx.t)
 	if #tail >= ns.CHUNK then Seal() end
 	StillIn(ctx)

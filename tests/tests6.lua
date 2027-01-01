@@ -178,7 +178,7 @@ db.players[past].visits, db.players[past].near = nil, nil
 local messages = db.players[past].messages
 db.schema = 3
 Boot()
-eq(NS.db.schema, 4, "upgraded")
+eq(NS.db.schema, 5, "upgraded")
 eq(NS.db.players[past].visits, 2, "past meetings")
 eq(NS.db.players[past].near, t + 90000, "and the last one")
 eq(NS.db.players[past].messages, messages, "the rest as it was")

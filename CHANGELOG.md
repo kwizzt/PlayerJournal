@@ -1,5 +1,10 @@
 # Player Journal
 
+## 0.11.0
+
+- The journal now counts the water and food mages give you. A mage's profile and the hover info say, for example, "Gave you 80 water and 30 food". Trades already in your journal count too.
+- The People list can be sorted by "Most water and food", with the number beside each name.
+
 ## 0.10.0
 
 - If you already have a journal, your saved data and your choices stay as they were. Most new features are on from the start. Where one has a switch under Options, its line below names it.
