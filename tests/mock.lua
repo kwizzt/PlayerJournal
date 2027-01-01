@@ -108,11 +108,13 @@ function M:ForEachFrame(f) for _, r in ipairs(rawget(self, "__rows") or {}) do f
 CreateFrame = New
 UIParent = New("Frame")
 DEFAULT_CHAT_FRAME = {AddMessage = function(_, m) table.insert(W.prints, m) end}
-local function NewTooltip(name) local GameTooltip = New("GameTooltip", name) GameTooltip.lines, GameTooltip.fonts = {}, {} GameTooltip.__scripts.OnTooltipCleared = function() end
+local function NewTooltip(name) local GameTooltip = New("GameTooltip", name) GameTooltip.lines, GameTooltip.fonts, GameTooltip.rights, GameTooltip.rightFonts = {}, {}, {}, {} GameTooltip.__scripts.OnTooltipCleared = function() end
 -- Rows are made once and used again, as in the game: a font set on one stays until it is set back.
 GameTooltip.GetLeftLine = function(s, n) assert(s.lines[n], "no such line") local f = s.fonts[n]
  if not f then f = New("FontString", nil, s) f.__fontobj = GameTooltipText s.fonts[n] = f if n == 1 then f:SetPoint("TOPLEFT", s, "TOPLEFT", 10, -10) else f:SetPoint("TOPLEFT", s.fonts[n - 1] or s:GetLeftLine(n - 1), "BOTTOMLEFT", 0, -2) end end f.__text = s.lines[n] return f end
-GameTooltip.SetOwner = function(s, o) s.__scripts.OnTooltipCleared() s.owner, s.lines, s.up = o, {}, true end GameTooltip.IsOwned = function(s, o) return rawget(s, "owner") == o end GameTooltip.Hide = function(s) s.up = false end GameTooltip.Show = function() end
+GameTooltip.SetOwner = function(s, o) s.__scripts.OnTooltipCleared() s.owner, s.lines, s.rights, s.up = o, {}, {}, true for _, f in pairs(s.rightFonts) do f:Hide() end end GameTooltip.IsOwned = function(s, o) return rawget(s, "owner") == o end GameTooltip.Hide = function(s) s.up = false end GameTooltip.Show = function() end
+GameTooltip.AddDoubleLine = function(s, l, r) assert(type(l) == "string" and type(r) == "string") table.insert(s.lines, l) s.rights[#s.lines] = r s:GetRightLine(#s.lines):Show() end
+GameTooltip.GetRightLine = function(s, n) local f = s.rightFonts[n] if not f then f = New("FontString", nil, s) f.__fontobj = GameTooltipText s.rightFonts[n] = f f:SetPoint("TOPRIGHT", s:GetLeftLine(n), "TOPRIGHT", 0, 0) end f.__text = s.rights[n] or "" return f end
 GameTooltip.NumLines = function(s) return #s.lines end GameTooltip.AddLine = function(s, t) assert(type(t) == "string") table.insert(s.lines, t) end return GameTooltip end
 GameTooltip = NewTooltip("GameTooltip")
 tContains = function(t, v) for i, x in ipairs(t) do if x == v then return i end end return false end

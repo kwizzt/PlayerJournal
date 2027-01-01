@@ -18,8 +18,8 @@ local function AddTimes(p, out)
 	out[#out + 1] = TimeLine("flag", ns.FirstMetParts(p))
 end
 
--- What the journal says about someone, a line each.
-function ns.JournalLines(id)
+-- Who someone is to you: marks, labels and your note, a line each.
+local function WhoLines(id)
 	local p, tag = ns.db.players[id], ns.TagOf(id)
 	local marks, out = {}, {}
 	if p.ganker then marks[1] = ns.MarkText("ganker", 14) end
@@ -29,9 +29,38 @@ function ns.JournalLines(id)
 	if p.labels then out[#out + 1] = ns.LabelText(id) end
 	local note = ns.ShortNote(p, ns.NOTE_CHARS)
 	if note then out[#out + 1] = Color(Look.NOTE, note) end
+	return out
+end
+
+-- What the journal says about someone, a line each.
+function ns.JournalLines(id)
+	local p, out = ns.db.players[id], WhoLines(id)
 	for _, line in ipairs(ns.HistoryLines(id)) do out[#out + 1] = line end
 	AddTimes(p, out)
 	return out
+end
+
+-- The same in groups, for the roomy layout: who they are to you, when you met, and what you
+-- did together. A line with two parts has the second at the right edge. Groups with nothing
+-- in them are left out.
+local PILLS = {} -- stands for the line with the pills
+
+local function JournalGroups(id)
+	local p, times, history = ns.db.players[id], {}, {}
+	local function AddTime(icon, label, when, place)
+		times[#times + 1] = { Icon(icon, 14) .. " " .. Color("ffffff", when), Color(Look.GRAY, place or label) }
+	end
+	local t, place, far = ns.SeenBefore(p)
+	if t then AddTime("clock", ns.LastSeenParts(t, place, far, true)) end
+	AddTime("flag", ns.FirstMetParts(p, true))
+	for i, line in ipairs(ns.HistoryLines(id, true)) do history[i] = Color(Look.GRAY, line) end
+	if ns.CountsText(p) then history[#history + 1] = PILLS end
+	local who, groups = WhoLines(id), {}
+	who.airy = true
+	for _, group in ipairs({ who, times, history }) do
+		if #group > 0 then groups[#groups + 1] = group end
+	end
+	return groups
 end
 
 -- The heading --------------------------------------------------------------------
@@ -81,8 +110,11 @@ end
 
 -- Rows lower than a line of text, for the space above and below. The font makes the
 -- height, so the row gets its own font back when the tooltip is emptied.
-local small = { above = CreateFont("PlayerJournalSpaceAbove"), below = CreateFont("PlayerJournalSpaceBelow") }
-local HEIGHT = { above = 0.4, below = 0.8 } -- of the text
+local small = {
+	above = CreateFont("PlayerJournalSpaceAbove"), below = CreateFont("PlayerJournalSpaceBelow"),
+	line = CreateFont("PlayerJournalSpaceLine"), group = CreateFont("PlayerJournalSpaceGroup"),
+}
+local HEIGHT = { above = 0.4, below = 0.8, line = 0.3, group = 0.7 } -- of the text
 
 -- An unseen region as wide as the text, placed over a row of the tooltip.
 local function Row(tooltip)
@@ -138,47 +170,92 @@ local function AddSpace(tooltip, art, where)
 	return line
 end
 
-local shown = {} -- the last player's lines; the game redraws a tooltip several times a second
+-- Adds the row with the pills, over an empty picture of their size. `add` adds a line.
+local function AddPills(art, p, add)
+	local hasBuffs, hasFed = ns.Gave(p) > 0, ns.Fed(p) > 0
+	local at = hasBuffs and art.buffs:SetCounts(p) + (hasFed and 6 or 0) or 0
+	local row = add("|TInterface\\Common\\spacer:18:" .. at + (hasFed and art.fed:SetCounts(p) or 0) .. "|t")
+	art.buffs:SetPoint("LEFT", row)
+	art.fed:SetPoint("LEFT", row, at, 0)
+	art.buffs:SetShown(hasBuffs)
+	art.fed:SetShown(hasFed)
+end
 
--- Adds our part about a player to a tooltip. `roomy`: there is an empty row above.
--- `reset`: its rows keep the sizes another addon gave them, so ours get the normal one.
-function ns.AddJournal(tooltip, id, roomy, reset)
-	if shown.id ~= id or GetTime() - shown.at > 1 then
-		shown = { id = id, at = GetTime(), lines = ns.JournalLines(id), counts = ns.CountsText(ns.db.players[id]) }
-	end
-	local art = ArtOf(tooltip)
-	local function Add(...)
-		tooltip:AddLine(...)
+-- Returns what adds a line to a tooltip: add(text), or add(left, right). `reset`: the rows
+-- keep the sizes another addon gave them, so ours get the normal one.
+local function Adder(tooltip, reset)
+	return function(text, right)
+		if right then
+			tooltip:AddDoubleLine(text, right, 1, 1, 1, 1, 1, 1)
+			if reset then tooltip:GetRightLine(tooltip:NumLines()):SetFontObject(GameTooltipText) end
+		else
+			tooltip:AddLine(text, 0.79, 0.77, 0.72, true)
+		end
 		local line = LastLine(tooltip)
 		if reset then line:SetFontObject(GameTooltipText) end
 		return line
 	end
+end
+
+-- The roomy layout: space between the groups, and a little between the lines of an airy one.
+local function AddGroups(tooltip, art, id, groups, add)
+	for i, group in ipairs(groups) do
+		if i > 1 then AddSpace(tooltip, art, "group") end
+		for j, line in ipairs(group) do
+			if j > 1 and (group.airy or line == PILLS) then AddSpace(tooltip, art, "line") end
+			if line == PILLS then
+				AddPills(art, ns.db.players[id], add)
+			elseif type(line) == "table" then
+				add(line[1], line[2])
+			else
+				add(line)
+			end
+		end
+	end
+end
+
+local shown = {} -- the last player's lines; the game redraws a tooltip several times a second
+
+-- Adds our part about a player to a tooltip. `hasSpace`: there is an empty row above.
+-- `reset`: see Adder.
+function ns.AddJournal(tooltip, id, hasSpace, reset)
+	local roomy = ns.db.settings.roomyHover
+	if shown.id ~= id or shown.roomy ~= roomy or GetTime() - shown.at > 1 then
+		shown = { id = id, roomy = roomy, at = GetTime() }
+		if roomy then
+			shown.groups = JournalGroups(id)
+		else
+			shown.lines, shown.counts = ns.JournalLines(id), ns.CountsText(ns.db.players[id])
+		end
+	end
+	local art, add = ArtOf(tooltip), Adder(tooltip, reset)
 	local above = Plain(LastLine(tooltip):GetText())
-	if not roomy and not (above and above:find("^%s*$")) then AddSpace(tooltip, art, "above") end
+	if not hasSpace and not (above and above:find("^%s*$")) then AddSpace(tooltip, art, "above") end
 	-- An empty picture as high as the title's icon, and wide enough for some of the lines.
-	local line = Add("|TInterface\\Common\\spacer:16:" .. math.ceil(ruler:GetStringWidth()) + 60 .. "|t")
+	local line = add("|TInterface\\Common\\spacer:16:" .. math.ceil(ruler:GetStringWidth()) + 60 .. "|t")
 	local font = line:GetFontObject() or GameTooltipText
 	art.title:SetFontObject(font)
 	ruler:SetFontObject(font) -- for the next time; the tooltip is redrawn all the while
 	Over(art.head, line)
-	local hasBuffs, hasFed = false, false
-	for _, text in ipairs(shown.lines) do
-		if text == shown.counts then -- the pills go over an empty picture of their size
-			local p = ns.db.players[id]
-			hasBuffs, hasFed = ns.Gave(p) > 0, ns.Fed(p) > 0
-			local at = hasBuffs and art.buffs:SetCounts(p) + (hasFed and 6 or 0) or 0
-			local row = Add("|TInterface\\Common\\spacer:18:" .. at + (hasFed and art.fed:SetCounts(p) or 0) .. "|t")
-			art.buffs:SetPoint("LEFT", row)
-			art.fed:SetPoint("LEFT", row, at, 0)
-		else
-			Add(text, 0.79, 0.77, 0.72, true)
+	ShowArt(art, true)
+	if roomy then
+		AddSpace(tooltip, art, "line")
+		AddGroups(tooltip, art, id, shown.groups, add)
+		AddSpace(tooltip, art, "line")
+	else
+		for _, text in ipairs(shown.lines) do
+			if text == shown.counts then AddPills(art, ns.db.players[id], add) else add(text) end
 		end
 	end
 	Over(art.foot, AddSpace(tooltip, art, "below"))
 	ThinRules(art.rules)
-	ShowArt(art, true)
-	art.buffs:SetShown(hasBuffs)
-	art.fed:SetShown(hasFed)
+end
+
+-- The same without the title and the gold lines, for a tooltip of our own.
+function ns.AddHistory(tooltip, id)
+	local add = Adder(tooltip)
+	if ns.db.settings.roomyHover then return AddGroups(tooltip, ArtOf(tooltip), id, JournalGroups(id), add) end
+	for _, line in ipairs(ns.JournalLines(id)) do add(line) end
 end
 
 TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip, data)

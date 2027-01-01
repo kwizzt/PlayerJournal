@@ -12,7 +12,8 @@ local INDENT = 26 -- of an option that only matters with the one above it
 
 -- `needs` is the option that this one does nothing without; `off` replaces its `text`
 -- while that one is off. `set` turns it on or off where more has to happen. `button` is for
--- what else there is to choose; `open` shows that. The options of a group with `beside` stand
+-- what else there is to choose; `open` shows that. `layouts` is the key of a second
+-- setting, for which of two layouts is used. The options of a group with `beside` stand
 -- next to each other.
 local NO_WORDS = "Needs \"What people say\", which is off."
 local SAVED = {
@@ -30,7 +31,8 @@ local SAVED = {
 }
 local SHOWN = {
 	title = "What you see about people",
-	{ key = "hover", label = "Your history when you point at someone", text = "In the tooltip of a player, and of a name in chat." },
+	{ key = "hover", label = "Your history when you point at someone", text = "In the tooltip of a player, and of a name in chat.",
+		layouts = "roomyHover" },
 	{ key = "chatIcon", label = "A journal icon in chat", text = "Before the names of people you have a history with." },
 	{ key = "finder", label = "People you know in the group finder", text = "An icon before their groups, and your history when you point at one." },
 	{ key = "autoTag", label = "Automatic tags",
@@ -57,6 +59,11 @@ local ITSELF = {
 		set = function() ns.SwitchDebug() end },
 }
 
+local LAYOUTS = {
+	{ value = true, label = "Roomy", tip = "In groups with space between them. Of a place you see only the zone." },
+	{ value = false, label = "Compact", tip = "Close together, with the full name of a place." },
+}
+
 local function CreateRow(group, option, width)
 	local settings = ns.db.settings
 	local row = CreateFrame("Button", nil, group)
@@ -73,6 +80,16 @@ local function CreateRow(group, option, width)
 		row.button = Look.Button(row, 110, 19, option.button, option.open)
 		row.button:SetPoint("TOPRIGHT", -12, 0)
 	end
+	row.layouts = {}
+	for i, layout in ipairs(option.layouts and LAYOUTS or {}) do
+		local b = Look.Button(row, 62, 19, layout.label, function()
+			settings[option.layouts] = layout.value
+			row:Refresh()
+		end)
+		b:SetPoint("TOPRIGHT", -12 - (#LAYOUTS - i) * 66, -3)
+		Look.Tip(b, layout.tip)
+		row.layouts[layout.value] = b
+	end
 	row.text = Look.Text(row, "GameFontHighlightSmall", true)
 	row.text:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -4)
 	row.text:SetWidth(width - 50 - left)
@@ -80,6 +97,7 @@ local function CreateRow(group, option, width)
 
 	function row:Refresh()
 		local usable = not option.needs or settings[option.needs]
+		for value, b in pairs(self.layouts) do b:SetOn(settings[option.layouts] == value) end
 		self.box:SetChecked(settings[option.key])
 		self.box:SetEnabled(usable)
 		self:SetEnabled(usable)

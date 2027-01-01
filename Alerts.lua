@@ -52,16 +52,17 @@ local function LastSeen(p)
 end
 
 -- What there was between you before now, a line each: runs, fights and help.
-local function HistoryLines(id)
+-- `bare`: without the word before the runs, and without the counts.
+local function HistoryLines(id, bare)
 	local p, out = ns.db.players[id], {}
 	local together, against = ns.Together(id, true)
-	if together then out[1] = "Together: " .. together end
+	if together then out[1] = (bare and "" or "Together: ") .. together end
 	if against then out[#out + 1] = "Against you: " .. against end
 	local pvp = ns.PvPText(p)
 	if pvp then out[#out + 1] = ns.Capital(pvp) end
 	local helped, counts = ns.HelpText(p), ns.CountsText(p)
 	if helped then out[#out + 1] = ns.Capital(helped) end
-	if counts then out[#out + 1] = counts end
+	if counts and not bare then out[#out + 1] = counts end
 	return out
 end
 ns.HistoryLines = HistoryLines

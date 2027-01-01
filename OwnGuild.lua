@@ -95,7 +95,7 @@ local function ShowMember(row, m)
 	if m.note then tip:AddLine(Color("40ff40", "Guild note: " .. m.note), 1, 1, 1, true) end
 	tip:AddLine(" ")
 	if ns.db.players[m.id or 0] then
-		for _, line in ipairs(ns.JournalLines(m.id)) do tip:AddLine(line, 0.79, 0.77, 0.72, true) end
+		ns.AddHistory(tip, m.id)
 	else
 		tip:AddLine(Color(Look.GRAY, "Not in your journal yet"))
 	end

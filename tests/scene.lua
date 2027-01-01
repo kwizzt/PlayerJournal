@@ -41,7 +41,7 @@ local function Tooltip(who, tiptac)
  local g, p = GameTooltip, P[who] g:SetOwner() W.addons = {TipTac = tiptac} W.units.mouseover = p
  for _, f in ipairs(g.fonts) do f:Hide() end g.lines = {p[1] .. " " .. p[2], "Level " .. p[7] .. " " .. p[5], p[6]} for i = 1, 3 do g:GetLeftLine(i) end W.tooltip(g, {guid = p[3]}) W.units.mouseover = nil
  if tiptac then g.lines[2] = g.lines[2] .. "\n" .. p[6] g.lines[3] = "" g:GetLeftLine(3):SetFontObject({size = 6}) for _, t in ipairs{"|cffffd100Specialization:|r Arms (12/0/0)", "|cffffd100Item Level:|r 14  GS: 103", "|cffffd100Targeting:|r <<YOU>>"} do g:AddLine(t) end end
- local w, h = 0, 18 for i = 1, #g.lines do local f = g:GetLeftLine(i) w = math.max(w, math.min(300, MEASURE_W(f))) end
+ local w, h = 0, 18 for i = 1, #g.lines do local f = g:GetLeftLine(i) w = math.max(w, math.min(300, MEASURE_W(f) + (g.rights[i] and 30 + MEASURE_W(g:GetRightLine(i)) or 0))) end
  for i = 1, #g.lines do local f = g:GetLeftLine(i) f:Show() f:SetWidth(w) h = h + MEASURE_H(f) + 2 end g.__points = nil g:SetPoint("TOPLEFT", 20, -20) g:SetSize(w + 20, h) end
 -- More guilds, for their tab.
 local function Guilds()
@@ -87,7 +87,7 @@ local function Roleplay()
  AddTRP3() local g, p = TRP3_CharacterTooltip, P[2] local _, who = Buffs()
  local lines = {"|cffffffffSister Anna Lake|r", "|cffff8000< Healer of Lakeside >|r", "|cffffffffGnome Priest (Level 19)|r", "|cff00ff00Lakeside|r", "|cffffd100Currently:|r |cffffbf80Gathering herbs by the lake|r"}
  g:SetOwner(UIParent) for i, t in ipairs(lines) do g:AddLine(t) g:GetLeftLine(i) end NS.AddJournal(g, who, false, true)
- local w, h = 0, 18 for i = 1, #g.lines do w = math.max(w, math.min(330, MEASURE_W(g:GetLeftLine(i)))) end
+ local w, h = 0, 18 for i = 1, #g.lines do w = math.max(w, math.min(330, MEASURE_W(g:GetLeftLine(i)) + (g.rights[i] and 30 + MEASURE_W(g:GetRightLine(i)) or 0))) end
  for i = 1, #g.lines do local f = g:GetLeftLine(i) f:SetWidth(w) h = h + MEASURE_H(f) + 2 end g:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -20) g:SetSize(w + 20, h) g.__shown = true PICTURE = g end
 -- The debug panel (30) and its report (31).
 local function Debugging(n)
@@ -118,11 +118,13 @@ local function ThankYou(n)
  if n > 43 then own.byWho = true for i, l in ipairs({{"PRIEST", nil, "female", "Light bless you, sister {name}!"}, {"PRIEST", nil, nil, "Light bless you, {name}!"}, {"MAGE", nil, nil, "Thank you, {name}! I feel smarter already."}, {nil, "NightElf", nil, "Elune-adore, {name}, and thank you!"}, {nil, nil, "female", "My thanks, lady {name}!"}}) do own.lines[i] = {class = l[1], race = l[2], gender = l[3], text = l[4]} end end
  if n == 45 then Advance(700) NS.OfferThanks(anna, "b", "Power Word: Fortitude, Shadow Protection", GetTime()) PICTURE = NS.thanksBox return end
  Options(n) NS.ui.options.rows.thanks.button.__scripts.OnClick() end
--- Met a while ago: the cards while one is pointed at (46), with a whisper and a long place (47), and the hover info (48).
+-- Met a while ago: the cards while one is pointed at (46), with a whisper and a long place (47), and the hover info, roomy (48), compact (49) and short (50).
 local function Times(n) TIP = nil
  local who = id("Roland Ironvale") local p = NS.db.players[who] p.first, p.levels = W.now - 86400 * 95, {W.now - 86400 * 95, 12} p.last, p.lastPlace, p.prev = W.now - 3700, p.firstPlace, nil
  if n == 47 then p.last, p.lastPlace, p.far = W.now - 86400 * 3, nil, true NS.db.places[900] = {sub = "Ruins of the Bloodsail Buccaneers Camp", zone = "Stranglethorn Vale"} p.firstPlace = 900 end
- if n == 48 then p.note = "Good tank, knows Deadmines well." return Tooltip(1) end
+ if n == 49 then NS.db.settings.roomyHover = false end
+ if n == 48 or n == 49 then p.note = "Good tank, knows Deadmines well." p.answered, p.unanswered, p.water = 3, 1, 40 return Tooltip(1) end
+ if n == 50 then NS.DeletePlayer(who) See(1) NS.db.players[id("Roland Ironvale")].first = W.now - 86400 * 20 NS.db.players[id("Roland Ironvale")].prev = W.now - 7200 NS.db.players[id("Roland Ironvale")].prevPlace = 1 return Tooltip(1) end
  NS.OpenPerson(who) Advance(1) if n == 46 then local c = NS.ui.firstCard c.__scripts.OnEnter(c) TIP = {c, GameTooltip.lines} end end
 function Scene(n)
  if n >= 46 then return Times(n) end

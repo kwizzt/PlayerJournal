@@ -45,7 +45,7 @@ NS.OpenRun(1) for i, r in pairs(NS.db.runs) do if r.kind == "dungeon" then NS.Op
 -- on the other side in a battleground
 do local with, against = NS.Together(gid) eq(with, nil, "never together") eq(against, "1 battleground", "but against") with, against = NS.Together(P("Ally Test")) eq(with, "1 dungeon, 1 battleground, 2 groups", "together") eq(against, nil, "never against") end
 local function Hover(name) GameTooltip:SetOwner() GameTooltip.lines = {"Name"} W.tooltip(GameTooltip, {guid = "Player-1-" .. name}) return table.concat(GameTooltip.lines, "\n") end
-local s1 = Hover("Grom") has(s1, "Against you: 1 battleground", "hover") eq(s1:find("Together", 1, true), nil, "not together") s1 = Hover("Ally") has(s1, "Together: 1 dungeon", "friends") eq(s1:find("Against", 1, true), nil, "not against")
+NS.db.settings.roomyHover = false local s1 = Hover("Grom") has(s1, "Against you: 1 battleground", "hover") eq(s1:find("Together", 1, true), nil, "not together") s1 = Hover("Ally") has(s1, "Together: 1 dungeon", "friends") eq(s1:find("Against", 1, true), nil, "not against")
 NS.OpenPerson(gid) Advance(1) has(ui.personFacts.__text, "Against you: 1 battleground\nPvP: ", "profile") eq(ui.personFacts.__text:find("Together", 1, true), nil, "no shared runs") NS.OpenPerson(P("Ally Test")) has(ui.personFacts.__text, "Together: 1 dungeon", "shared") NS.OpenPerson(P("Never Test")) has(ui.personFacts.__text, "No shared runs yet", "none")
 do local z = NS.db.players[P("Zul Test")] local d = z.deaths z.deaths = nil NS.OpenGuild("Bloodied Axe") for _, r in ipairs(g.members.__rows) do if r.data.id == P("Zul Test") then has(r.between.__text, "Against you: 1 battleground", "member") end end z.deaths = d end
 

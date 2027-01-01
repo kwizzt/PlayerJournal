@@ -25,7 +25,7 @@ local id = NS.Snapshot("target", "target") NS.OpenPerson(id) Click(ui.gear) NS.P
 Click(ui.gear) Click(page.back) eq(ui.personId, id, "the profile is still open") Click(ui.gear) NS.OpenPerson(id) eq(Shown(), 1, "a link too")
 
 -- Every option of the saved data has a row and works; nothing else changes with it.
-local settings, on = NS.db.settings, {} for k, v in pairs(settings) do if type(v) == "boolean" and k ~= "meterHint" then on[k] = v end end
+local settings, on = NS.db.settings, {} for k, v in pairs(settings) do if type(v) == "boolean" and k ~= "meterHint" and k ~= "roomyHover" then on[k] = v end end
 Click(ui.gear) local rows = 0
 for key, row in pairs(page.rows) do rows = rows + 1 eq(type(on[key]), "boolean", key .. " exists") eq(row.box:GetChecked(), on[key], key .. " shows its state") assert(#row.label.__text > 5 and #row.text.__text > 10)
  Click(row) eq(settings[key], not on[key], key .. " switches") eq(row.box:GetChecked(), not on[key], key .. " is seen") for k, v in pairs(on) do if k ~= key then eq(settings[k], v, k .. " untouched by " .. key) end end Click(row) eq(settings[key], on[key], key .. " and back") end

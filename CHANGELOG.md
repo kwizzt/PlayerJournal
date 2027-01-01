@@ -3,6 +3,7 @@
 ## 0.11.0
 
 - When you last saw someone and when you first met them now stand on two cards on their profile, with the place below. Point at a card for the exact date and time. When you point at a player, the same two are on a line each, with a clock and a green flag.
+- What you see when you point at a player has more space: who they are to you, when you met, and what you did together. To have it close together instead, choose "Compact" in Options.
 - The journal now counts the water and food mages give you. A pill with a water drop and a loaf shows both numbers, on a mage's profile and when you point at them. Trades already in your journal count too.
 - The People list can be sorted by "Water and food", with the number beside each name.
 - Target a mage while you are short of water or food, and a button appears beside the target. Point at it to read the whisper, click it to send it. Right-click it to ask for water only, food only or both, or to change the amounts and the words. You can drag it elsewhere or turn it off.

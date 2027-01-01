@@ -208,15 +208,20 @@ end
 
 -- The last time and the first, for the cards on a profile and the hover info: a label, the
 -- time, and the place if it is known. Without a meeting it is how you were in touch, and then
--- the last value is true.
-function ns.LastSeenParts(t, place, far)
-	return far and "Last heard from" or "Last seen", ns.AgoInWords(t), far and "In chat or by mail" or ns.PlaceText(place), far
+-- the last value is true. With `brief` the place is only the zone.
+local function Where(id, brief)
+	local place = brief and ns.db.places[id or 0]
+	return place and place.zone or ns.PlaceText(id)
 end
 
-function ns.FirstMetParts(p)
+function ns.LastSeenParts(t, place, far, brief)
+	return far and "Last heard from" or "Last seen", ns.AgoInWords(t), far and "In chat or by mail" or Where(place, brief), far
+end
+
+function ns.FirstMetParts(p, brief)
 	local when = time() - p.first < 86400 and ns.AgoInWords(p.first) or ns.Date(p.first)
 	if ns.MetFar(p) then return "First contact", when, p.why == "mail" and "By mail" or "By whisper", true end
-	return "First met", when, ns.PlaceText(p.firstPlace)
+	return "First met", when, Where(p.firstPlace, brief)
 end
 
 -- "6 days ago", for sentences.

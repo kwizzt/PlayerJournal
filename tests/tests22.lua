@@ -33,4 +33,24 @@ NS.db.players[berta].why = "mail" eq(Lines(berta), "(flag) Just now  first conta
 p.firstPlace, p.lastPlace, p.far, p.prevFar, p.formerly = nil, nil, nil, nil, "Anna Old" NS.OpenPerson(anna) Advance(1)
 eq(Card(ui.firstCard), "First met; Dec 7, 2025; Place not known", "no place") eq(Card(ui.lastCard), "Last seen; Just now; Place not known", "nor here") eq(Lines(anna), "(clock) 2 days ago  last seen; (flag) Dec 7, 2025  first met", "the label instead")
 eq(ui.personFacts.__text, "Formerly Anna Old\nNo shared runs yet", "the facts below")
+-- The hover info in its two layouts: every row with its height, "~" for a space.
+local g = GameTooltip
+local function Hover(id, before) local p = NS.db.players[id] g:SetOwner() g.lines = before or {"Name", "Alliance"} W.tooltip(g, {guid = p.guid})
+ local out = {} for i = 3, #g.lines do local l = g.lines[i] out[#out + 1] = l == " " and "~" .. g:GetLeftLine(i):GetFontObject().size or l:find("spacer:16") and "TITLE" or l:find("spacer:18") and "PILLS" or Plain(l) .. (g.rights[i] and " > " .. Plain(g.rights[i]) or "") end return table.concat(out, "; ") end
+local function Pills() local c = 0 for _, k in ipairs(g.__kids) do if k.__kind == "Frame" and k:IsShown() then c = c + 1 end end return c end
+local cara = See("Cara Test") local c = NS.db.players[cara]
+eq(NS.db.settings.roomyHover, true, "starts roomy")
+eq(Hover(cara), "~5; TITLE; ~4; (flag) Just now > Elwynn Forest; ~4; ~10", "just met: one group, no empty space for the others") eq(Pills(), 0, "no pills")
+c.first, c.prev, c.prevPlace, c.note, c.kills, c.answered, c.water = dec, W.now - 2 * HOUR, c.lastPlace, "Nice.", 2, 3, 40 NS.ToggleTag(cara, "friend") NS.SetLabel(cara, "crafter", true) Advance(2)
+local full = Hover(cara) eq(full:gsub("|A.-|a", "*"), "~5; TITLE; ~4; * Friend; ~4; |TInterface\\AddOns\\PlayerJournal\\label.tga:13|t crafter; ~4; \"Nice.\"; ~8; (clock) 2 hours ago > Elwynn Forest; (flag) Dec 7, 2025 > Elwynn Forest; ~8; You killed them 2 times; ~4; PILLS; ~4; ~10", "three groups") eq(Pills(), 2, "both pills")
+g:SetOwner() eq(Pills(), 0, "gone with the tooltip")
+c.kills = nil Advance(2) assert(Hover(cara):find("Elwynn Forest; ~8; PILLS; ~4; ~10", 1, true), "pills alone are the third group")
+c.prevPlace, c.prevFar, c.why, c.firstPlace = nil, true, "whisper", nil Advance(2) full = Hover(cara) assert(full:find("2 hours ago > In chat or by mail", 1, true) and full:find("2025 > By whisper", 1, true), full)
+c.prevFar, c.why = nil, "target" Advance(2) full = Hover(cara) assert(full:find("2 hours ago > Last seen", 1, true) and full:find("2025 > First met", 1, true), full)
+for _, rows in ipairs{{"Name", Secret()}, {Secret(), Secret()}} do assert(Hover(cara, rows):find("~10$"), "with hidden text") end
+NS.db.settings.roomyHover = false full = Hover(cara) eq(full:find("> ", 1, true), nil, "the other layout at once") assert(full:find("PILLS; (clock) 2 hours ago", 1, true), full) eq(Pills(), 2, "pills there too") NS.db.settings.roomyHover = true
+-- the choice in the options
+NS.ui.gear.__scripts.OnClick() local row = NS.ui.options.rows.hover local roomy, compact = row.layouts[true], row.layouts[false] local GOLD_EDGE = {NS.Look.RGB(NS.Look.GOLD)}
+local function On(b) return math.abs(b.border[1].__color[2] - GOLD_EDGE[2]) < 0.01 and b.border[1].__color[1] == 1 end
+eq(On(roomy), true, "roomy is lit") eq(On(compact), false, "the other is not") compact.__scripts.OnClick(compact) eq(NS.db.settings.roomyHover, false, "chosen") eq(On(compact), true, "lit") eq(On(roomy), false, "one at a time") eq(NS.db.settings.hover, true, "the option itself stays") roomy.__scripts.OnClick(roomy) eq(NS.db.settings.roomyHover, true, "and back")
 print(n .. " checks passed (last seen and first met)")

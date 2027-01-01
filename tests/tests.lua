@@ -218,6 +218,7 @@ ui.peopleSearch:SetText("") Advance(1)
 NS.db.bnet = {}
 local function Hover(guid) GameTooltip:SetOwner() GameTooltip.lines = {"Name", "Alliance"} W.tooltip(GameTooltip, {guid = guid}) local out = {} for i = 3, #GameTooltip.lines do out[#out + 1] = GameTooltip.lines[i] end return table.concat(out, "\n") end
 W.units.mouseover = {"Roland", "Ironvale", "Player-1-A", "WARRIOR", "Human", "Alliance", 24} NS.db.players[id].note = "Great tank.\n\nBrings" .. (" ünïcode"):rep(30) NS.db.players[id].fav = true NS.db.players[id].tag = "friend" Advance(2)
+NS.db.settings.roomyHover = false -- the rows of the compact layout; tests22 has the other
 local tip = Hover("Player-1-A") assert(tip:find("Friend", 1, true) and tip:find("Favorite", 1, true) and tip:find("Together: 2 dungeons, 1 group", 1, true), tip) assert(tip:find('"Great tank. Brings', 1, true) and tip:find('..."', 1, true), "note on one line, cut") assert(not tip:find("[\195]%.") , "no half characters")
 eq(Hover("Player-1-STRANGER"), "", "strangers unchanged") eq(Hover("Creature-0-1"), "", "no NPCs") eq(Hover(Secret()), "", "hidden id") eq(Hover(nil), "", "no id") NS.db.settings.hover = false eq(Hover("Player-1-A"), "", "hover off") NS.db.settings.hover = true
 GameTooltip.lines = {} W.tooltip({AddLine = error}, {guid = "Player-1-A"}) eq(#GameTooltip.lines, 0, "other tooltips unchanged")
