@@ -6,5 +6,5 @@ ignore:
   - tests
 
 manual-changelog:
-  filename: CHANGELOG.md
+  filename: .github/alpha-notes.md
   markup-type: markdown
