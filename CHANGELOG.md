@@ -2,50 +2,74 @@
 
 ## 0.10.0
 
-- A new journal asks whether to save what people say: whispers, chat, emotes and mail. This is off until you turn it on. With it off, you still see who you met, when and where, and what you did together. If you already have a journal, it keeps saving messages until you turn off "What people say" under Options. Turning it off deletes nothing.
-- It also asks who it should remember: the people you play with, or everyone you meet. If you already have a journal, nothing changes. The same choice is under Options, where strangers who talk near you now have a switch of their own.
-- New "Back up or import" under Options, also `/pj backup`: copy your whole journal as text, and add a backup to a journal. An import deletes and replaces nothing, and you can undo it for a week. Your friends' BattleTags are not in the text.
-- Group finder: a journal icon before groups with someone you know, and your history with them when you point at the listing. People you avoid or hunt get a warning sign there.
-- When someone outside your group buffs or revives you, the journal remembers it and offers a "Say thanks" button that uses the game's thank emote.
-- You can write your own thank-you for that button: "Your message" beside "Offer to say thanks" under Options. It goes out as a whisper, or as say or an emote if you prefer, and can hold their name. If you like, turn on different messages by class, race or gender. The box shows what will be sent before you click.
-- When you buff someone outside your group, the journal notes whether a buff, an emote or a thank-you came back within two minutes. A small pill on their profile and in the hover info shows how many were answered and how many were not, and the Stats tab has the total. Buffs from a fight are read after it, and what can't be known isn't counted.
-- The hover info now also shows in Total RP 3's tooltip.
-- New filter "Buffs and revives" for messages, and two new orders for the People list.
-- The group finder, the buff counts and the thank-you button each have a switch under Options.
-- The journal now saves where you go in the open world, and where the people in your party or raid go. The new Journey tab plays it back on the game's map: your way as a golden line, your companions in the colors of their classes, and signs where you met someone, died, killed another player or entered a dungeon. Earlier lines and signs fade as it plays. When you die, the map turns gray and blue until you are back at your body.
-- It also shows how you traveled: hearthstone, teleport, portal, summoning, flight path, boat, zeppelin and the Deeprun Tram each look different. Trips from earlier test builds may only say "Portal or teleport".
-- On that map, point at a sign or a companion to see who or what it was, and click it to open the profile or the run. Drag the slider to any moment, or drag and zoom the map yourself. In a raid, people you know have a line and the others are dots.
-- If you have the addon OpenMap and play in English, the Journey tab uses its map when you zoom in, so every zone is sharp.
-- Paths are kept from this version on, so the map starts empty. An hour of play takes about 1 to 2 KB, and about 56 KB in an open world raid of 40. Paths stay on your computer, and a companion's path goes when you delete their profile. "Where you go" under Options turns it off.
-- Your level-ups and your deaths to monsters are now saved too. Find them on the Search tab under "Your level-ups and deaths".
-- The journal now saves whether someone's character is male or female, when the game shows it. Nothing in the window changes. People you already have get it when you see or hear from them again, or open their profile while the game still knows them. `/pj status` says for how many it is known.
-- Your own guild now has a page that lists every member the game shows you, also those you have never met: how often you were together, when you last saw them and when they were last online. It stands on top of the Guilds tab. You can show only those you grouped with, those you never grouped with, or those you have not seen in three weeks. Being on the list does not give anyone a profile.
-- Hello lines: when someone you know joins your guild, a line in chat says how you know them. When a guild member you marked as friend or favorite logs in, a line says what you did together. Each person gets at most one a day, and "Hello lines for your guild" under Options turns them off.
-- Options now has its own page. The gear in the title bar opens it inside the journal, with the options in groups and a line on what each one does. Your choices stay as they were. You can also get there from the game's own Options, under AddOns.
-- A minimap button: click it to open or close the journal, right-click it for the options, drag it to move it. It also shows in addons that collect or keep minimap buttons, such as Leatrix Plus. "Minimap button" under Options removes it.
-- People and Shared runs show someone, or your latest run, as soon as you open the tab. Empty tabs say what will appear there.
-- A long name is now cut before the icons beside it, so you always see someone's tags. Point at a cut name to read all of it.
-- When someone whispers you from another zone, the journal no longer says you last saw them where you were standing. It says "last heard from" instead.
+- If you already have a journal, your saved data and your choices stay as they were. Most new features are on from the start. Where one has a switch under Options, its line below names it.
+
+### Minimap button and Options page
+
+- New minimap button: click it to open or close the journal, right-click it for the options, drag it to move it. An addon that tidies up minimap buttons, such as Leatrix Plus, may hide it until you tell it to keep Player Journal. Switch: "Minimap button".
+- Options now has its own page, with a line on what each option does. Open it with the gear in the title bar, or from the game's own Options, under AddOns.
+
+### What the journal saves
+
+- A new journal asks whether to save what people say: whispers, chat, emotes and mail. This is off until you turn it on. Without it you still see who you met, when and where, and what you did together. A journal you already have keeps saving messages until you turn off "What people say". Turning it off deletes nothing.
+- A new journal also asks who to remember: the people you play with, or everyone you meet. You can change this under Options, where strangers who talk near you now have their own switch.
+- Strangers who buff or revive you, or whom you buff, now get a profile, also in a journal you already have. To leave them out, turn off both "Buffs and revives" and "Offer to say thanks".
+- Where you go in the open world is now saved, and where the people in your party or raid go. Paths stay on your computer, and a companion's path goes when you delete their profile. Switch: "Where you go".
+- Your level-ups and your deaths to monsters are now saved. Find them on the Search tab.
+- The journal now saves whether someone's character is male or female, when the game shows it. This also fills in for people you already have, when you see or hear from them again or open their profile.
+
+### Journey tab: your travels on the map
+
+- The new Journey tab plays back where you went: your way as a golden line, your companions in the colors of their classes. Signs show where you met someone, died, killed another player or entered a dungeon, and how you traveled. The map starts empty, because paths are saved from this version on.
+- Point at a sign or a companion to see who or what it was, and click it to open the profile or the run. You can drag the slider to any moment, and drag and zoom the map.
+- With the addon OpenMap and the game in English, every zone is sharp when you zoom in.
+
+### Buffs, revives and thank-yous
+
+- When someone outside your group gives you a long buff or revives you, a small box offers a "Say thanks" button that uses the game's thank emote. Switch: "Offer to say thanks".
+- "Your message" beside that switch lets you write your own thank-you, sent as a whisper, say or emote. You can set different messages by class, race or gender. The box shows the message before you click.
+- When you buff someone outside your group, the journal notes whether a buff, an emote or a thank-you came back within two minutes. Their profile, the hover info and the Stats tab show the counts. What the journal can't know isn't counted. Switch: "Buffs and revives".
+- You can filter messages by "Buffs and revives", and sort the People list by who buffed or revived you most or whom you buffed most.
+
+### Your guild and the group finder
+
+- Your own guild now has a page at the top of the Guilds tab. It lists every member the game shows you: how often you were together, when you last saw them and when they were last online. The list is not saved, and being on it does not give anyone a profile.
+- A line in chat says how you know someone who joins your guild, and what you did together when a guild member you marked as friend or favorite logs in. Each person gets at most one a day. Switch: "Hello lines for your guild".
+- The group finder shows a journal icon before groups with someone you know, and a warning sign if you tagged them Avoid or Kill on Sight. Point at the listing for your history with them. Switch: "People you know in the group finder".
+
+### Back up or import your journal
+
+- "Back up or import" under Options, or `/pj backup`, copies your whole journal as text, or adds a backup to a journal. An import deletes and replaces nothing, and you can undo it for a week. Undoing it also takes back what was saved since.
+- The text is not encrypted: whoever has it can read your notes and saved messages. Your friends' BattleTags are not in it.
+
+### Names, lists and search
+
+- The hover info now also shows in Total RP 3's tooltip, and the journal icon before names also in ElvUI's chat. The icon no longer hides the level that Chattynator puts before a name.
+- When someone whispers you from another zone, the journal says "last heard from", no longer that you last saw them where you were standing.
 - PvP counts are now sentences, such as "you killed them 2 times, they killed you 3 times". In lists, "Killed by" is now "Killed you".
-- The journal icon before names in chat now also shows in ElvUI's chat, and no longer hides the level that Chattynator puts before a name.
-- When you come back to a tab, its lists are where you left them. This was only so for some of them.
+- People and Shared runs show someone, or your latest run, as soon as you open the tab. Lists stay where you left them when you come back.
+- A long name is now cut before the icons beside it, so you always see someone's tags. Point at it to read all of it.
+- A profile shows two lines of your note, and a "Read all" button when there is more. The warning about someone in your group shows more of your note, and their labels.
 - In a list of runs, a group goes by the people in it: "Group with Anna, Roland".
 - After a battleground, only people you had never met before are called "new".
-- Your note on a profile shows two lines, and a gold "Read all" button when there is more. The box that warns you about someone in your group shows more of your note, and their labels.
-- Opening a profile, or typing `/pj Name`, clears a search or filter that was hiding the person in the list.
+- Opening a profile, or typing `/pj Name`, clears a search or filter that was hiding the person.
 - Search finds capital letters with accents and in Cyrillic when you type them small, and no longer finds the hidden code of item links.
-- `/pj help` lists the commands, and a new journal says in chat how to open it.
+- `/pj help` lists the commands.
+
+### Fixed in this version
+
 - Fixed: a battleground could be saved with enemies on your team, or as a draw or a loss, when the game had not said who was on which side or who won.
-- Fixed: a group that stays together was told only once how many players it had met before, not again in the next battleground.
-- Fixed: "[Show them]" in chat, for people you met before, showed nobody once you had left the raid or battleground.
+- Fixed: a whisper with a Battle.net friend who was playing another version of WoW gave their character there a profile. It could also tag a player here with the same name as a friend.
+- Fixed: mail still in your mailbox brought back the profile of someone you had deleted.
 - Fixed: people in your group could be "last seen" where you were while they were somewhere else, and long quiet groups did not count as seeing them.
-- Fixed: mail from someone whose profile you deleted brought the profile back while it was still in your mailbox.
-- Fixed: a whisper with a Battle.net friend who was playing another version of WoW gave their character there a profile in your journal. It could also tag a player here with the same name as a friend.
-- Fixed: "need tanks" counted as a thank-you.
+- Fixed: a group that stays together was told only once how many players it had met before, not again in the next battleground.
+- Fixed: "[Show them]" in chat showed nobody once you had left the raid or battleground.
 - Fixed: renaming a label to nothing deleted it.
-- New under Options, off by default: a debug panel for finding bugs in Player Journal. It shows what `/pj status` says, a log of recent events and errors, and a report to copy. The report leaves out chat and the names of people in your journal, but read it before you share it: the text of an error can still hold a name.
-- Other addons can now read the people in your journal and add a tab to its window.
-- For those addons, the journal counts how often you met someone: everything until you were apart for half an hour is one meeting. Past meetings are counted once from what is saved.
+
+### Debug panel and other addons
+
+- New, off by default: a "Debug panel" under Options for finding bugs in Player Journal. Its report leaves out chat and the names of people in your journal, but read it before you share it: the text of an error can still hold a name.
+- Other addons can now read the people in your journal, including your tags and labels and how often you met them, and add a tab to its window.
 
 ## 0.9.3
 

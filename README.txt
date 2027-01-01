@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.10.0-test19, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.0, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
