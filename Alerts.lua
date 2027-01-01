@@ -54,9 +54,9 @@ local function HistoryLines(id)
 	if against then out[#out + 1] = "Against you: " .. against end
 	local pvp = ns.PvPText(p)
 	if pvp then out[#out + 1] = ns.Capital(pvp) end
-	local helped, gave = ns.HelpText(p), ns.GaveCounts(p)
+	local helped, counts = ns.HelpText(p), ns.CountsText(p)
 	if helped then out[#out + 1] = ns.Capital(helped) end
-	if gave then out[#out + 1] = gave end
+	if counts then out[#out + 1] = counts end
 	out[#out + 1] = LastSeen(p)
 	return out
 end

@@ -17,7 +17,7 @@ local function P(name) return NS.db.players[NS.FindPlayer(name)] end
 local function Has(name, water, food, what) local p = P(name) eq(p.water, water, what .. ": water") eq(p.food, food, what .. ": food") end
 Boot()
 
-Trade(MIRA, {{WATER, 20}}) Has("Mira Dawn", 20, nil, "one stack") eq(NS.HelpText(P("Mira Dawn")), "gave you 20 water", "water alone")
+Trade(MIRA, {{WATER, 20}}) Has("Mira Dawn", 20, nil, "one stack") eq(NS.FedText(P("Mira Dawn")), "Gave you 20 water", "water alone")
 Trade(MIRA, {{WATER, 20}, {WATER, 20}, {BREAD, 20}, {WATER, 4}}) Has("Mira Dawn", 64, 20, "several stacks, and a second trade")
 Trade(MIRA, {{SPRING, 1}, {CLOTH, 13}}) Has("Mira Dawn", 65, 20, "a single one, another rank, and cloth")
 Trade(MIRA, {{WATER, 20}}, nil, true) Has("Mira Dawn", 65, 20, "a trade that was cancelled")
@@ -27,15 +27,29 @@ Trade(MIRA, {{Link(999001, "Conjured Moonlit Water"), 10}, {Link(999002, "Conjur
 Trade(MIRA, {{Link(8079, "Herbeigezaubertes Kristallwasser"), 20}, {Link(22895, "Herbeigezauberte Zimtschnecke"), 20}}) Has("Mira Dawn", 95, 45, "another language")
 Trade(MIRA, {{Link(159, "Refreshing Spring Water"), 5}, {Link(4540, "Tough Hunk of Bread"), 5}}) Has("Mira Dawn", 95, 45, "from a vendor")
 Trade(ROLAND, {{WATER, 20}}) Has("Roland Ironvale", nil, nil, "passed on by a warrior")
-Trade(MIRA, {{WATER, 1000}}) eq(NS.HelpText(P("Mira Dawn")), "gave you 1,095 water and 45 food", "in words")
+Trade(MIRA, {{WATER, 1000}}) eq(NS.FedText(P("Mira Dawn")), "Gave you 1,095 water and 45 food", "in words")
 
 -- Where it shows.
-local id = NS.FindPlayer("Mira Dawn") local function Line(lines) for _, l in ipairs(lines) do if l:find("water", 1, true) then return l end end end
-eq(Line(NS.JournalLines(id)), "Gave you 1,095 water and 45 food", "when you point at them")
-NS.OpenPerson(id) Advance(1) eq(NS.ui.personFacts:GetText():find("\nGave you 1,095 water and 45 food", 1, true) ~= nil, true, "in the profile")
+local id = NS.FindPlayer("Mira Dawn") local p = P("Mira Dawn")
+-- The numbers and the icons a pill shows, in order.
+local function Shown(pill)
+ local out, icons = {}, {} for _, r in ipairs(pill.__kids) do if r:IsShown() then
+  if r.__kind == "FontString" then out[#out + 1] = r:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. "" else icons[#icons + 1] = (r.__atlas or ""):match("\\(water)%.tga") or (r.__atlas or ""):match("\\(food)%.tga") end end end
+ return table.concat(out, "/") .. " " .. table.concat(icons, "+") end
+NS.OpenPerson(id) Advance(1) local b = NS.ui.banner
+eq(b.fed:IsShown(), true, "in the profile") eq(Shown(b.fed), "1,095/45 water+food", "both numbers") eq(b.buffs:IsShown(), false, "no buffs given") eq(b.fed.__points.LEFT[2], b.who, "after the class")
+b.fed.__scripts.OnEnter(b.fed) eq(GameTooltip.lines[1], "Gave you 1,095 water and 45 food", "the words when you point at it") eq(NS.ui.personFacts:GetText():find("water", 1, true), nil, "and not twice")
+local wide = b.fed.__w p.food = nil NS.OpenPerson(id) eq(Shown(b.fed), "1,095 water", "only water") eq(b.fed.__w < wide, true, "a smaller pill") p.food, p.water = 45, nil NS.OpenPerson(id) eq(Shown(b.fed), "45 food", "only food")
+p.water, p.answered = 1095, 2 NS.OpenPerson(id) eq(b.buffs:IsShown(), true, "buffs too") eq(b.fed.__points.LEFT[2], b.buffs, "beside that pill")
+-- The hover info: both pills on one row as wide as the two.
+local function Hover() W.units.mouseover = MIRA GameTooltip:SetOwner(UIParent) GameTooltip:AddLine("Mira Dawn") W.tooltip(GameTooltip, {guid = MIRA[3]}) W.units.mouseover = nil local out = {} for _, k in ipairs(GameTooltip.__kids) do if k.__kind == "Frame" and k.__h == 18 and k:IsShown() then out[#out + 1] = k end end return out end
+local function Row(width) for _, l in ipairs(GameTooltip.lines) do if l:find("spacer:18:" .. width .. "|t", 1, true) then return true end end return false end
+Advance(5) local pills = Hover() eq(#pills, 2, "two pills") eq(Shown(pills[2]), "1,095/45 water+food", "the second is the food") eq(pills[2].__points.LEFT[4], pills[1].__w + 6, "next to the first") eq(Row(pills[1].__w + 6 + pills[2].__w), true, "over a row of their size")
+p.answered = nil Advance(5) pills = Hover() eq(#pills, 1, "one pill") eq(pills[1].__points.LEFT[4], 0, "at the start") eq(Row(pills[1].__w), true, "over a row of its size") GameTooltip:SetOwner(UIParent) eq(pills[1]:IsShown(), false, "gone with the tooltip")
+NS.OpenPerson(NS.FindPlayer("Roland Ironvale")) eq(b.fed:IsShown(), false, "none for others") NS.OpenPerson(id)
+local text = NS.CountsText(p) eq(text:find("water.tga.-1,095.-food.tga.-45") ~= nil, true, "as text where there is no pill") eq(NS.CountsText(P("Roland Ironvale")), nil, "nothing for others")
 Trade({"Odo", "Pike", "Player-1-Odo", "MAGE", "Gnome", "Alliance", 30}, {{BREAD, 20}}) NS.db.settings.sort = "fed"
 local list = NS.ListPlayers("") eq(list[1], id, "the most first") eq(NS.db.players[list[2]].name, "Odo Pike", "then the next") eq(NS.CurrentSort().show(P("Odo Pike")), 20, "the number in the list") eq(NS.CurrentSort().show(P("Roland Ironvale")), 0, "nothing")
-P("Mira Dawn").buffs = 2 eq(NS.HelpText(P("Mira Dawn")), "buffed you 2 times, gave you 1,095 water and 45 food", "with buffs") P("Mira Dawn").buffs = nil
 
 -- Trades from before this was counted, also those in a chunk; once only.
 local function Forget() for _, p in pairs(NS.db.players) do p.water, p.food = nil, nil end end

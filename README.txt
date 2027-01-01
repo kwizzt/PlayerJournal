@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.11.0-test1, for World of Warcraft: Forever
+PLAYER JOURNAL 0.11.0-test2, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -155,10 +155,11 @@ BUFFS, REVIVES AND THANKS
   "Options" turns the counting and the box off separately.
 
 WATER AND FOOD FROM MAGES
-  What a mage conjured and gave you in a trade is added up, on all your characters. Their
-  profile and the hover info show it: "Gave you 80 water and 30 food". Each trade is in
-  their history with its time and place. To see who gave you most, sort the People list
-  by "Most water and food"; the number is both together. Trades from before this was
+  What a mage conjured and gave you in a trade is added up, on all your characters. A
+  pill on their profile and in the hover info shows it: a drop with the water, a loaf with
+  the food. Point at the one on the profile for the words. Each trade is in their history
+  with its time and place. To see who gave you most, sort the People list
+  by "Water and food"; the number is both together. Trades from before this was
   counted are included. Water someone of another class passes on does not count.
 
 YOUR THANK-YOU

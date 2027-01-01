@@ -85,7 +85,8 @@ end
 
 local function ShowArt(art, shown)
 	for _, region in ipairs(art.regions) do region:SetShown(shown) end
-	art.pill:Hide() -- only for those you buffed
+	art.buffs:Hide() -- only for those you buffed
+	art.fed:Hide() -- only for those who gave you water or food
 	art.shown = shown
 end
 
@@ -98,7 +99,7 @@ local function ArtOf(tooltip)
 	art.title, art.rules = ns.CreateHeading(tooltip, art.head)
 	table.insert(art.rules, Rule(tooltip, art.foot, "LEFT", art.foot, "CENTER", 0, true))
 	table.insert(art.rules, Rule(tooltip, art.foot, "CENTER", art.foot, "RIGHT", 0, false))
-	art.pill = Look.CountPill(tooltip)
+	art.buffs, art.fed = Look.CountPill(tooltip, Look.BUFFS_GIVEN), Look.CountPill(tooltip, Look.WATER_AND_FOOD)
 	art.regions = { art.head, art.foot, art.title, unpack(art.rules) }
 	ShowArt(art, false)
 	tooltip:HookScript("OnTooltipCleared", function()
@@ -128,7 +129,7 @@ local shown = {} -- the last player's lines; the game redraws a tooltip several 
 -- `reset`: its rows keep the sizes another addon gave them, so ours get the normal one.
 function ns.AddJournal(tooltip, id, roomy, reset)
 	if shown.id ~= id or GetTime() - shown.at > 1 then
-		shown = { id = id, at = GetTime(), lines = ns.JournalLines(id), counts = ns.GaveCounts(ns.db.players[id]) }
+		shown = { id = id, at = GetTime(), lines = ns.JournalLines(id), counts = ns.CountsText(ns.db.players[id]) }
 	end
 	local art = ArtOf(tooltip)
 	local function Add(...)
@@ -145,11 +146,15 @@ function ns.AddJournal(tooltip, id, roomy, reset)
 	art.title:SetFontObject(font)
 	ruler:SetFontObject(font) -- for the next time; the tooltip is redrawn all the while
 	Over(art.head, line)
-	local pillRow
+	local hasBuffs, hasFed = false, false
 	for _, text in ipairs(shown.lines) do
-		if text == shown.counts then -- the pill goes over an empty picture of its size
-			pillRow = Add("|TInterface\\Common\\spacer:18:" .. art.pill:SetCounts(ns.db.players[id]) .. "|t")
-			art.pill:SetPoint("LEFT", pillRow)
+		if text == shown.counts then -- the pills go over an empty picture of their size
+			local p = ns.db.players[id]
+			hasBuffs, hasFed = ns.Gave(p) > 0, ns.Fed(p) > 0
+			local at = hasBuffs and art.buffs:SetCounts(p) + (hasFed and 6 or 0) or 0
+			local row = Add("|TInterface\\Common\\spacer:18:" .. at + (hasFed and art.fed:SetCounts(p) or 0) .. "|t")
+			art.buffs:SetPoint("LEFT", row)
+			art.fed:SetPoint("LEFT", row, at, 0)
 		else
 			Add(text, 0.79, 0.77, 0.72, true)
 		end
@@ -157,7 +162,8 @@ function ns.AddJournal(tooltip, id, roomy, reset)
 	Over(art.foot, AddSpace(tooltip, art, "below"))
 	ThinRules(art.rules)
 	ShowArt(art, true)
-	art.pill:SetShown(pillRow ~= nil)
+	art.buffs:SetShown(hasBuffs)
+	art.fed:SetShown(hasFed)
 end
 
 TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip, data)

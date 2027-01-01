@@ -59,15 +59,11 @@ end
 
 -- Buffs ------------------------------------------------------------------------
 
--- "buffed you 4 times, revived you once, gave you 40 water and 20 food", or nil.
+-- "buffed you 4 times, revived you once", or nil.
 function ns.HelpText(p)
 	local out = {}
 	if p.buffs then out[1] = "buffed you " .. ns.Times(p.buffs) end
 	if p.revives then out[#out + 1] = "revived you " .. ns.Times(p.revives) end
-	local fed = {}
-	if p.water then fed[1] = ns.Number(p.water) .. " water" end
-	if p.food then fed[#fed + 1] = ns.Number(p.food) .. " food" end
-	if #fed > 0 then out[#out + 1] = "gave you " .. table.concat(fed, " and ") end
 	return #out > 0 and table.concat(out, ", ") or nil
 end
 
@@ -90,11 +86,32 @@ function ns.GaveText(p)
 	return "You buffed them " .. ns.Times(n) .. (p.unanswered and ", " .. p.unanswered .. " with " .. ns.NothingBack(p) or "")
 end
 
--- The two numbers alone, for lines of text: answered and not. nil when you gave none.
-function ns.GaveCounts(p)
+-- "Gave you 80 water and 30 food", or nil.
+function ns.FedText(p)
+	local out = {}
+	if p.water then out[1] = ns.Number(p.water) .. " water" end
+	if p.food then out[#out + 1] = ns.Number(p.food) .. " food" end
+	return #out > 0 and "Gave you " .. table.concat(out, " and ") or nil
+end
+
+-- The numbers alone, for lines of text. Buffs you gave: answered and not.
+local function GaveCounts(p)
 	if ns.Gave(p) == 0 then return nil end
 	return Look.Icon("sparkle", 11) .. " " .. Color(Look.ANSWERED.ink, p.answered or 0) .. Color("c9a24a", " | ")
 		.. Color(Look.UNANSWERED.ink, p.unanswered or 0)
+end
+
+local function FedCounts(p)
+	local out = {}
+	if p.water then out[1] = Look.Icon("water", 11) .. " " .. Color(Look.WATER.ink, ns.Number(p.water)) end
+	if p.food then out[#out + 1] = Look.Icon("food", 11) .. " " .. Color(Look.FOOD.ink, ns.Number(p.food)) end
+	return #out > 0 and table.concat(out, Color("c9a24a", " | ")) or nil
+end
+
+-- What the pills in a tooltip show, as a line of text, or nil.
+function ns.CountsText(p)
+	local gave, fed = GaveCounts(p), FedCounts(p)
+	return gave and fed and gave .. "   " .. fed or gave or fed
 end
 
 -- Places and runs --------------------------------------------------------------

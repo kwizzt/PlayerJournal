@@ -51,8 +51,10 @@ Look.MARK = {
 	kos = { hex = "ff7a45", label = "Kill on Sight", tint = "7a2410", dark = "140503", on = "7a2410" },
 	ganker = { hex = "d9a0ff", label = "Ganker", tint = "4a235e", dark = "1d0a29" },
 }
-Look.ANSWERED = { ink = "9ff0b0", fill = "143821" } -- buffs you gave, by whether something came back
-Look.UNANSWERED = { ink = "ff9a90", fill = "4a1412" }
+Look.ANSWERED = { ink = "9ff0b0", fill = "143821", left = "pillleft", right = "pillright" } -- buffs you gave, by whether something came back
+Look.UNANSWERED = { ink = "ff9a90", fill = "4a1412", left = "pillleft", right = "pillright" }
+Look.WATER = { ink = "9fd4ff", fill = "123050", left = "pillwaterleft", right = "pillwaterright" } -- from mages
+Look.FOOD = { ink = "f2c884", fill = "4a3212", left = "pillfoodleft", right = "pillfoodright" }
 Look.LABEL = { hex = "f0dcae", dark = "2b2416" }
 Look.TAGS = { "friend", "avoid", "kos" }
 Look.MARKS = { "fav", "friend", "avoid", "kos", "ganker" }
@@ -80,6 +82,8 @@ local ART = {
 	ganker = { nil, "Interface\\AddOns\\PlayerJournal\\ganker.tga" },
 	label = { nil, "Interface\\AddOns\\PlayerJournal\\label.tga" },
 	sparkle = { nil, "Interface\\AddOns\\PlayerJournal\\sparkle.tga" },
+	water = { nil, "Interface\\AddOns\\PlayerJournal\\water.tga" },
+	food = { nil, "Interface\\AddOns\\PlayerJournal\\food.tga" },
 	journal = { nil, "Interface\\AddOns\\PlayerJournal\\logo.tga" },
 	gear = { "questlog-icon-setting", "Interface\\Buttons\\UI-OptionsButton" },
 	check = { nil, "Interface\\Buttons\\UI-CheckBox-Check" },
@@ -339,50 +343,90 @@ local function Counted(count, look)
 	return text, math.ceil(ruler:GetStringWidth())
 end
 
--- A small pill in two halves: how many buffs you gave were answered, and how many were
--- not. SetCounts(player) fills it and returns its width.
-function Look.CountPill(parent)
-	local pill = CreateFrame("Frame", nil, parent)
-	pill:SetHeight(18)
-	local function End(file, point)
+local EDGE = "c9a24a"
+
+-- One number of a pill: its ends, for when it stands first or last, the middle with an edge
+-- above and below, a line after it, an icon if it has one, and the number.
+local function CreatePart(pill, part)
+	local look = part.look
+	local function End(file)
 		local cap = pill:CreateTexture(nil, "ARTWORK")
 		cap:SetTexture("Interface\\AddOns\\PlayerJournal\\" .. file .. ".tga")
 		cap:SetSize(9, 18)
-		cap:SetPoint(point)
+		return cap
 	end
-	End("pillleft", "LEFT")
-	End("pillright", "RIGHT")
+	local left, right, middle = End(look.left), End(look.right), {}
+	for i, hex in ipairs({ look.fill, EDGE, EDGE }) do
+		middle[i] = pill:CreateTexture(nil, i == 1 and "BORDER" or "ARTWORK")
+		middle[i]:SetHeight(i == 1 and 18 or 1)
+		Look.Paint(middle[i], hex)
+	end
 	local line = pill:CreateTexture(nil, "OVERLAY")
 	line:SetSize(1, 18)
-	Look.Paint(line, "c9a24a")
-	-- What is between the ends: a half on each side of the line, with an edge above and below.
-	local function Half(look, from, to)
-		for i, hex in ipairs({ look.fill, "c9a24a", "c9a24a" }) do
-			local part = pill:CreateTexture(nil, i == 1 and "BORDER" or "ARTWORK")
-			local v = i == 1 and "" or i == 2 and "TOP" or "BOTTOM"
-			part:SetPoint(v .. "LEFT", from[1], v .. from[2], from[3], 0)
-			part:SetPoint(v .. "RIGHT", to[1], v .. to[2], to[3], 0)
-			part:SetHeight(i == 1 and 18 or 1)
-			Look.Paint(part, hex)
-		end
-	end
-	Half(Look.ANSWERED, { pill, "LEFT", 9 }, { line, "LEFT", 0 })
-	Half(Look.UNANSWERED, { line, "RIGHT", 0 }, { pill, "RIGHT", -9 })
-	Look.SetIcon(Look.Picture(pill, 11, "LEFT", 7, 0), "sparkle")
-	local answered = Look.Text(pill, "GameFontHighlightSmall")
-	answered:SetPoint("LEFT", 21, 0)
-	local unanswered = Look.Text(pill, "GameFontHighlightSmall")
-	unanswered:SetPoint("LEFT", line, "RIGHT", 7, 0)
+	Look.Paint(line, EDGE)
+	local icon = part.icon and Look.Picture(pill, 11, "LEFT", 0, 0)
+	if icon then Look.SetIcon(icon, part.icon) end
+	local number = Look.Text(pill, "GameFontHighlightSmall")
+	local regions = { left, right, line, number, icon, unpack(middle) }
 
+	-- Places it at `x`, or hides it without an `x`. Returns where it ends.
+	return function(x, n, isFirst, isLast)
+		for _, region in pairs(regions) do region:SetShown(x ~= nil) end
+		if not x then return nil end
+		left:SetShown(isFirst)
+		right:SetShown(isLast)
+		line:SetShown(not isLast)
+		local text, width = Counted(ns.Number(n), look)
+		number:SetText(text)
+		local at = x + 7
+		if icon then
+			icon:SetPoint("LEFT", at, 0)
+			at = at + 14
+		end
+		number:SetPoint("LEFT", at, 0)
+		local stop = at + width + (isLast and 9 or 7)
+		left:SetPoint("LEFT", x, 0)
+		right:SetPoint("LEFT", stop - 9, 0)
+		line:SetPoint("LEFT", stop, 0)
+		local from, to = isFirst and x + 9 or x, isLast and stop - 9 or stop
+		for i, point in ipairs({ "LEFT", "TOPLEFT", "BOTTOMLEFT" }) do
+			middle[i]:SetPoint(point, from, 0)
+			middle[i]:SetWidth(to - from)
+		end
+		return isLast and stop or stop + 1
+	end
+end
+
+-- The buffs you gave, by whether something came back. Both numbers are always there.
+Look.BUFFS_GIVEN = {
+	{ field = "answered", look = Look.ANSWERED, icon = "sparkle", always = true },
+	{ field = "unanswered", look = Look.UNANSWERED, always = true },
+}
+-- What a mage gave you; only what there is.
+Look.WATER_AND_FOOD = {
+	{ field = "water", look = Look.WATER, icon = "water" },
+	{ field = "food", look = Look.FOOD, icon = "food" },
+}
+
+-- A small pill with a number in each half, for the parts above. SetCounts(player) fills it
+-- and returns its width.
+function Look.CountPill(parent, parts)
+	local pill = CreateFrame("Frame", nil, parent)
+	pill:SetHeight(18)
+	local place = {}
+	for i, part in ipairs(parts) do place[i] = CreatePart(pill, part) end
 	function pill:SetCounts(p)
-		local left, leftWidth = Counted(p.answered or 0, Look.ANSWERED)
-		local right, rightWidth = Counted(p.unanswered or 0, Look.UNANSWERED)
-		answered:SetText(left)
-		unanswered:SetText(right)
-		line:SetPoint("LEFT", 21 + leftWidth + 7, 0)
-		local width = 21 + leftWidth + 7 + 1 + 7 + rightWidth + 9
-		self:SetWidth(width)
-		return width
+		local first, last
+		for i, part in ipairs(parts) do
+			if part.always or p[part.field] then first, last = first or i, i end
+		end
+		local x = 0
+		for i, part in ipairs(parts) do
+			local has = part.always or p[part.field]
+			x = place[i](has and x or nil, p[part.field] or 0, i == first, i == last) or x
+		end
+		self:SetWidth(x)
+		return x
 	end
 	return pill
 end

@@ -2,8 +2,8 @@
 
 ## 0.11.0
 
-- The journal now counts the water and food mages give you. A mage's profile and the hover info say, for example, "Gave you 80 water and 30 food". Trades already in your journal count too.
-- The People list can be sorted by "Most water and food", with the number beside each name.
+- The journal now counts the water and food mages give you. A pill with a water drop and a loaf shows both numbers, on a mage's profile and when you point at them. Trades already in your journal count too.
+- The People list can be sorted by "Water and food", with the number beside each name.
 
 ## 0.10.0
 
