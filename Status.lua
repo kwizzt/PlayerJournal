@@ -57,6 +57,13 @@ local function Paths()
 		.. (me and Good("readable") .. " (by " .. BY[me] .. ")" or Bad("not given by the game")) .. ". Others in your group: " .. group .. ", placed by coordinates: " .. seen.UnitPosition .. ", by the map: " .. seen.map .. "."
 end
 
+local function Places()
+	local function Told(places) return "told " .. places.told .. " of " .. ns.Count(places.asked, "time") .. ", late " .. places.late end
+	local calm, fight = ns.placesTold.calm, ns.placesTold.fight
+	return "Places of others in your group since you logged in: " .. (calm.asked + fight.asked == 0 and "none asked for yet"
+		or Told(calm) .. "; in your fights " .. Told(fight)) .. "."
+end
+
 local function LastMove()
 	local move = ns.lastMove
 	return "Last teleport or loading screen: " .. (move and "saved as " .. move.how .. " (" .. move.means .. "), after the spell " .. (move.spell or "none") or "none since you logged in") .. "."
@@ -78,7 +85,7 @@ end
 -- With `hideName` the target is not named.
 function ns.StatusLines(hideName)
 	local people, gender = People(ns.FindPlayer(nil, Plain(UnitGUID("target"))), hideName)
-	return { people, gender, Chat(), Attackers(), Killers(), Finder(), Thanks(), Paths(), LastMove(), Spy(), Guild() }
+	return { people, gender, Chat(), Attackers(), Killers(), Finder(), Thanks(), Paths(), Places(), LastMove(), Spy(), Guild() }
 end
 
 function ns.PrintStatus()

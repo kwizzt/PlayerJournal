@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.10.0-test19, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.0-test20, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -171,6 +171,8 @@ JOURNEY
   open world. Your way is the golden line. Friends and the rest of your party have
   lines in the colors of their classes. In a raid, people you marked as a friend or
   favorite, or were together with three times, have a line and the others a dot.
+  You are the gold dot. A thin dashed line means the game did not tell where someone was
+  for up to three minutes; they may have gone another way.
   Signs: a class icon where you met someone, a skull where you died, crossed swords
   where you killed a player, a gate for a dungeon, raid or battleground. Playback
   pauses briefly at the most important ones. Several visits to one place are one sign.

@@ -10,7 +10,7 @@ Load("", FILES, SRC)
 Fire("PLAYER_LOGIN")
 Fire("PLAYER_ENTERING_WORLD", true, false)
 local function Enter() Fire("PLAYER_LEAVING_WORLD") Fire("PLAYER_ENTERING_WORLD", false, false) end
-local function Walk(unit, dx, dy, looks) for _ = 1, looks do local a = W.at[unit] a[1], a[2] = a[1] + dx, a[2] + dy Advance(2) end end
+local function Walk(unit, dx, dy, looks) for _ = 1, looks * 2 do local a = W.at[unit] a[1], a[2] = a[1] + dx / 2, a[2] + dy / 2 Advance(1) end end
 local mine = function() return NS.db.paths.c1 or {} end
 -- Where a stretch ends, and how it began.
 local function Read(s)
@@ -111,4 +111,9 @@ ACTION_ENVIRONMENTAL_DAMAGE_FALLING = "Falling" eq(Die({environmentalType = "Fal
 eq(Die({sourceGUID = "Player-1-H", sourceName = "Grom Skull", spellName = "Ambush", amount = 5}):sub(-26), "Killing blow: Ambush for 5", "a player is saved as before")
 W.recap = nil Fire("PLAYER_DEAD") Advance(10) eq(LastRow(), "0DThe game did not tell how", "or it is not known")
 SlashCmdList.PLAYERJOURNAL("status") NS.OpenTab(NS.TAB.search) Advance(1)
+-- Your group is looked at every second, others in a raid every two. /pj status counts how often the game told a place, and was late with it.
+NS.db.settings.paths, W.combat = true, false W.raid, W.group, W.members = false, true, 2 W.units.party1, W.at.party1 = {"Roland", "Vale", "Player-1-R", "WARRIOR", "Human", "Alliance", 22}, {5000, 5000, 0} NS.GetPlayer("Roland Vale", "Player-1-R", "group") Fire("GROUP_ROSTER_UPDATE")
+local calm, fight = NS.placesTold.calm, NS.placesTold.fight local asked, told, late = calm.asked, calm.told, calm.late
+Advance(10) eq(calm.asked - asked, 10, "asked every second") eq(calm.told - told, 10, "and told") eq(calm.late - late, 0, "in time")
+W.at.party1 = {5060, 5000, 0} Advance(1) eq(calm.late - late, 1, "60 yards in a second: it was late") W.combat, W.at.party1 = true, nil local before, known = fight.asked, fight.told Advance(5) eq(fight.asked - before, 5, "asked in a fight") eq(fight.told - known, 0, "and told nothing") W.combat = false
 print(n .. " checks passed (paths, level-ups, deaths)")

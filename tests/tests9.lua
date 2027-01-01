@@ -76,13 +76,13 @@ page.Seek(by.met.f - 0.1) Play(0.2) eq(#Signs(), 1, "a sign where you met") eq(p
 Play(film.hold + 0.8) eq(page.card:IsShown(), false, "and gone")
 page.Seek(J.MomentOf(film, list[1].t + 40)) Play(0.05) eq(plain(page.people.__text), "With you\nRoland Ironvale *", "with you") eq(#page.here, 1, "his dot")
 page.Seek(by.run.f - 0.05) Play(0.3) has(plain(page.title.__text), "The Deadmines", "in the dungeon") has(plain(page.card.sub.__text), "30 min, with Roland Ironvale", "how long and who") has(plain(page.people.__text), "Roland", "he is inside too")
-page.Seek(ghost.f + 1) Play(0.05) has(plain(page.day.__text), "Walking back from the graveyard", "ghost") local tombs = 0 for _, f in ipairs(W.frames) do if tostring(rawget(f, "__atlas")):find("tomb") and f.__shown then tombs = tombs + 1 end end eq(tombs, 1, "grave") eq(page.you.arrow.__alpha, 0, "a light, not the arrow")
+page.Seek(ghost.f + 1) Play(0.05) has(plain(page.day.__text), "Walking back from the graveyard", "ghost") local tombs = 0 for _, f in ipairs(W.frames) do if tostring(rawget(f, "__atlas")):find("tomb") and f.__shown then tombs = tombs + 1 end end eq(tombs, 1, "grave") eq(page.you.dot.__alpha, 0, "a light, not the dot")
 page.Seek(film.length - 0.3) page.SetPlaying(true) Play(1) eq(page.playing, false, "stops at the end") eq(page.f, film.length, "exactly")
 local run for _, s in ipairs(Signs()) do if s.event.kind == "run" then run = s end end
 eq(run.count.__text, "x2", "two visits") eq(plain(run.name.__text), "The Deadmines", "and its name, where there is room") for _, s in ipairs(Signs()) do if s.event.kind == "met" then eq(plain(s.name.__text), "Roland", "others are named at the end") end end run.__scripts.OnEnter(run)
 has(plain(table.concat(GameTooltip.lines, "\n")), "2 visits, the latest first", "tooltip") has(plain(table.concat(GameTooltip.lines, "\n")), "Click for who was there", "what a click does")
 page.Seek(film.length / 2) page.SetPlaying(true) W.cursor = {457, 245} Play(0.05) local at = page.f Play(1) eq(page.f, at, "the film waits while you point at a sign") run.__scripts.OnLeave(run) Play(0.5) eq(page.f > at, true, "and goes on") run.__scripts.OnEnter(run) Play(1) eq(page.f > at + 1, true, "but not for one that comes under a resting mouse") run.__scripts.OnLeave(run) page.SetPlaying(false)
-local jump = page.bar.icons.all[page.bar.icons.used] page.SetPlaying(false) page.Seek(0) Play(0.1) W.cursor = {460, 240} jump.__scripts.OnEnter(jump) Click(jump) Play(0.05) local you = page.you.arrow.__points.CENTER near(you[4], 456, 300, "a click on the slider's sign takes the view there") near(-you[5], 245, 200, "at once") jump.__scripts.OnLeave(jump)
+local jump = page.bar.icons.all[page.bar.icons.used] page.SetPlaying(false) page.Seek(0) Play(0.1) W.cursor = {460, 240} jump.__scripts.OnEnter(jump) Click(jump) Play(0.05) local you = page.you.dot.__points.CENTER near(you[4], 456, 300, "a click on the slider's sign takes the view there") near(-you[5], 245, 200, "at once") jump.__scripts.OnLeave(jump)
 -- Zoom, pan and back.
 local view for _, f in ipairs(W.frames) do if f.__scripts.OnMouseWheel then view = f end end
 W.cursor = {456, 245} view.__scripts.OnMouseWheel(view, 1) Play(0.05) eq(page.followButton:IsShown(), true, "the view is free") Click(page.followButton) Play(0.05) eq(page.followButton:IsShown(), false, "and follows again")
@@ -111,17 +111,17 @@ eq(trip.events[1].land == trip.stretches[1].land, true, "the boat's sign is wher
 for i, f in ipairs(trip.way.f) do assert(i == 1 or f >= trip.way.f[i - 1], "moments never go back") end for _, l in ipairs(trip.mine) do for i = 1, l.n do assert(l.from[i].kind == "w", "no line on a boat") end end
 has(J.TravelText(trip.events[2].travel), "from Kalimdor to ", "from where to where")
 NS.db.chars[2] = NS.db.chars[2] or {name = "Other"} NS.db.paths.c1 = NS.db.paths.c2 PlayerJournal_Toggle() PlayerJournal_Toggle() NS.OpenTab(NS.TAB.journey) Advance(1) film = page.film
-page.Seek(film.stretches[2].f + 0.01) Play(0.05) has(page.day.__text, "on a boat", "said in the title") eq(page.you.vessel.__shown, true, "a boat in place of the arrow") eq(page.you.arrow.__alpha, 0, "which is gone")
+page.Seek(film.stretches[2].f + 0.01) Play(0.05) has(page.day.__text, "on a boat", "said in the title") eq(page.you.vessel.__shown, true, "a boat in place of the dot") eq(page.you.dot.__alpha, 0, "which is gone")
 page.Seek(film.leaves[1].f - 0.1) page.speed = 2 page.SetPlaying(true) Play(0.3) local swirls = 0 for _, pop in ipairs(page.pops) do if pop.age and pop.turn == -1 then swirls = swirls + 1 end end eq(swirls, 1, "a swirl where you leave") Play(0.4) local words = {} for _, pop in ipairs(page.pops) do if pop.age then words[#words + 1] = plain(pop.text.__text) end end has(table.concat(words, " "), "Hearthstone", "and a word where you arrive")
 page.Seek(film.stretches[8].f + 0.6) Play(0.05) local inn for _, s in ipairs(Signs()) do if s.event.kind == "hearth" then inn = s end end eq(inn.count.__text, "x2", "used twice") inn.__scripts.OnEnter(inn) inn.__scripts.OnLeave(inn) has(plain(table.concat(GameTooltip.lines, "\n")), "2 times, the latest first", "in the tooltip") Click(inn) eq(NS.ui.tab, NS.TAB.journey, "a click does nothing")
 -- The end shows one continent after the other, and opening the page again comes back to it.
-eq(#film.lands, 2, "two continents") page.Seek(film.walked + 1) Play(0.05) eq(page.map:IsShown() and page.title.__text, "Kalimdor", "first where you were before") eq(page.you.arrow.__shown, false, "you are not there") eq(page.people.__text, "", "and nobody is named")
-page.Seek(film.length - 0.1) page.SetPlaying(true) Play(0.5) eq(page.title.__text, "Eastern Kingdoms", "last where you are") eq(page.you.arrow.__shown, true, "with your arrow") has(page.day.__text, " to ", "and all the days")
+eq(#film.lands, 2, "two continents") page.Seek(film.walked + 1) Play(0.05) eq(page.map:IsShown() and page.title.__text, "Kalimdor", "first where you were before") eq(page.you.dot.__shown, false, "you are not there") eq(page.people.__text, "", "and nobody is named")
+page.Seek(film.length - 0.1) page.SetPlaying(true) Play(0.5) eq(page.title.__text, "Eastern Kingdoms", "last where you are") eq(page.you.dot.__shown, true, "with your dot") has(page.day.__text, " to ", "and all the days")
 PlayerJournal_Toggle() PlayerJournal_Toggle() NS.OpenTab(NS.TAB.journey) Advance(1) Play(0.05) eq(page.f, page.film.length, "still at the end") eq(page.title.__text, "Eastern Kingdoms", "all lit up")
--- A flight has a sign where it began, and one in place of the arrow. Its name is said a few times only.
+-- A flight has a sign where it began, and one in place of the dot. Its name is said a few times only.
 NS.db.paths.c1, NS.db.paths.c2, at = {}, {}, W.now - 5000 for i = 1, 5 do Way("w", i == 1 and "L" or "C", 0, 0, i * 1000, 0, 300, 60) Way("f", "C", 0, 0, i * 1000 + 300, 0, 700, 30) end NS.db.paths.c1 = NS.db.paths.c2
 page.menu:Menu()["Whole journey"]() Advance(1) film = page.film local said, flights = 0, 0 for _, e in ipairs(film.events) do if e.kind == "flight" then flights = flights + 1 if e.said then said = said + 1 end end end eq(flights, 5, "five flights") eq(said, 3, "three times in words")
-page.Seek(film.stretches[2].f + 0.01) Play(0.05) has(page.day.__text, "on a flight path", "in the title") has(page.you.vessel.__atlas, "flight", "a bird in place of the arrow")
+page.Seek(film.stretches[2].f + 0.01) Play(0.05) has(page.day.__text, "on a flight path", "in the title") has(page.you.vessel.__atlas, "flight", "a bird in place of the dot")
 -- An evening goes on after midnight; a day before is another.
 local day = date("*t", W.now) local midnight = time({year = day.year, month = day.month, day = day.day, hour = 0}) NS.db.paths.c1 = {} NS.db.paths.c2 = NS.db.paths.c1 at = midnight - 26 * 3600 Way("w", "L", 0, 0, 0, 300, 0, 60) at = midnight - 3000 Way("w", "L", 0, 0, 0, 300, 0, 60) at = midnight + 600 Way("w", "L", 0, 300, 0, 300, 0, 60)
 page.menu:Menu()["Last day played"]() Advance(1) eq(#page.film.stretches, 3, "both parts of the evening, and the way being made now")
@@ -135,13 +135,13 @@ page.menu:Menu()["Whole journey"]() Advance(1) eq(#page.film.others[friend], 1, 
 -- After a look around, another choice or playing again follows the way.
 W.cursor = {456, 245} view.__scripts.OnMouseWheel(view, 1) eq(page.follow, false, "a look around") page.menu:Menu()["Whole journey"]() Advance(1) eq(page.follow, true, "another film") view.__scripts.OnMouseWheel(view, 1) page.Seek(page.film.length) page.SetPlaying(false) Click(page.play) eq(page.follow, true, "played again") eq(page.followButton:IsShown(), false, "no button for it")
 -- Paused, the camera still comes to rest, and then nothing is drawn again.
-page.SetPlaying(false) page.Seek(1) Play(4) local settled = page.map and page.follow view.__scripts.OnMouseWheel(view, -1) Click(page.followButton) Play(4) local away = page.you.arrow.__points.CENTER near(away[4], 456, 200, "the arrow is in view again") local drawn = 0 local old = page.you.arrow.SetRotation page.you.arrow.SetRotation = function(...) drawn = drawn + 1 return old(...) end Play(1) eq(drawn, 0, "a still picture") page.SetPlaying(true) Play(0.2) eq(drawn > 0, true, "and goes on") page.you.arrow.SetRotation = nil
+page.SetPlaying(false) page.Seek(1) Play(4) local settled = page.map and page.follow view.__scripts.OnMouseWheel(view, -1) Click(page.followButton) Play(4) local away = page.you.dot.__points.CENTER near(away[4], 456, 200, "your dot is in view again") local drawn = 0 local old = page.you.dot.SetAlpha page.you.dot.SetAlpha = function(...) drawn = drawn + 1 return old(...) end Play(1) eq(drawn, 0, "a still picture") page.SetPlaying(true) Play(0.2) eq(drawn > 0, true, "and goes on") page.you.dot.SetAlpha = nil
 -- Friends of another character get no sign in this one's film.
 local first = NS.db.players[friend].first NS.db.players[friend].first = page.film.stretches[1].t - 5000 NS.ToggleTag(friend, "friend") page.menu:Menu()["Whole journey"]() Advance(1) local met = 0 for _, e in ipairs(page.film.events) do if e.kind == "met" then met = met + 1 end end eq(met, 0, "met by another") NS.db.players[friend].first = first
--- A hearthstone used on a boat, and a long one: your arrow stays in view all the while.
+-- A hearthstone used on a boat, and a long one: your dot stays in view all the while.
 NS.db.paths.c1 = {} NS.db.paths.c2 = NS.db.paths.c1 at = W.now - 90000 Way("w", "L", 0, 0, 0, 200, 0, 60) Way("s", "C", 0, 200, 0, 900, 0, 60) Way("w", "H", 0, -2500, 2000, 300, 0, 60, 12) Way("w", "C", 0, -2200, 2000, 300, 100, 60)
 page.menu:Menu()["Whole journey"]() Advance(1) film = page.film local kinds = {} for _, e in ipairs(film.events) do if e.travel then kinds[#kinds + 1] = e.kind end end eq(table.concat(kinds, " "), "zeppelin hearth", "both are shown")
-page.Seek(0) page.SetPlaying(true) local furthest = 0 for _ = 1, film.walked * 20 do Play(0.05) local a = page.you.arrow.__points.CENTER furthest = math.max(furthest, math.abs(a[4] - 456) / 456, math.abs(-a[5] - 245) / 245) end eq(furthest < 1, true, "in view: " .. furthest)
+page.Seek(0) page.SetPlaying(true) local furthest = 0 for _ = 1, film.walked * 20 do Play(0.05) local a = page.you.dot.__points.CENTER furthest = math.max(furthest, math.abs(a[4] - 456) / 456, math.abs(-a[5] - 245) / 245) end eq(furthest < 1, true, "in view: " .. furthest)
 -- A group with many dungeons is found behind them.
 local evening = {parties = {}, partyTimes = {}, partyEnds = {}} for i = 0, 7 do evening.parties[i + 1] = {start = i * 100, stop = i == 0 and 5000 or i * 100 + 50} evening.partyTimes[i + 1] = i * 100 evening.partyEnds[i + 1] = 5000 end eq(J.PartyAt(evening, 780), evening.parties[1], "the group") eq(J.PartyAt(evening, 720), evening.parties[8], "or its dungeon") eq(J.PartyAt(evening, 6000), nil, "or nobody")
 -- The sign of what the card tells is there, also where a more important one has the place. People met in one place share a sign.
@@ -181,4 +181,27 @@ for _, s in ipairs(squares) do local column, row = s.__atlas:match("MapZones\\(%
 for _, s in ipairs(Pictures("OpenMap")) do s:Hide() end W.missing = "OpenMap" Close() eq(#Pictures("OpenMap"), 0, "pictures not found: the game's map")
 W.missing = nil local rect = C_Map.GetMapRectOnMap C_Map.GetMapRectOnMap = function(m, on) if on ~= 947 then return rect(m, on) end end for _, s in ipairs(Pictures("OpenMap")) do s:Hide() end Close() eq(#Pictures("OpenMap"), 0, "an island that is not on the world map") C_Map.GetMapRectOnMap = rect
 GetLocale = function() return "deDE" end Close() eq(#Pictures("OpenMap"), 0, "not in other languages") W.addons = nil
+-- Lines are curves through every saved point, and swing out nowhere.
+W.addons = nil GetLocale = function() return "enUS" end PlayerJournal_Toggle() if not NS.ui.frame:IsShown() then PlayerJournal_Toggle() end NS.OpenTab(NS.TAB.journey)
+local t0 = W.now - 80000
+local function Saved(t, kind, how, x, y, steps) return table.concat({t, kind, how, 0, x, y, steps}, ";") end
+local function Film(mine, theirs) NS.db.paths = {c1 = mine, c2 = mine, ["p" .. friend] = theirs} NS.db.players[friend].marks = NS.db.players[friend].marks or {} local out J.Make(1, 0, function(f) out = f end) Advance(1) return out end
+film = Film({Saved(t0, "w", "L", 0, 0, "200,0,20 0,200,20 -200,0,20 10,0,1 0,0,60 300,300,30")})
+local s = film.stretches[1] local scale = s.land.perYard
+local way, corner = {{0, 0}, {200, 0}, {200, 200}, {0, 200}, {10, 200}, {10, 200}, {310, 500}}, 1
+for i = 1, s.n do local a = way[corner] if a and math.abs(s.x[i] - s.x[1] + a[2] * scale) < 0.001 and math.abs(s.y[i] - s.y[1] + a[1] * s.land.perYardDown) < 0.001 then corner = corner + 1 end end eq(corner, #way + 1, "the curve goes through all saved points, in order")
+eq(s.n > #way, true, "with more in between") for i = 2, s.n do assert(s.at[i] >= s.at[i - 1], "time goes on") end
+local off = 0 for i = 1, s.n do local x, y = (s.y[1] - s.y[i]) / s.land.perYardDown, (s.x[1] - s.x[i]) / scale local best = math.huge for k = 2, #way do local a, b = way[k - 1], way[k] local dx, dy = b[1] - a[1], b[2] - a[2] local long = dx * dx + dy * dy local part = long > 0 and math.max(0, math.min(1, ((x - a[1]) * dx + (y - a[2]) * dy) / long)) or 0 best = math.min(best, math.sqrt((a[1] + dx * part - x) ^ 2 + (a[2] + dy * part - y) ^ 2)) end off = math.max(off, best) end eq(off > 2 and off < 25, true, "never far from the straight way: " .. off)
+-- The film does not hurry through your fight while someone runs on, and their dot does not leap.
+local stand = Saved(t0, "w", "L", 0, 0, "300,0,30 0,0,60 300,0,30")
+local alone, both = Film({stand}), Film({stand}, {Saved(t0, "w", "J", 0, 20, "300,0,30 0,700,50 0,-10,10 300,0,30")})
+eq(both.walked > alone.walked + 0.5, true, "more time for the fight") eq(Film({stand}, {Saved(t0, "w", "J", 0, 20, "300,0,30 0,0,60 300,0,30")}).walked < alone.walked + 0.3, true, "but not when they stand there too")
+-- A short time without their place is a dotted way, a long one or a leap is none.
+local walk = Saved(t0, "w", "L", 0, 0, "1400,0,200 1400,0,200")
+local function Theirs(gap, x) film = Film({walk}, {Saved(t0, "w", "J", 0, 20, "700,0,100"), Saved(t0 + 100 + gap, "w", "J", x, 20, "300,0,40")}) return film.others[friend] end
+local list = Theirs(60, 1100) eq(#list, 3, "two ways and the gap") local gap = J.OtherAt(film, friend, t0 + 130) eq(gap.kind, "b", "is bridged") near(select(2, J.PlaceAt(gap, t0 + 130)), (gap.y[1] + gap.y[2]) / 2, 0.01, "half way after half of it")
+local dashes = 0 for i = 1, film.theirs[2].n do if film.theirs[2].from[i] == gap then dashes = dashes + 1 end end eq(dashes > 1, true, "in dashes")
+list = Theirs(60, 5000) eq(#list, 2, "nobody walks that far") eq(list[1].leaps and list[2].leapt, true, "they fade out and in") eq(#Theirs(200, 1100), 2, "too long") eq(film.others[friend][1].leaps, false, "they just go")
+-- Places that came late: someone seems to stand, then to leap.
+list = Film({walk}, {Saved(t0, "w", "J", 0, 20, "0,0,9 126,0,1 0,0,9 126,0,1 0,0,9 126,0,1")}).others[friend] film = Film({walk}, {list[1].line}) s = J.OtherAt(film, friend, t0 + 5) local most = 0 for t = t0, t0 + 29 do local _, a = J.PlaceAt(s, t) local _, b = J.PlaceAt(s, t + 1) most = math.max(most, math.abs(b - a) / s.land.perYardDown) end eq(most < 20, true, "they run all the time: " .. most)
 print(n .. " checks passed (journey)")

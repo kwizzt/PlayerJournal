@@ -14,6 +14,7 @@ local LENGTH, LONGEST = 70, 150 -- seconds the walking takes at most: after a fe
 local FULL = 100 * 3600
 local SLOWEST = 60       -- seconds of play in one of the film, at least
 local STAND = 3          -- seconds that count of a longer stand
+local WATCH = 120        -- and at most, when someone with you ran on meanwhile
 local HOLD, HOLDS = 1.1, 30    -- a stop for something that happened, and all of them together
 local GHOST, GHOSTS = 2.4, 25  -- a walk back from the graveyard takes at least this, less in a fast film, and all of them
 local RIDE, RIDES = 1.6, 15     -- a stretch on a boat too, and all of them
@@ -28,6 +29,11 @@ local PARTY = 4          -- with more companions than this it is a raid
 local OFTEN = 3          -- times together that make someone a person you know
 local NEAR = 120         -- seconds from a path that still belong to its end
 local LOOKS = 10         -- seconds between two looks at where you are, at most
+local GAP = 180          -- seconds without someone's place that are drawn as a dotted way
+local MOUNTED = 14       -- yards a second: nobody is much faster on the ground
+local ROUND = 60         -- yards before and after a point in which a way bends, at most
+local BESIDE = 10        -- yards between points that say nothing about where someone went
+local FLAT = 3           -- yards a bend must be off the straight way to be drawn as one
 local SAME_DOOR = 4      -- map units between two entrances that are one
 local SLICE_MS = 6
 
@@ -47,13 +53,100 @@ local function Head(line)
 	return tonumber(t), kind, how, tonumber(continent), tonumber(x), tonumber(y), steps
 end
 
+-- The points of a saved line: lists of x and y in yards and of the times.
+local function PointsOf(line)
+	local t, kind, how, continent, x, y, steps = Head(line)
+	local p = { kind = kind, how = how, continent = continent, x = { x }, y = { y }, t = { t } }
+	local n = 1
+	for dx, dy, dt in steps:gmatch("(%-?%d+),(%-?%d+),(%d+)") do
+		n, x, y, t = n + 1, x + dx, y + dy, t + dt
+		p.x[n], p.y[n], p.t[n] = x, y, t
+	end
+	p.last = { continent = continent, x = x, y = y, stop = t }
+	return p
+end
+
+-- When a line ends, and where.
 local function EndOf(line)
-	local t = tonumber(line:match("^%d+"))
-	for dt in line:match("[^;]*$"):gmatch("%-?%d+,%-?%d+,(%d+)") do t = t + dt end
-	return t
+	local t, _, _, _, x, y, steps = Head(line)
+	for dx, dy, dt in steps:gmatch("(%-?%d+),(%-?%d+),(%d+)") do x, y, t = x + dx, y + dy, t + dt end
+	return t, x, y
 end
 
 Journey.EndOf = EndOf
+
+-- From one point to the next: how far it is, and the two parts of it.
+local function StepOf(p, i)
+	local dx, dy = p.x[i + 1] - p.x[i], p.y[i + 1] - p.y[i]
+	return math.sqrt(dx * dx + dy * dy), dx, dy
+end
+
+-- The game tells the place of someone far away only now and then. They seem to stand and
+-- then to leap further than anyone can go; really they left earlier.
+local function Even(p)
+	for i = #p.t - 1, 2, -1 do
+		p.t[i] = math.min(p.t[i], math.max(p.t[i - 1] + StepOf(p, i - 1) / MOUNTED, p.t[i + 1] - StepOf(p, i) / MOUNTED))
+	end
+end
+
+-- How far it is from a point to the next that is not right beside it, and the two parts of
+-- it. `by` is 1 for the points after it and -1 for those before.
+local function Further(p, i, by)
+	local k = i
+	repeat
+		k = k + by
+		if not p.x[k] then return 0 end
+		local dx, dy = (p.x[k] - p.x[i]) * by, (p.y[k] - p.y[i]) * by
+		local length = math.sqrt(dx * dx + dy * dy)
+		if length > BESIDE then return length, dx, dy end
+	until false
+end
+
+-- Which way someone goes through a point, and for how many yards the way bends before and
+-- after it. The sharper the turn and the nearer the next point, the less it bends, so that
+-- it never swings out far to where nobody was. Steps about in a fight do not count.
+local function Through(p, i)
+	local before, ax, ay = Further(p, i, -1)
+	local after, bx, by = Further(p, i, 1)
+	if before == 0 or after == 0 then return 0, 0 end
+	local size = math.min(before * 0.4, after * 0.4, ROUND) / (before + after)
+	return (ax / before * after + bx / after * before) * size, (ay / before * after + by / after * before) * size
+end
+
+-- Turns the straight steps into a curve through all of the points.
+local function Curve(p)
+	local out = { x = { p.x[1] }, y = { p.y[1] }, t = { p.t[1] } }
+	local outX, outY, outT = out.x, out.y, out.t
+	local n = 1
+	local inX, inY = 0, 0
+	for i = 1, #p.x - 1 do
+		local x1, y1, x2, y2, t1, t2 = p.x[i], p.y[i], p.x[i + 1], p.y[i + 1], p.t[i], p.t[i + 1]
+		local length, dx, dy = StepOf(p, i)
+		local toX, toY = Through(p, i + 1)
+		local off = length > 0 and math.max(math.abs(inX * dy - inY * dx), math.abs(toX * dy - toY * dx)) / length or 0
+		-- A slow step is a stand.
+		if off > FLAT and length > 0.5 * (t2 - t1) then
+			local parts = math.min(6, math.ceil(1.2 * math.sqrt(off)))
+			local first, way, x, y = n, 0, x1, y1
+			for k = 1, parts do
+				local b = k / parts
+				local a = 1 - b
+				local one, two, three, four = a * a * a, 3 * a * a * b, 3 * a * b * b, b * b * b
+				local nextX = one * x1 + two * (x1 + inX) + three * (x2 - toX) + four * x2
+				local nextY = one * y1 + two * (y1 + inY) + three * (y2 - toY) + four * y2
+				way = way + math.sqrt((nextX - x) ^ 2 + (nextY - y) ^ 2)
+				x, y, n = nextX, nextY, n + 1
+				outX[n], outY[n], outT[n] = x, y, way
+			end
+			for k = first + 1, n do outT[k] = t1 + (t2 - t1) * outT[k] / way end -- at one speed
+		else
+			n = n + 1
+		end
+		outX[n], outY[n], outT[n] = x2, y2, t2
+		inX, inY = toX, toY
+	end
+	p.x, p.y, p.t = outX, outY, outT
+end
 
 -- Continents -------------------------------------------------------------------------
 
@@ -89,34 +182,38 @@ end
 
 local function OnMap(land, x, y) return (land.left - y) * land.perYard, (land.top - x) * land.perYardDown end
 
--- Reads a stretch: { t, kind, how, land, n, x = {}, y = {}, at = {} } with places in map
--- units and the edges of all of them, or nil where the game has no map. `first` and `last`
--- are its ends in yards. One that goes on from the stretch before begins where that ended;
--- it was saved from the next look at you on.
-local function Read(line, before)
-	local t, kind, how, continent, x, y, steps = Head(line)
-	local land = LandOf(continent, x, y)
+-- A stretch from its points: { t, stop, kind, how, land, n, x = {}, y = {}, at = {} } with
+-- places in map units and the edges of all of them, or nil where the game has no map.
+-- `first` and `last` are its ends in yards.
+local function StretchFrom(p)
+	local land = LandOf(p.continent, p.x[1], p.y[1])
 	if not land then return nil end
-	local s = { t = t, kind = kind, how = how, land = land, x = {}, y = {}, at = {}, first = { continent = continent, x = x, y = y } }
-	local n = 1
-	if how == "C" and before and before.land == land and t - before.stop <= LOOKS then
-		s.t, s.x[1], s.y[1], s.at[1] = before.stop, before.x[before.n], before.y[before.n], before.stop
-		n = 2
-	end
-	s.x[n], s.y[n] = OnMap(land, x, y)
-	s.at[n] = t
-	for dx, dy, dt in steps:gmatch("(%-?%d+),(%-?%d+),(%d+)") do
-		n, x, y, t = n + 1, x + dx, y + dy, t + dt
-		s.x[n], s.y[n] = OnMap(land, x, y)
-		s.at[n] = t
-	end
-	s.n, s.stop, s.last = n, t, { continent = continent, x = x, y = y }
+	local n = #p.x
+	local s = { t = p.t[1], stop = p.t[n], kind = p.kind, how = p.how, land = land, n = n, x = {}, y = {}, at = p.t, first = p.first, last = p.last }
 	s.left, s.right, s.top, s.bottom = math.huge, -math.huge, math.huge, -math.huge
 	for i = 1, n do
-		s.left, s.right = math.min(s.left, s.x[i]), math.max(s.right, s.x[i])
-		s.top, s.bottom = math.min(s.top, s.y[i]), math.max(s.bottom, s.y[i])
+		local x, y = OnMap(land, p.x[i], p.y[i])
+		s.x[i], s.y[i] = x, y
+		s.left, s.right = math.min(s.left, x), math.max(s.right, x)
+		s.top, s.bottom = math.min(s.top, y), math.max(s.bottom, y)
 	end
 	return s
+end
+
+-- Reads a stretch. One that goes on from the stretch before begins where that ended, at
+-- `before`; it was saved from the next look at you on. `other` is for someone else, and
+-- `straight` for someone without a line.
+local function Read(line, before, other, straight)
+	local p = PointsOf(line)
+	p.first = { continent = p.continent, x = p.x[1], y = p.y[1] }
+	if p.how == "C" and before and before.continent == p.continent and p.t[1] - before.stop <= LOOKS then
+		table.insert(p.x, 1, before.x)
+		table.insert(p.y, 1, before.y)
+		table.insert(p.t, 1, before.stop)
+	end
+	if other and p.kind ~= "f" then Even(p) end
+	if not straight then Curve(p) end
+	return StretchFrom(p)
 end
 
 -- The last place in a rising list that is not above `value`, or 0.
@@ -130,8 +227,9 @@ local function Find(list, value, n)
 end
 Journey.Find = Find
 
--- The way back from the graveyard and the way on a boat are dots, not a line.
-function Journey.Dotted(s) return s.kind == "g" or s.kind == "s" end
+-- The way back from the graveyard and the way on a boat are dots, not a line, and so is a
+-- way the game did not tell: kind b.
+function Journey.Dotted(s) return s.kind == "g" or s.kind == "s" or s.kind == "b" end
 local Dotted = Journey.Dotted
 
 local function Between(a, b, part) return a + (b - a) * part end
@@ -234,12 +332,24 @@ end
 
 -- Your way ---------------------------------------------------------------------------------
 
--- Seconds of a step that count.
+local function YardsOf(s, i)
+	local dx, dy = (s.x[i] - s.x[i - 1]) / s.land.perYard, (s.y[i] - s.y[i - 1]) / s.land.perYardDown
+	return math.sqrt(dx * dx + dy * dy)
+end
+
+-- Whether you stood still in a step, for longer than counts.
+local function Stood(s, i)
+	local dt = s.at[i] - s.at[i - 1]
+	return s.kind ~= "f" and s.kind ~= "s" and dt > STAND and YardsOf(s, i) < dt * 0.5
+end
+
+-- Seconds of a step that count. The film hurries through a stand, as in a fight, but not so
+-- much that someone who ran on meanwhile would leap: s.ran[i] is how many yards they did.
 local function Counted(s, i)
 	local dt = s.at[i] - s.at[i - 1]
 	if s.kind == "f" or s.kind == "s" then return dt / 4 end
-	local dx, dy = (s.x[i] - s.x[i - 1]) / s.land.perYard, (s.y[i] - s.y[i - 1]) / s.land.perYardDown
-	return dx * dx + dy * dy < dt * dt * 0.25 and math.min(dt, STAND) or dt
+	if not Stood(s, i) then return dt end
+	return math.min(dt, math.max(STAND, math.min(WATCH, (s.ran[i] or 0) / MOUNTED)))
 end
 
 -- The continents you were on, the one where you are now last.
@@ -391,26 +501,60 @@ end
 
 -- Who was with you ------------------------------------------------------------------------------
 
+-- The way from the end of a stretch to the begin of the next when the game did not tell
+-- someone's place in between, or nil when that was too long or they can't have walked it.
+local function Bridge(last, t, kind, continent, x, y)
+	local dt, dx, dy = t - last.stop, x - last.x, y - last.y
+	if kind == "g" or last.kind == "g" or continent ~= last.continent or dt <= 0 or dt > GAP then return nil end
+	if dx * dx + dy * dy > (50 + MOUNTED * dt) ^ 2 then return nil end
+	return StretchFrom({ kind = "b", how = "J", continent = continent, x = { last.x, x }, y = { last.y, y }, t = { last.stop, t } })
+end
+
+-- How many companions the game told the place of at a time.
+local function CountAt(film, t)
+	local i = Find(film.counts.t, t)
+	return i > 0 and film.counts.n[i] or 0
+end
+
+-- Whether you know someone well enough for a line of their own in a raid.
+local function Known()
+	local times = ns.TogetherTimes()
+	return function(id) return Marked(id) or #(times[id] or {}) >= OFTEN end
+end
+
 -- Finds when each companion was there: film.others[id] is a list of { line, t, stop }, and
--- `counts` how many there were, from each time on.
+-- `counts` how many there were, from each time on. `before` is where the line before ended.
+-- A gap is in the list too, with a `stretch` and no line. `leaps` and `leapt`: they are
+-- soon somewhere else, or just were.
 local function ReadOthers(film, stretches, from)
 	-- Someone may have been with another of your characters.
 	local ends, others, WithYou = {}, {}, Presence(stretches)
 	for owner, lines in pairs(ns.AllPaths()) do
 		local id = tonumber(owner:match("^p(%d+)"))
 		if id and ns.db.players[id] then
-			local list = {}
-			for i, line in ipairs(lines) do
-				local t = tonumber(line:match("^%d+"))
+			local list, last = {}, nil
+			local function Add(o)
+				if not WithYou(o.t, o.stop) then return end
+				o.id, list[#list + 1] = id, o
+				ends[#ends + 1] = { t = o.t, by = 1 }
+				ends[#ends + 1] = { t = o.stop, by = -1 }
+				return o
+			end
+			local o -- the line before
+			for _, line in ipairs(lines) do
+				local t, kind, how, continent, x, y = Head(line)
 				if t >= from then
+					local soon = last and t - last.stop <= GAP
+					local goesOn = soon and how == "C"
+					local bridge = soon and not goesOn and Bridge(last, t, kind, continent, x, y)
+					if bridge then Add({ t = last.stop, stop = t, stretch = bridge }) end
 					-- A stretch that goes on in the next ends where that begins.
-					local following = lines[i + 1]
-					local stop = following and following:find("^%d+;%l;C") and tonumber(following:match("^%d+")) or EndOf(line)
-					if WithYou(t, stop) then
-						list[#list + 1] = { line = line, t = t, stop = stop, id = id }
-						ends[#ends + 1] = { t = t, by = 1 }
-						ends[#ends + 1] = { t = stop, by = -1 }
-					end
+					if goesOn and o then o.stop = t end
+					local leapt = soon and not goesOn and not bridge
+					if o then o.leaps = leapt end
+					local stop, endX, endY = EndOf(line)
+					o = Add({ line = line, t = t, stop = stop, before = last, leapt = leapt })
+					last = { stop = stop, kind = kind, continent = continent, x = endX, y = endY }
 				end
 				Rest()
 			end
@@ -427,12 +571,40 @@ local function ReadOthers(film, stretches, from)
 		counts.t[i], counts.n[i] = e.t, n
 	end
 	film.others, film.counts = others, counts
+	local Knows = Known()
+	for id, list in pairs(others) do
+		local known = Knows(id)
+		for _, o in ipairs(list) do o.full = known or CountAt(film, o.t + 20) <= PARTY end
+	end
 end
 
--- How many companions the game told the place of at a time.
-local function CountAt(film, t)
-	local i = Find(film.counts.t, t)
-	return i > 0 and film.counts.n[i] or 0
+-- Notes how far the others ran while you stood still, see Counted.
+local function ReadRans(film, stretches)
+	local stands, ends = {}, {}
+	for _, s in ipairs(stretches) do
+		s.ran = {}
+		for i = 2, s.n do
+			if Stood(s, i) then stands[#stands + 1], ends[#ends + 1] = { s = s, i = i, t = s.at[i - 1], stop = s.at[i] }, s.at[i] end
+		end
+		Rest()
+	end
+	for _, list in pairs(film.others) do
+		for _, o in ipairs(list) do
+			local k = Find(ends, o.t) + 1
+			local s = o.full and stands[k] and stands[k].t < o.stop and (o.stretch or Read(o.line, o.before, true, true))
+			local i, yards = 2, 0
+			while s and i <= s.n and stands[k] do
+				local stand, from, to = stands[k], s.at[i - 1], s.at[i]
+				local both = math.min(to, stand.stop) - math.max(from, stand.t) -- seconds
+				if both > 0 then
+					yards = yards + YardsOf(s, i) * both / (to - from)
+					stand.s.ran[stand.i] = math.max(stand.s.ran[stand.i] or 0, yards)
+				end
+				if stand.stop <= to then k, yards = k + 1, 0 else i = i + 1 end
+			end
+			Rest()
+		end
+	end
 end
 
 -- The runs of the character by when they began.
@@ -462,13 +634,16 @@ end
 -- Lines ----------------------------------------------------------------------------------------
 
 -- From how close the lines are looked at: a level is for three times the zoom of the one
--- before, and leaves out what would be less than BEND pixels.
-local LEVELS, CLOSER, BEND = 3, 3, 5
+-- before. A line is about BEND pixels long, and shorter in a curve, so that no point is
+-- left out that is more than OFF pixels from it. DASH is for the dotted way over a gap.
+local LEVELS, CLOSER, BEND, OFF, DASH = 3, 3, 5, 0.4, 4
 
 -- The level for a zoom.
 function Journey.LevelFor(zoom)
 	return math.max(1, math.min(LEVELS, math.floor(math.log(zoom) / math.log(CLOSER) + 1.5)))
 end
+
+local STRIDE = 5
 
 local function NewLines()
 	local levels = {}
@@ -476,18 +651,52 @@ local function NewLines()
 	return levels
 end
 
+local function AddLine(out, x1, y1, x2, y2, f, s)
+	local n = out.n + 1
+	out.x1[n], out.y1[n], out.x2[n], out.y2[n], out.f[n], out.from[n], out.n = x1, y1, x2, y2, f, s, n
+end
+
 -- Adds a stretch to the lines, with moment(i) for the time of each point.
 local function AddLines(levels, s, moment)
 	for level = 1, LEVELS do
-		local out, bend = levels[level], (BEND / CLOSER ^ (level - 1)) ^ 2
+		local out, closer = levels[level], CLOSER ^ (level - 1)
+		local bend, off = (BEND / closer) ^ 2, (OFF / closer) ^ 2
 		local x, y = s.x[1], s.y[1]
 		for i = 2, s.n do
 			local dx, dy = s.x[i] - x, s.y[i] - y
-			if dx * dx + dy * dy > bend or i == s.n and (dx ~= 0 or dy ~= 0) then
-				local n = out.n + 1
-				out.x1[n], out.y1[n], out.x2[n], out.y2[n], out.f[n], out.from[n] = x, y, s.x[i], s.y[i], moment(i), s
-				x, y, out.n = s.x[i], s.y[i], n
+			local long = dx * dx + dy * dy
+			local curved
+			if s.x[i + 1] and long * 16 > bend then -- would this point be missed in a line to the next?
+				local nextX, nextY = s.x[i + 1] - x, s.y[i + 1] - y
+				curved = (dx * nextY - dy * nextX) ^ 2 > off * (nextX * nextX + nextY * nextY)
 			end
+			if long > bend or curved or i == s.n and long > 0 then
+				AddLine(out, x, y, s.x[i], s.y[i], moment(i), s)
+				x, y = s.x[i], s.y[i]
+			end
+		end
+	end
+end
+
+-- Notes the moments at which you had walked another STRIDE pixels, as seen from far away.
+-- They tell how much you walked since something.
+local function AddStrides(strides, s, moments)
+	local x, y = s.x[1], s.y[1]
+	for i = 2, s.n do
+		if (s.x[i] - x) ^ 2 + (s.y[i] - y) ^ 2 > STRIDE ^ 2 or i == s.n then
+			strides[#strides + 1], x, y = moments[i], s.x[i], s.y[i]
+		end
+	end
+end
+
+-- Adds the way over a gap, in dashes.
+local function AddDashes(levels, s, moment)
+	for level = 1, LEVELS do
+		local dx, dy = s.x[2] - s.x[1], s.y[2] - s.y[1]
+		local dashes = math.floor(math.sqrt(dx * dx + dy * dy) * CLOSER ^ (level - 1) / (2 * DASH) + 0.5)
+		for k = 1, dashes do
+			local from, to = (k - 0.75) / dashes, (k - 0.25) / dashes
+			AddLine(levels[level], s.x[1] + dx * from, s.y[1] + dy * from, s.x[1] + dx * to, s.y[1] + dy * to, moment(to), s)
 		end
 	end
 end
@@ -522,14 +731,8 @@ local function SortLines(levels, length)
 	end
 end
 
--- Whether you know someone well enough for a line of their own in a raid.
-local function Known()
-	local times = ns.TogetherTimes()
-	return function(id) return Marked(id) or #(times[id] or {}) >= OFTEN end
-end
-
 local function BuildLines(film, stretches)
-	film.mine, film.theirs = NewLines(), NewLines()
+	film.mine, film.theirs, film.strides = NewLines(), NewLines(), {}
 	for _, s in ipairs(stretches) do
 		if not Dotted(s) then
 			-- The points of the stretch are in the film in the same order, with stops between.
@@ -539,19 +742,18 @@ local function BuildLines(film, stretches)
 				moments[i] = way.f[place]
 			end
 			AddLines(film.mine, s, function(i) return moments[i] end)
+			AddStrides(film.strides, s, moments)
 		end
 		Rest()
 	end
-	local known = Known()
 	for id, list in pairs(film.others) do
-		local knows, before = known(id), nil
 		for _, o in ipairs(list) do
-			o.full = knows or CountAt(film, o.t + 20) <= PARTY
 			if o.full then
-				local s = Read(o.line, before)
-				before = s
-				if s and not Dotted(s) then
-					s.id = id
+				local s = o.stretch or Read(o.line, o.before, true)
+				if s then s.id = id end
+				if s and o.stretch then
+					AddDashes(film.theirs, s, function(part) return MomentOf(film, Between(s.t, s.stop, part)) end)
+				elseif s and not Dotted(s) then
 					AddLines(film.theirs, s, function(i) return MomentOf(film, s.at[i]) end)
 				end
 			end
@@ -634,8 +836,9 @@ function Journey.Make(char, from, done)
 	local film, stretches = { char = char, events = {} }, {}
 	local function Assemble(events, levels)
 		Journey.FindTravels(stretches)
-		LayOut(film, stretches, events)
 		ReadOthers(film, stretches, from)
+		ReadRans(film, stretches)
+		LayOut(film, stretches, events)
 		ReadParties(film)
 		BuildLines(film, stretches)
 		JoinVisits(film)
@@ -645,7 +848,10 @@ function Journey.Make(char, from, done)
 	end
 	Run(function()
 		for _, line in ipairs(ns.AllPaths()["c" .. char] or {}) do
-			if tonumber(line:match("^%d+")) >= from then stretches[#stretches + 1] = Read(line, stretches[#stretches]) end
+			if tonumber(line:match("^%d+")) >= from then
+				local before = stretches[#stretches]
+				stretches[#stretches + 1] = Read(line, before and before.last)
+			end
 			Rest()
 		end
 		if #stretches == 0 then return done(nil) end
@@ -662,7 +868,7 @@ function Journey.StopMaking() making = nil end
 
 local function StretchOf(o)
 	if o.stretch == nil then
-		o.stretch = Read(o.line) or false
+		o.stretch = Read(o.line, o.before, true, not o.full) or false
 		if o.stretch then o.stretch.id = o.id end
 	end
 	return o.stretch or nil
@@ -694,7 +900,7 @@ function Journey.WayOf(film, id, from, t, land)
 	local out = {}
 	for _, o in ipairs(film.others[id]) do
 		if o.stop >= from and o.t <= t then
-			local s = Read(o.line)
+			local s = o.line and Read(o.line, o.before, true)
 			if s and s.kind ~= "g" and s.land == land then out[#out + 1] = s end
 		end
 	end
