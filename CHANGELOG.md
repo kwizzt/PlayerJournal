@@ -26,7 +26,7 @@
 - A long name is now cut before the icons beside it, so you always see someone's tags. Point at a cut name to read all of it.
 - When someone whispers you from another zone, the journal no longer says you last saw them where you were standing. It says "last heard from" instead.
 - PvP counts are now sentences, such as "you killed them 2 times, they killed you 3 times". In lists, "Killed by" is now "Killed you".
-- The journal icon before names in chat now also shows in ElvUI's chat.
+- The journal icon before names in chat now also shows in ElvUI's chat, and no longer hides the level that Chattynator puts before a name.
 - When you come back to a tab, its lists are where you left them. This was only so for some of them.
 - In a list of runs, a group goes by the people in it: "Group with Anna, Roland".
 - After a battleground, only people you had never met before are called "new".

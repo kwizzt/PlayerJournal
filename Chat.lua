@@ -94,15 +94,9 @@ local function SpeakerIcon(name)
 	if id and HasHistory(id) then return Look.Icon("journal", 0) .. " " end
 end
 
--- The game skips this for names it hides from addons.
-ChatFrameUtil.AddSenderNameFilter(function(_, shown, _, sender)
-	local icon = SpeakerIcon(sender)
-	return icon and icon .. shown
-end)
-
--- ElvUI's chat writes the names itself and skips the filter above. It hands over each
--- finished line instead, in which the first link to a player is the one who speaks. The
--- lines it keeps for the next login are saved without this.
+-- Puts the icon into a finished line of chat, in which the first link to a player is the
+-- one who speaks. For chat addons that hand over their lines; what they save of them for
+-- the next login is without the icon.
 local function AddIcon(line)
 	if ns.isSecret(line) then return line end
 	local before, kind, name, after = line:match("^(.-|H(player%a*):([^:|]+)[^|]*|h%[?)(.*)$")
@@ -111,5 +105,23 @@ local function AddIcon(line)
 	return before .. icon .. after
 end
 
+-- Chattynator adds the level and shortens the name after the game's filter has run, and
+-- finds no name to do it to behind an icon. So there the icon comes last: by the login
+-- Chattynator's own changes are in line before this one.
+if Chattynator and Chattynator.API and Chattynator.API.AddModifier then
+	ns.On("PLAYER_LOGIN", function()
+		Chattynator.API.AddModifier(function(data)
+			if data.typeInfo.player then data.text = AddIcon(data.text) end
+		end)
+	end)
+else
+	-- The game skips this for names it hides from addons.
+	ChatFrameUtil.AddSenderNameFilter(function(_, shown, _, sender)
+		local icon = SpeakerIcon(sender)
+		return icon and icon .. shown
+	end)
+end
+
+-- ElvUI's chat writes the names itself and skips the game's filter.
 local elvChat = ElvUI and ElvUI[1]:GetModule("Chat", true)
 if elvChat then elvChat:AddPluginMessageFilter(AddIcon) end

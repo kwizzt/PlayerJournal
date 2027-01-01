@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: Player Journal
 ## Notes: Remembers the players you meet: when and where, what you did together, and what they said if you turn that on.
-## Version: 0.10.0-test17
+## Version: 0.10.0-test18
 ## Category: Social
-## OptionalDeps: ElvUI
+## OptionalDeps: Chattynator, ElvUI
 ## SavedVariables: PlayerJournalDB
 ## IconTexture: Interface\AddOns\PlayerJournal\logo.tga
 ## AddonCompartmentFunc: PlayerJournal_Toggle
