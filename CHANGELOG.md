@@ -2,14 +2,22 @@
 
 ## 0.11.0
 
-- When you last saw someone and when you first met them now stand on two cards on their profile, with the place below. Point at a card for the exact date and time. When you point at a player, the same two are on a line each, with a clock and a green flag.
-- What you see when you point at a player has more space: who they are to you, when you met, and what you did together. To have it close together instead, choose "Compact" in Options.
-- The journal now counts the water and food mages give you. A pill with a water drop and a loaf shows both numbers, on a mage's profile and when you point at them. Trades already in your journal count too.
-- The People list can be sorted by "Water and food", with the number beside each name.
-- Target a mage while you are short of water or food, and a button appears beside the target. Point at it to read the whisper, click it to send it. Right-click it to ask for water only, food only or both, or to change the amounts and the words. You can drag it elsewhere or turn it off.
-- Other ways to ask: right-click a mage, type /pj water, or set a key in Key Bindings. They open a small box that picks a mage from your group when you target none.
+### Water and food from mages
+
+- The journal now counts the water and food mages give you in trades, including trades it already saved. A mage's profile and the hover info show both numbers. You can sort the People list by "Water and food".
+- Target a mage while you are short of water or food, and a button appears beside the target. Point at it to read the whisper, and click to send it. Where the game does not let addons send chat, such as in battlegrounds, the click writes the whisper in your chat box and you press Enter. The button is hidden during a fight, and for five minutes after you asked that mage.
+- Right-click the button to choose water only, food only or both, or drag it to move it. "Amounts and words..." in its right-click menu opens a page where you can change how much you ask for and what you whisper. Switch, on that page: "A button beside a mage you target".
+- You can also right-click a mage and choose to ask them, type `/pj water`, or set a key in Key Bindings. Each opens a small box with the whisper. With no mage targeted, the command and the key pick one from your group. "Change" in the box opens the page with the amounts and the switch.
 - After a mage gives you water or food, the "Say thanks" box offers to thank them. Switch: "Offer to say thanks".
-- Fixed: on the Options page, a description could run over the bottom edge of its box.
+
+### Last seen, first met and the hover info
+
+- A profile now shows when you last saw someone and when you first met them on two cards, with the place if the journal knows it. Point at a card for the exact date and time.
+- The hover info shows the same two on a line each, and has more space between its parts. To keep the lines close together, choose "Compact" in Options, beside "Your history when you point at someone".
+
+### Options page
+
+- Fixed: a description could run over the bottom edge of its box. Now the boxes fit their text at any window size.
 
 ## 0.10.0
 
