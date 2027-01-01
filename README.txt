@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.10.0-test18, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.0-test19, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -15,6 +15,12 @@ KEYS
   "Open the journal". Neither has a key until you pick one. The first opens the
   player you target, or else the one under your mouse, and creates their profile
   if needed. Press it again to close the journal.
+
+MINIMAP BUTTON
+  Click it to open or close the journal, right-click it for the options, and drag it to
+  move it around the minimap. "Minimap button" under "Options" removes it. An addon that
+  tidies up minimap buttons, such as Leatrix Plus, may put it away until you tell it to
+  keep Player Journal.
 
 OPTIONS
   The gear at the top right of the window opens the Options page. Every option has a

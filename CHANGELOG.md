@@ -22,6 +22,7 @@
 - Your own guild now has a page that lists every member the game shows you, also those you have never met: how often you were together, when you last saw them and when they were last online. It stands on top of the Guilds tab. You can show only those you grouped with, those you never grouped with, or those you have not seen in three weeks. Being on the list does not give anyone a profile.
 - Hello lines: when someone you know joins your guild, a line in chat says how you know them. When a guild member you marked as friend or favorite logs in, a line says what you did together. Each person gets at most one a day, and "Hello lines for your guild" under Options turns them off.
 - Options now has its own page. The gear in the title bar opens it inside the journal, with the options in groups and a line on what each one does. Your choices stay as they were. You can also get there from the game's own Options, under AddOns.
+- A minimap button: click it to open or close the journal, right-click it for the options, drag it to move it. It also shows in addons that collect or keep minimap buttons, such as Leatrix Plus. "Minimap button" under Options removes it.
 - People and Shared runs show someone, or your latest run, as soon as you open the tab. Empty tabs say what will appear there.
 - A long name is now cut before the icons beside it, so you always see someone's tags. Point at a cut name to read all of it.
 - When someone whispers you from another zone, the journal no longer says you last saw them where you were standing. It says "last heard from" instead.

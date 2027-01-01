@@ -12,7 +12,8 @@ local INDENT = 26 -- of an option that only matters with the one above it
 
 -- `needs` is the option that this one does nothing without; `off` replaces its `text`
 -- while that one is off. `set` turns it on or off where more has to happen. `button` is for
--- what else there is to choose; `open` shows that.
+-- what else there is to choose; `open` shows that. The options of a group with `beside` stand
+-- next to each other.
 local NO_WORDS = "Needs \"What people say\", which is off."
 local SAVED = {
 	title = "Who gets a profile, and what is saved", choices = true,
@@ -45,13 +46,18 @@ local TOLD = {
 	{ key = "thanks", label = "Offer to say thanks", text = "A pop-up with a button that thanks someone outside your group who revives you or gives you a long buff. They get a profile.",
 		button = "Your message", open = function() ui.options:ShowThankYou(true) end },
 }
-local BUGS = {
-	title = "For finding bugs in Player Journal", quiet = true,
-	{ key = "debug", label = "Debug panel", text = "You don't need this to play. Turning it off deletes its log.",
+local ITSELF = {
+	title = "The journal itself", beside = true,
+	{ key = "minimapButton", label = "Minimap button", text = "Opens and closes the journal.",
+		set = function()
+			ns.db.settings.minimapButton = not ns.db.settings.minimapButton
+			ns.ShowMinimapButton()
+		end },
+	{ key = "debug", label = "Debug panel", text = "For finding bugs. Off deletes its log.",
 		set = function() ns.SwitchDebug() end },
 }
 
-local function CreateRow(group, option)
+local function CreateRow(group, option, width)
 	local settings = ns.db.settings
 	local row = CreateFrame("Button", nil, group)
 	Look.Highlight(row, 0.06)
@@ -69,7 +75,7 @@ local function CreateRow(group, option)
 	end
 	row.text = Look.Text(row, "GameFontHighlightSmall", true)
 	row.text:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -4)
-	row.text:SetWidth(WIDTH - 50 - left)
+	row.text:SetWidth(width - 50 - left)
 	row.text:SetSpacing(2)
 
 	function row:Refresh()
@@ -97,7 +103,7 @@ local function CreateGroup(page, holder, options)
 	Look.Border(group, 0, 1):Paint("6d6554")
 	local title = Look.Text(group, "GameFontNormal")
 	title:SetPoint("TOPLEFT", 12, -11)
-	title:SetText(options.quiet and Color(Look.GRAY, options.title) or options.title)
+	title:SetText(options.title)
 	local note
 	if options.choices then
 		page.choices = {}
@@ -116,19 +122,21 @@ local function CreateGroup(page, holder, options)
 		note:SetSpacing(2)
 		page.note = note
 	end
-	for _, option in ipairs(options) do page.rows[option.key] = CreateRow(group, option) end
+	local width = options.beside and WIDTH / #options or WIDTH
+	for _, option in ipairs(options) do page.rows[option.key] = CreateRow(group, option, width) end
 
 	-- Places the rows below each other, by how many lines their text takes.
 	function group:Place()
 		local y = HEAD + (note and 32 + math.ceil(note:GetStringHeight()) + 8 or 0)
-		for _, option in ipairs(options) do
+		local tallest = 0
+		for i, option in ipairs(options) do
 			local row = page.rows[option.key]
 			local height = PAD + math.ceil(row.label:GetStringHeight()) + 4 + math.ceil(row.text:GetStringHeight()) + PAD
-			row:SetPoint("TOPLEFT", 1, -y)
-			row:SetPoint("TOPRIGHT", -1, -y)
-			row:SetHeight(height)
-			y = y + height
+			row:SetPoint("TOPLEFT", 1 + (options.beside and (i - 1) * width or 0), -y)
+			row:SetSize(width - 2, height)
+			if options.beside then tallest = math.max(tallest, height) else y = y + height end
 		end
+		y = y + tallest
 		self:SetHeight(y + 5)
 		return y + 5
 	end
@@ -169,10 +177,10 @@ function ns.BuildOptions(page, goBack)
 	holder:SetPoint("TOPLEFT", 0, -TOP)
 	holder:SetSize(2 * WIDTH + GAP, ROOM)
 	local groups = {}
-	for i, options in ipairs({ SAVED, BUGS, SHOWN, TOLD }) do groups[i] = CreateGroup(page, holder, options) end
-	local saved, bugs, shown, told = groups[1], groups[2], groups[3], groups[4]
+	for i, options in ipairs({ SAVED, ITSELF, SHOWN, TOLD }) do groups[i] = CreateGroup(page, holder, options) end
+	local saved, itself, shown, told = groups[1], groups[2], groups[3], groups[4]
 	saved:SetPoint("TOPLEFT")
-	bugs:SetPoint("TOPLEFT", saved, "BOTTOMLEFT", 0, -GAP)
+	itself:SetPoint("TOPLEFT", saved, "BOTTOMLEFT", 0, -GAP)
 	shown:SetPoint("TOPLEFT", WIDTH + GAP, 0)
 	told:SetPoint("TOPLEFT", shown, "BOTTOMLEFT", 0, -GAP)
 
@@ -181,7 +189,7 @@ function ns.BuildOptions(page, goBack)
 		self.note:SetText(Color(Look.TEXT, ns.ChoiceNote()))
 		for _, row in pairs(self.rows) do row:Refresh() end
 		-- With a wide font the texts take more lines; then everything gets a little smaller.
-		local tallest = GAP + math.max(saved:Place() + bugs:Place(), shown:Place() + told:Place())
+		local tallest = GAP + math.max(saved:Place() + itself:Place(), shown:Place() + told:Place())
 		holder:SetScale(math.min(1, ROOM / tallest))
 	end
 end

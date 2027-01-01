@@ -610,6 +610,7 @@ local function Add(backup, result)
 		for key, value in pairs(backup.settings) do db.settings[key] = value end
 		db.thankYou = backup.thankYou
 		ns.Chosen()
+		ns.ShowMinimapButton()
 		result.options = true
 	end
 	ns.CountAll()

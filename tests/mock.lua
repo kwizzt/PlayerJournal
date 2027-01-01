@@ -341,3 +341,6 @@ C_EncodingUtil = {CompressString = function(s, m) assert(m == 1) return Sum(s) .
 KNOWN.SetMaxBytes = true function M:HasScript() return true end
 -- Pastes into a box as the game does: a letter at a time, the box itself keeping only the first few.
 function Paste(edit, text) edit.__text = text:sub(1, 2500) for i = 1, #text do edit.__scripts.OnChar(edit, text:sub(i, i)) end local up = edit.__scripts.OnUpdate if up then up(edit, 0.01) end Advance(0.2) end
+
+-- The minimap, in the middle of a screen of 1000 by 600.
+Minimap = New("Frame") Minimap:SetSize(140, 140) function M:GetCenter() return 500, 300 end KNOWN.SetHighlightTexture = true

@@ -34,6 +34,7 @@ The files load in the order of `PlayerJournal.toc`. They share one table, `ns`.
 | `Backup`, `BackupPanel` | The journal as a text to copy and back, and the window for it |
 | `Options`, `ThankYou` | The page behind the gear, with every option, and the page for your thank-you message |
 | `GameOptions` | The entry in the AddOns list of the game's own Options, which opens that page |
+| `MinimapButton` | The button at the minimap, made with LibDBIcon when another addon brings it |
 | `Window` | The window itself, its tabs, commands and keys |
 | `Status`, `Debug`, `DebugPanel` | The lines of `/pj status`, the log of the debug panel, and the panel with its report. `ns.Debug(kind, text, ...)` adds a line to the log; it does nothing while the panel is turned off under Options. Never pass it a player's name or chat text. |
 | `API` | What other addons can use |

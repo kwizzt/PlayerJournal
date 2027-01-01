@@ -22,10 +22,11 @@ local DEFAULTS = {
 	stats = { recovered = 0, lost = 0, groupRead = 0, groupMissed = 0, thanksSent = 0, thanksFailed = 0, buffsHidden = 0 },
 	longBuffs = {}, -- spell id -> true, for buffs that last at least five minutes
 	thankYou = { text = "", how = "whisper", byWho = false, lines = {} }, -- see Thanks.lua
+	minimap = {}, -- where its button is; see MinimapButton.lua
 	settings = {
 		words = true, talk = true, targets = true, nearby = false, general = true, guild = true, lootAll = false, -- what is saved
 		autoTag = true, hover = true, warn = true, warnSound = true, notices = true, chatIcon = true, recap = true,
-		finder = true, buffs = true, thanks = true, hello = true, paths = true, debug = false,
+		finder = true, buffs = true, thanks = true, hello = true, paths = true, minimapButton = true, debug = false,
 		sort = "recent", guildSort = "members", ownSort = "online", ownLongSort = "seen",
 		oldest = { person = false, search = false, run = false, guild = false },
 	},
