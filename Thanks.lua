@@ -1,5 +1,5 @@
 -- Saying thanks: a small box that offers it after someone outside your group buffed or
--- revived you, and telling whether a message says thanks to you.
+-- revived you, what its button sends, and telling whether a message says thanks to you.
 local _, ns = ...
 local Look = ns.Look
 local Color = Look.Color
@@ -35,6 +35,55 @@ function ns.IsThanks(text)
 	return false
 end
 
+-- Your own message ---------------------------------------------------------------
+
+-- ns.db.thankYou: `text` for everyone, `how` it is sent, and with `byWho` also `lines`:
+-- { class, race, gender, text }, where what is left out fits anyone.
+
+-- How a message can be sent: as the game calls it, and the kind of entry it comes back as.
+ns.THANK_BY = {
+	whisper = { chat = "WHISPER", kind = "W", label = "Whisper", color = "ff80ff", failed = "They may be offline." },
+	say = { chat = "SAY", kind = "s", label = "Say", color = "ffffff", failed = "Try again in a moment." },
+	emote = { chat = "EMOTE", kind = "e", label = "Emote", color = "ff8040", failed = "Try again in a moment." },
+}
+
+-- The more a line asks for, the higher it stands. Then class counts before race before gender.
+local function Rank(line)
+	local class, race, gender = line.class and 1 or 0, line.race and 1 or 0, line.gender and 1 or 0
+	return (class + race + gender) * 8 + class * 4 + race * 2 + gender
+end
+
+function ns.SortThankYou()
+	local lines, place = ns.db.thankYou.lines, {}
+	for i, line in ipairs(lines) do place[line] = i end
+	table.sort(lines, function(a, b)
+		local x, y = Rank(a), Rank(b)
+		if x ~= y then return x > y end
+		return place[a] < place[b]
+	end)
+end
+
+-- A line that asks for nothing or says nothing is not finished, and fits nobody.
+local function Fits(line, p)
+	return Rank(line) > 0 and strtrim(line.text) ~= "" and (not line.class or line.class == p.class)
+		and (not line.race or line.race == p.raceKey) and (not line.gender or line.gender == p.gender)
+end
+
+-- What the button sends to a player, or nil for the game's emote. Also the line it is from,
+-- and how many lines fit them.
+function ns.ThankYouFor(p)
+	local own = ns.db.thankYou
+	local text, from, fitting = own.text, nil, 0
+	for _, line in ipairs(own.byWho and own.lines or {}) do
+		if Fits(line, p) then
+			fitting = fitting + 1
+			if not from then text, from = line.text, line end
+		end
+	end
+	text = strtrim(text):gsub("{[Nn][Aa][Mm][Ee]}", function() return p.name:match("^%S+") end)
+	return text ~= "" and text or nil, from, fitting
+end
+
 -- The emote --------------------------------------------------------------------
 
 -- "/thank" in the game's language.
@@ -48,11 +97,15 @@ end
 local thanked = {}  -- player id -> when you last emoted at them or thanked them
 local offeredAt = {} -- player id -> when the box last offered it
 local awaited       -- the player id whose thank-you was just clicked
+local awaitedKind   -- the kind of entry your own message comes back as; nil for the emote
 
--- The one you just thanked with the button, when the game's line about it names them.
-function ns.ThankedIn(text)
-	local p = awaited and ns.db.players[awaited]
-	return p and text:find(p.name:match("^[^ %-]+"), 1, true) and awaited or nil
+-- The one you just thanked with the button, if this line of yours, of that kind, is it.
+-- The game's line about its emote names them.
+function ns.ThankedIn(kind, text)
+	local p = ns.db.players[awaited or 0]
+	if not p then return nil end
+	if awaitedKind then return kind == awaitedKind and awaited or nil end
+	return kind == "e" and text:find(p.name:match("^[^ %-]+"), 1, true) and awaited or nil
 end
 
 -- The box ----------------------------------------------------------------------
@@ -78,13 +131,14 @@ local function Drop(id)
 end
 
 local function Clicked()
-	local id = box.id
-	awaited = id
+	local id, by = box.id, box.message and ns.THANK_BY[box.how]
+	awaited, awaitedKind = id, by and by.kind
+	if by then C_ChatInfo.SendChatMessage(box.message, by.chat, nil, box.how == "whisper" and box.to or nil) end
 	C_Timer.After(3, function()
 		if awaited ~= id then return end
 		awaited = nil
 		ns.db.stats.thanksFailed = ns.db.stats.thanksFailed + 1
-		ns.Print("The game showed no thank-you for " .. ns.ColorName(id) .. ". They may be too far away.")
+		ns.Print("The game showed no thank-you for " .. ns.ColorName(id) .. ". " .. (by and by.failed or "They may be too far away."))
 	end)
 	Drop(id)
 end
@@ -101,16 +155,19 @@ local function Build()
 	box.text = Look.Text(box, "GameFontHighlightSmall")
 	box.text:SetPoint("TOPLEFT", 48, -28)
 	box.text:SetPoint("TOPRIGHT", -12, -28)
+	box.says = Look.Text(box, "GameFontHighlightSmall", true)
+	box.says:SetPoint("TOPLEFT", 12, -49)
+	box.says:SetWidth(306)
+	box.says:SetSpacing(2)
 	local close = Look.Button(box, 20, 20, "x", function() Drop(box.id) end)
 	close:SetPoint("TOPRIGHT", -8, -8)
-	-- The game runs this button's command as if you typed it. An addon may not show, hide
-	-- or change such a button during a fight, so the box is only there outside of one.
+	-- For the emote, the game runs this button's command as if you typed it. An addon may not
+	-- show, hide or change such a button during a fight, so the box is only there outside of one.
 	box.thank = Look.Button(box, 96, 24, Color(Look.GOLD, "Say thanks"), Clicked, "SecureActionButtonTemplate")
 	box.thank:SetOn(true, "7c1a10", "b0813a")
 	box.thank:SetPoint("BOTTOMLEFT", 12, 11)
 	box.thank:RegisterForClicks("LeftButtonUp")
 	box.thank:SetAttribute("useOnKeyDown", false)
-	box.thank:SetAttribute("type", "macro")
 	box.more = Look.Text(box, "GameFontHighlightSmall")
 	box.more:SetPoint("LEFT", box.thank, "RIGHT", 12, 0)
 end
@@ -142,6 +199,12 @@ function ShowNext()
 	box.title:SetText(ns.ColorName(item.id) .. " " .. DONE[item.kind])
 	box.text:SetText(Color(Look.GRAY, item.kind == "b" and item.text or "You were not in a group together"))
 	box.more:SetText(Color(Look.GRAY, #queue > 1 and #queue - 1 .. " more after this" or "Goes away after " .. STAYS .. " seconds"))
+	-- What you read in the box is what is sent, also when you change your message meanwhile.
+	box.to, box.how, box.message = p.name, ns.db.thankYou.how, (ns.ThankYouFor(p))
+	local by = ns.THANK_BY[box.how]
+	box.says:SetText(box.message and Color(by.color, by.label .. ": " .. box.message) or "")
+	box:SetHeight(84 + (box.message and math.ceil(box.says:GetStringHeight()) + 10 or 0))
+	box.thank:SetAttribute("type", not box.message and "macro" or nil)
 	box.thank:SetAttribute("macrotext", ThankCommand() .. " " .. p.name)
 	box:Show()
 	local showing = {}

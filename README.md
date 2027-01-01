@@ -32,7 +32,7 @@ The files load in the order of `PlayerJournal.toc`. They share one table, `ns`.
 | `People`, `SearchPage`, `RunsPage`, `Guild`, `Stats` | One tab each. `OwnGuild` is the member list of your own guild, read by `Roster`. `Recap` has "Who was there" and the box after a run |
 | `Choice` | What is saved: the questions of a new journal (who gets a profile, and whether words are saved), and the choice under Options |
 | `Backup`, `BackupPanel` | The journal as a text to copy and back, and the window for it |
-| `Options` | The page behind the gear, with every option |
+| `Options`, `ThankYou` | The page behind the gear, with every option, and the page for your thank-you message |
 | `GameOptions` | The entry in the AddOns list of the game's own Options, which opens that page |
 | `Window` | The window itself, its tabs, commands and keys |
 | `Status`, `Debug`, `DebugPanel` | The lines of `/pj status`, the log of the debug panel, and the panel with its report. `ns.Debug(kind, text, ...)` adds a line to the log; it does nothing while the panel is turned off under Options. Never pass it a player's name or chat text. |

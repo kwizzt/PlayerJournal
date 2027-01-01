@@ -11,7 +11,8 @@ local ROOM = 515 -- the height there is for the groups
 local INDENT = 26 -- of an option that only matters with the one above it
 
 -- `needs` is the option that this one does nothing without; `off` replaces its `text`
--- while that one is off. `set` turns it on or off where more has to happen.
+-- while that one is off. `set` turns it on or off where more has to happen. `button` is for
+-- what else there is to choose; `open` shows that.
 local NO_WORDS = "Needs \"What people say\", which is off."
 local SAVED = {
 	title = "Who gets a profile, and what is saved", choices = true,
@@ -41,7 +42,8 @@ local TOLD = {
 	{ key = "notices", label = "When you meet someone again", text = "A line in chat when they join your group or whisper you." },
 	{ key = "hello", label = "Hello lines for your guild", text = "A line in chat when someone you know joins, or a friend or favorite logs in. At most one a day for each person." },
 	{ key = "recap", label = "Pop-up after a run", text = "Offers to show who was there in a dungeon, raid or PvP match." },
-	{ key = "thanks", label = "Offer to say thanks", text = "A pop-up with a /thank button when someone outside your group revives you or gives you a long buff in the open world. They get a profile." },
+	{ key = "thanks", label = "Offer to say thanks", text = "A pop-up with a button that thanks someone outside your group who revives you or gives you a long buff. They get a profile.",
+		button = "Your message", open = function() ui.options:ShowThankYou(true) end },
 }
 local BUGS = {
 	title = "For finding bugs in Player Journal", quiet = true,
@@ -61,6 +63,10 @@ local function CreateRow(group, option)
 	row.box:EnableMouse(false)
 	row.label = Look.Text(row, "GameFontHighlight")
 	row.label:SetPoint("TOPLEFT", 38 + left, -PAD)
+	if option.button then
+		row.button = Look.Button(row, 110, 19, option.button, option.open)
+		row.button:SetPoint("TOPRIGHT", -12, 0)
+	end
 	row.text = Look.Text(row, "GameFontHighlightSmall", true)
 	row.text:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -4)
 	row.text:SetWidth(WIDTH - 50 - left)
@@ -132,18 +138,34 @@ end
 -- `goBack` leaves the page for the tab it was opened from.
 function ns.BuildOptions(page, goBack)
 	ui.options, page.rows = page, {}
-	local title = Look.Text(page, "GameFontNormalLarge")
+	-- The options themselves, and the page of your thank-you message in their place.
+	local main, thankYou = CreateFrame("Frame", nil, page), CreateFrame("Frame", nil, page)
+	main:SetAllPoints()
+	thankYou:SetAllPoints()
+	page.main, page.thankYou = main, thankYou
+	function page:ShowThankYou(shown)
+		main:SetShown(not shown)
+		thankYou:SetShown(shown)
+		if shown then
+			thankYou.person = nil -- starts with the newest
+			thankYou:Refresh()
+		end
+	end
+	ns.BuildThankYou(thankYou, function() page:ShowThankYou(false) end)
+	page:ShowThankYou(false)
+	page:HookScript("OnHide", function() page:ShowThankYou(false) end)
+	local title = Look.Text(main, "GameFontNormalLarge")
 	title:SetPoint("TOPLEFT", ns.INDENT, -3)
 	title:SetText("Options")
-	local about = Look.Text(page, "GameFontHighlightSmall")
+	local about = Look.Text(main, "GameFontHighlightSmall")
 	about:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 14, 1)
 	about:SetText(Color(Look.GRAY, "The same for all your characters. Turning an option off deletes nothing saved about people."))
-	page.back = Look.Button(page, 150, 25, "", goBack)
+	page.back = Look.Button(main, 150, 25, "", goBack)
 	page.back:SetPoint("TOPRIGHT")
-	page.backup = Look.Button(page, 150, 25, "Back up or import", ns.ShowBackup)
+	page.backup = Look.Button(main, 150, 25, "Back up or import", ns.ShowBackup)
 	page.backup:SetPoint("RIGHT", page.back, "LEFT", -8, 0)
 
-	local holder = CreateFrame("Frame", nil, page)
+	local holder = CreateFrame("Frame", nil, main)
 	holder:SetPoint("TOPLEFT", 0, -TOP)
 	holder:SetSize(2 * WIDTH + GAP, ROOM)
 	local groups = {}

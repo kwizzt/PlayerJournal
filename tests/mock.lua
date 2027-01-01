@@ -135,7 +135,7 @@ Menu = {ModifyMenu = function(tag, f) W.menus = W.menus or {} W.menus[tag] = fun
 MenuUtil = {CreateContextMenu = function(o, g) local items = {} W.context = items g(o, {CreateTitle = function(_, t) end, CreateButton = function(_, t, f) items[t] = f end}) end}
 ACCEPT, DELETE, CANCEL = "Accept", "Delete", "Cancel"
 RAID_CLASS_COLORS = {MAGE = {colorStr = "ff3fc7eb"}, WARRIOR = {colorStr = "ffc69b6d"}}
-LOCALIZED_CLASS_NAMES_MALE = {MAGE = "Mage", WARRIOR = "Warrior"}
+LOCALIZED_CLASS_NAMES_MALE = {MAGE = "Mage", WARRIOR = "Warrior", PRIEST = "Priest", ROGUE = "Rogue", HUNTER = "Hunter", DRUID = "Druid", PALADIN = "Paladin", SHAMAN = "Shaman", WARLOCK = "Warlock"}
 PLAYER_DIFFICULTY1 = "Normal"
 DUEL_WINNER_KNOCKOUT = "%1$s has defeated %2$s in a duel"
 DUEL_WINNER_RETREAT = "%2$s has fled from %1$s in a duel"
@@ -197,7 +197,12 @@ GetInstanceInfo = function() return unpack(W.inst) end
 IsInGroup = function(c) return c == 2 and W.igroup or c == 1 and W.group or false end
 IsInRaid = function() return W.raid or false end
 GetNumGroupMembers = function() return W.members or 0 end
-C_ChatInfo = {InChatMessagingLockdown = function() return W.locked end,
+CLASS_SORT_ORDER = {"WARRIOR", "PALADIN", "PRIEST", "SHAMAN", "DRUID", "ROGUE", "MAGE", "WARLOCK", "HUNTER"}
+tDeleteItem = function(t, v) for i = #t, 1, -1 do if t[i] == v then table.remove(t, i) end end end
+function M:Insert(t) self:SetText(self.__text .. t) end
+W.sent = {} -- what the addon sent to chat
+C_ChatInfo = {SendChatMessage = function(text, how, _, to) assert(#text <= 255) table.insert(W.sent, how .. (to and " " .. to or "") .. ": " .. text) end,
+ InChatMessagingLockdown = function() return W.locked end,
  GetChatLineText = function(l) if W.locked then return Secret() end return W.lines[l] and W.lines[l][1] end,
  GetChatLineSenderName = function(l) if W.locked then return Secret() end return W.lines[l] and W.lines[l][2] end,
  GetChatLineSenderGUID = function(l) if W.locked then return Secret() end return W.lines[l] and W.lines[l][3] end}

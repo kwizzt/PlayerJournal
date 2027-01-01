@@ -111,7 +111,15 @@ local function Backup(n)
   if n == 37 then p.pages.start.copy.__scripts.OnClick() Advance(1) elseif n > 37 then local parts = NS.MakeBackup() NS.DeletePlayer(id("Anna Lake")) NS.DeletePlayer(id("Tilda Crumbwell")) p.pages.start.import.__scripts.OnClick() Paste(p.pages.paste.box.EditBox, parts[1]) if n >= 39 then p.pages.paste.add.__scripts.OnClick() Advance(1) end if n == 42 then local b = "Bartholomew Stormwhisper" local own = NS.db.chars[1].guid NS.me, NS.db.chars[1].guid = b, "Player-1-FAR" local t = NS.MakeBackup() NS.db.chars[1].guid = own p.pages.done.back.__scripts.OnClick() p.pages.start.import.__scripts.OnClick() Paste(p.pages.paste.box.EditBox, t[1]) end if n == 40 then p.pages.done.back.__scripts.OnClick() end if n == 41 then p.pages.done.back.__scripts.OnClick() p.pages.start.import.__scripts.OnClick() Paste(p.pages.paste.box.EditBox, parts[1]:sub(1, 900)) end
   end end
  PICTURE:ClearAllPoints() PICTURE:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -20) end
+-- Your thank-you: one message (43), by class, race and gender (44), and the box with it (45).
+local function ThankYou(n)
+ local own, _, anna = NS.db.thankYou, Buffs() own.text = "Thank you, {name}! Safe travels."
+ NS.db.players[anna].gender, NS.db.players[anna].last = "female", W.now
+ if n > 43 then own.byWho = true for i, l in ipairs({{"PRIEST", nil, "female", "Light bless you, sister {name}!"}, {"PRIEST", nil, nil, "Light bless you, {name}!"}, {"MAGE", nil, nil, "Thank you, {name}! I feel smarter already."}, {nil, "NightElf", nil, "Elune-adore, {name}, and thank you!"}, {nil, nil, "female", "My thanks, lady {name}!"}}) do own.lines[i] = {class = l[1], race = l[2], gender = l[3], text = l[4]} end end
+ if n == 45 then Advance(700) NS.OfferThanks(anna, "b", "Power Word: Fortitude, Shadow Protection", GetTime()) PICTURE = NS.thanksBox return end
+ Options(n) NS.ui.options.rows.thanks.button.__scripts.OnClick() end
 function Scene(n)
+ if n >= 43 then return ThankYou(n) end
  if n >= 35 then return Backup(n) end
  if n == 34 then return GameOptions() end if n >= 32 then return Options(n) end if n >= 30 then return Debugging(n) end
  if n == 29 then Buffs() return Tooltip(2) elseif n == 24 then return Finder() elseif n == 26 then return Roleplay() elseif n == 25 then local _, anna = Buffs() Advance(700) NS.OfferThanks(anna, "b", "Power Word: Fortitude, Shadow Protection", GetTime()) PICTURE = NS.thanksBox return

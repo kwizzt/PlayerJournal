@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.10.0-test16, for World of Warcraft: Forever
+PLAYER JOURNAL 0.10.0-test17, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -136,7 +136,8 @@ BUFFS, REVIVES AND THANKS
   This is about people outside your group in the open world, and about buffs that
   last at least five minutes. Shields and heals do not count.
   Buffed you, Revived you: saved with the person. A small box offers to thank them.
-  "Say thanks" makes your character use the game's /thank emote on them. The box goes
+  "Say thanks" makes your character use the game's /thank emote on them, or sends a
+  message of your own (see YOUR THANK-YOU). The box goes
   away after 30 seconds, and comes at most once in ten minutes for the same person.
   You buffed: the journal waits two minutes for a buff, an emote or a word of thanks
   from them. A buff of theirs that you still have counts too. A pill on their
@@ -146,6 +147,18 @@ BUFFS, REVIVES AND THANKS
   you gave is not judged before that. If you go through a loading screen or into a
   dungeon while it waits, the answer is not known and the buff is not counted.
   "Options" turns the counting and the box off separately.
+
+YOUR THANK-YOU
+  "Your message", beside "Offer to say thanks" under Options, is for what the button
+  sends. Write a message, and everyone you thank gets it as a whisper, or with say or as
+  an emote if you choose that. {name} becomes their first name. Without a message the
+  button uses the game's /thank emote. The box shows the message before you click.
+  "Different messages by class, race or gender" is off until you turn it on. Each line
+  has a class, a race and a gender, or any, and a message. If several fit someone, the
+  highest is sent. The list sorts itself: a line that asks for more stands higher, then
+  class counts before race, and race before gender. Whoever fits none gets the message
+  for everyone. So does someone whose race or gender the game has not told yet, unless
+  a line without it fits.
 
 JOURNEY
   The Journey tab plays back where you went, from the paths the journal saves in the

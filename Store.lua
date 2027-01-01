@@ -21,6 +21,7 @@ local DEFAULTS = {
 	mail = {}, pending = {}, bnet = {}, paths = {},
 	stats = { recovered = 0, lost = 0, groupRead = 0, groupMissed = 0, thanksSent = 0, thanksFailed = 0, buffsHidden = 0 },
 	longBuffs = {}, -- spell id -> true, for buffs that last at least five minutes
+	thankYou = { text = "", how = "whisper", byWho = false, lines = {} }, -- see Thanks.lua
 	settings = {
 		words = true, talk = true, targets = true, nearby = false, general = true, guild = true, lootAll = false, -- what is saved
 		autoTag = true, hover = true, warn = true, warnSound = true, notices = true, chatIcon = true, recap = true,

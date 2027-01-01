@@ -277,6 +277,19 @@ local function CheckSettings(settings)
 	return out
 end
 
+-- Your thank-you message, see Thanks.lua.
+local function CheckThankYou(v)
+	local from, out = type(v) == "table" and v or {}, { lines = {} }
+	out.text, out.byWho = Is.name(from.text) or "", from.byWho == true
+	out.how = type(from.how) == "string" and ns.THANK_BY[from.how] and from.how or "whisper"
+	for _, line in ipairs(type(from.lines) == "table" and from.lines or {}) do
+		if type(line) == "table" then
+			out.lines[#out.lines + 1] = { class = Is.word(line.class), race = Is.word(line.race), gender = Is.gender(line.gender), text = Is.name(line.text) or "" }
+		end
+	end
+	return out
+end
+
 -- Takes over what a journal can hold, and nothing else.
 local function Check(data)
 	local db = data.db
@@ -286,7 +299,7 @@ local function Check(data)
 		places = Records(db.places, PLACE, "zone"),
 		runs = Records(db.runs, RUN, "kind", "start", "stop"),
 		chars = Records(db.chars, CHARACTER, "name", "guid"),
-		labels = List(db.labels, Is.label), settings = CheckSettings(db.settings), bnet = {}, longBuffs = {},
+		labels = List(db.labels, Is.label), settings = CheckSettings(db.settings), thankYou = CheckThankYou(db.thankYou), bnet = {}, longBuffs = {},
 	}
 	for _, p in pairs(out.players) do
 		if not p.ganks then p.ganker = nil end
@@ -595,6 +608,7 @@ local function Add(backup, result)
 	if db.ask then
 		backup.settings.words = backup.settings.words and db.settings.words
 		for key, value in pairs(backup.settings) do db.settings[key] = value end
+		db.thankYou = backup.thankYou
 		ns.Chosen()
 		result.options = true
 	end

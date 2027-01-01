@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Player Journal
 ## Notes: Remembers the players you meet: when and where, what you did together, and what they said if you turn that on.
-## Version: 0.10.0-test16
+## Version: 0.10.0-test17
 ## Category: Social
 ## OptionalDeps: ElvUI
 ## SavedVariables: PlayerJournalDB
@@ -47,6 +47,7 @@ DebugPanel.lua
 Choice.lua
 Backup.lua
 BackupPanel.lua
+ThankYou.lua
 Options.lua
 Window.lua
 GameOptions.lua
