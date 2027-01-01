@@ -9,6 +9,7 @@
 - Target a mage while you are short of water or food, and a button appears beside the target. Point at it to read the whisper, click it to send it. Right-click it to ask for water only, food only or both, or to change the amounts and the words. You can drag it elsewhere or turn it off.
 - Other ways to ask: right-click a mage, type /pj water, or set a key in Key Bindings. They open a small box that picks a mage from your group when you target none.
 - After a mage gives you water or food, the "Say thanks" box offers to thank them. Switch: "Offer to say thanks".
+- Fixed: on the Options page, a description could run over the bottom edge of its box.
 
 ## 0.10.0
 

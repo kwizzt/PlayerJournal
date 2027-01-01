@@ -42,6 +42,13 @@ settings.nearby, settings.recap = true, false Boot(false) PlayerJournal_Toggle()
 -- A font so wide that the texts would leave the window: the groups shrink to fit.
 do local p = NS.ui.options local holder = p.rows.warn.__parent.__parent eq(holder.__scale <= 1, true, "never larger")
  for _, row in pairs(p.rows) do row.text.GetStringHeight = function() return 60 end end p:Refresh() eq(holder.__scale < 0.8, true, "smaller") for _, key in ipairs({"debug", "thanks"}) do local _, last = p.rows[key], p.rows[key].__parent eq(last.__h * holder.__scale < 515, true, "fits") end end
+-- Letters are drawn in whole pixels, so at another size a text can take more lines: the rows have room for those.
+do Boot(true) PlayerJournal_Toggle() Click(NS.ui.gear) local p = NS.ui.options local holder, wide = p.rows.debug.__parent.__parent, 1
+ for _, row in pairs(p.rows) do row.text.GetStringHeight = function() return (holder.__scale < 1 and 36 or 24) * wide end end
+ local function Fits(what) for key, row in pairs(p.rows) do eq(row.__h >= 6 + 12 + 4 + row.text:GetStringHeight() + 6, true, key .. " in its row " .. what) end
+  local told = 32 for _, key in ipairs({"warn", "warnSound", "notices", "hello", "recap", "thanks"}) do told = told + p.rows[key].__h end eq(told <= p.rows.thanks.__parent.__h, true, "all in their box " .. what) eq(32 + p.rows.debug.__h <= p.rows.debug.__parent.__h, true, "the last box too " .. what) end
+ holder:SetScale(1) p:Refresh() eq(holder.__scale < 1, true, "it shrinks") Fits("at once") Click(p.choices.everyone) Fits("for everyone you meet") Click(p.choices.play) Fits("for people you play with")
+ wide = 1.5 Fire("UI_SCALE_CHANGED") Advance(0.1) Fits("at another UI scale") wide = 2 Fire("DISPLAY_SIZE_CHANGED") Advance(0.1) Fits("at another window size") PlayerJournal_Toggle() end
 -- From the game's own Options, before the journal was ever opened in this session, and in a fight.
 W.categories = {} Boot(true) eq(NS.ui.frame, nil, "not opened yet") eq(#W.categories, 1, "one entry") eq(W.categories[1].name, "Player Journal", "its name") local entry = W.categories[1].frame eq(entry:IsShown(), false, "hidden until the game shows it")
 Click(entry.open) ui = NS.ui eq(ui.frame:IsShown(), true, "opens the journal") eq(ui.options:IsShown(), true, "on Options") eq(W.front, ui.frame, "in front") eq(SettingsPanel:IsShown(), false, "and the game's window goes") eq(ui.options.back.text.__text, "Back to People", "a way on")

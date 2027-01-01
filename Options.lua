@@ -74,8 +74,10 @@ local function CreateRow(group, option, width)
 	row.box:SetSize(26, 26)
 	row.box:SetPoint("TOPLEFT", 6 + left, 1)
 	row.box:EnableMouse(false)
-	row.label = Look.Text(row, "GameFontHighlight")
+	row.label = Look.Text(row, "GameFontHighlight", true)
 	row.label:SetPoint("TOPLEFT", 38 + left, -PAD)
+	-- Up to the buttons at the right, if there are any.
+	row.label:SetWidth(width - 50 - left - (option.button and 116 or option.layouts and #LAYOUTS * 66 or 0))
 	if option.button then
 		row.button = Look.Button(row, 110, 19, option.button, option.open)
 		row.button:SetPoint("TOPRIGHT", -12, 0)
@@ -161,6 +163,13 @@ local function CreateGroup(page, holder, options)
 	return group
 end
 
+-- Once more when the game has drawn the page, and when its window or UI scale changes.
+local FitSoon = ns.Throttle(0, function()
+	if ui.options and ui.options.main:IsVisible() then ui.options:Fit() end
+end)
+ns.On("UI_SCALE_CHANGED", FitSoon)
+ns.On("DISPLAY_SIZE_CHANGED", FitSoon)
+
 -- `goBack` leaves the page for the tab it was opened from.
 function ns.BuildOptions(page, goBack)
 	ui.options, page.rows = page, {}
@@ -205,12 +214,24 @@ function ns.BuildOptions(page, goBack)
 	shown:SetPoint("TOPLEFT", WIDTH + GAP, 0)
 	told:SetPoint("TOPLEFT", shown, "BOTTOMLEFT", 0, -GAP)
 
+	-- With a wide font the texts take more lines; then everything gets a little smaller.
+	-- Letters are drawn in whole pixels, so at another size a text can break into more
+	-- lines: the rows are placed again at each size, until they fit at the one they have.
+	function page:Fit()
+		local scale, room = 1, 1
+		repeat
+			scale = room
+			holder:SetScale(scale)
+			local tallest = GAP + math.max(saved:Place() + itself:Place(), shown:Place() + told:Place())
+			room = math.min(1, ROOM / tallest)
+		until room >= scale
+	end
+
 	function page:Refresh()
 		for key, b in pairs(self.choices) do b:SetOn(ns.Choice() == key) end
 		self.note:SetText(Color(Look.TEXT, ns.ChoiceNote()))
 		for _, row in pairs(self.rows) do row:Refresh() end
-		-- With a wide font the texts take more lines; then everything gets a little smaller.
-		local tallest = GAP + math.max(saved:Place() + itself:Place(), shown:Place() + told:Place())
-		holder:SetScale(math.min(1, ROOM / tallest))
+		self:Fit()
+		FitSoon()
 	end
 end
