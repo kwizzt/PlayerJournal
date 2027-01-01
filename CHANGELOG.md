@@ -20,8 +20,8 @@
 
 ### Journey tab: your travels on the map
 
-- The new Journey tab plays back where you went: your way as a golden line, your companions in the colors of their classes. Signs show where you met someone, died, killed another player or entered a dungeon, and how you traveled. The map starts empty, because paths are saved from this version on.
-- Point at a sign or a companion to see who or what it was, and click it to open the profile or the run. You can drag the slider to any moment, and drag and zoom the map.
+- The new Journey tab plays back where you went: you are a gold dot with a golden line behind it, and your companions have lines in the colors of their classes. In a raid, only people you marked as friend or favorite, or were together with three times, have a line; the others are dots. Signs show where you met someone, reached a level, died, killed another player or entered a dungeon, and how you traveled. A thin dashed line means the game did not say where a companion was for up to three minutes, so they may have gone another way. The map starts empty, because paths are saved from this version on.
+- Point at a sign or a companion to see who or what it was. Click a companion or someone you met to open their profile, or a dungeon to open the run. You can drag the slider to any moment, and drag and zoom the map.
 - With the addon OpenMap and the game in English, every zone is sharp when you zoom in.
 
 ### Buffs, revives and thank-yous

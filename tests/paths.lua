@@ -1,5 +1,5 @@
 -- How large paths get: a made-up day of questing, with a party member for a third of it.
--- Runs of HOURS hours, looked at every two seconds like in the game.
+-- Runs of HOURS hours, played second by second.
 W.units.player = {"Hero", "Bright", "Player-1-ME", "MAGE", "Human", "Alliance", 20}
 Load("", FILES, SRC) Fire("PLAYER_LOGIN") Fire("PLAYER_ENTERING_WORLD", true, false)
 W.units.party1 = {"Roland", "Vale", "Player-1-R", "WARRIOR", "Human", "Alliance", 22}
@@ -22,13 +22,14 @@ for step = 1, HOURS * 1800 do
 		elseif r < 0.93 then togo, speed, wait, dir = rnd(100, 700), rnd() < 0.5 and 7 or 11, rnd(3, 60), rnd() * 6.28 -- the next place
 		else wait = rnd(120, 600) end -- a town or a break
 	end
-	W.at.player[1], W.at.player[2] = x, y
 	mates[1], mates[2] = mates[1] + (x - mates[1]) * 0.3 + (rnd() - 0.5) * (wait > 0 and 0 or 4), mates[2] + (y - mates[2]) * 0.3
-	W.at.party1[1], W.at.party1[2] = mates[1], mates[2]
 	W.group, W.members = step % 5400 < 1800, step % 5400 < 1800 and 2 or 1
-	W.now, W.clock = W.now + 2, W.clock + 2
-	for _, t in ipairs(W.timers) do if t.at <= W.clock then t.at = math.huge t.f() end end
-	for i = #W.timers, 1, -1 do if W.timers[i].at == math.huge then table.remove(W.timers, i) end end
+	for half = 1, 2 do -- second by second
+		for unit, to in pairs({player = {x, y}, party1 = mates}) do local a = W.at[unit] a[1], a[2] = a[1] + (to[1] - a[1]) * half / 2, a[2] + (to[2] - a[2]) * half / 2 end
+		W.now, W.clock = W.now + 1, W.clock + 1
+		for _, t in ipairs(W.timers) do if t.at <= W.clock then t.at = math.huge t.f() end end
+		for i = #W.timers, 1, -1 do if W.timers[i].at == math.huge then table.remove(W.timers, i) end end
+	end
 	if step % 5400 == 0 then Fire("PLAYER_ENTERING_WORLD", true, false) end -- three hours a day
 end
 Fire("PLAYER_LEAVING_WORLD")

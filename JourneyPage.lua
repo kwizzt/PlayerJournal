@@ -27,7 +27,7 @@ local WAY_BACK = 4 * 3600 -- seconds of someone's way shown when you point at th
 local TITLE = 60         -- pixels at the top that the title needs
 local SPIRIT = { 0.62, 0.82, 1 }
 
-local ICON = { v = "skull", D = "skull", k = "swords", run = "gate", leap = "teleport" } -- others are named like their picture
+local ICON = { v = "skull", D = "skull", k = "swords", run = "gate", leap = "teleport", level = "dot" } -- others are named like their picture
 local SIZE = { v = 24, k = 26, run = 26, met = 24, D = 15, boat = 24, zeppelin = 24 }
 local SMALL = 22         -- pixels, for all other signs of travel
 local INKS = { flight = "ffe6a0", hearth = "7fe0ff", teleport = "dcc8ff", portal = "dcc8ff", leap = "dcc8ff", summon = "f0b8ff", boat = "ffe6a0", zeppelin = "ffe6a0", tram = "ffe6a0" }
@@ -84,6 +84,7 @@ local function CardText(e)
 	local place = ns.PlaceText(e.place)
 	if e.kind == "run" then return ns.RunTitle(e.run), RunFacts(e.run) end
 	if e.kind == "D" then return Color(Look.AGAINST, e.text or "You died"), place end
+	if e.kind == "level" then return Color(Look.GOLD, "You reached level " .. e.level), place end
 	if e.kind == "v" then return ns.ColorName(e.id) .. Color(Look.AGAINST, " killed you"), place end
 	if e.kind == "k" then return Color(Look.GOLD, "You killed ") .. ns.ColorName(e.id), place end
 	local n = #(e.with or {})
@@ -139,7 +140,7 @@ local function ShowSign(sign)
 		if #e.more > 8 then names[9] = ns.Count(#e.more - 8, "other") end
 		GameTooltip:AddLine("Also met here: " .. table.concat(names, ", "), 1, 1, 1, true)
 	end
-	if e.kind ~= "D" then GameTooltip:AddLine(Color(Look.GRAY, e.kind == "run" and "Click for who was there" or "Click for their entry")) end
+	if e.kind ~= "D" and e.kind ~= "level" then GameTooltip:AddLine(Color(Look.GRAY, e.kind == "run" and "Click for who was there" or "Click for their entry")) end
 	GameTooltip:Show()
 end
 
@@ -147,7 +148,7 @@ local function OpenSign(sign)
 	local e = sign.event
 	if e.kind == "run" then
 		ns.OpenRun(e.visits[#e.visits].runId, "who")
-	elseif e.kind ~= "D" and not e.travel then
+	elseif e.kind ~= "D" and e.kind ~= "level" and not e.travel then
 		ns.OpenPerson(e.id)
 	end
 end
@@ -175,6 +176,8 @@ local function MakeSign()
 	sign.count = sign:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	sign.count:SetPoint("BOTTOMLEFT", sign, "BOTTOMRIGHT", -8, -2)
 	sign.name = sign:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	sign.number = sign:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	sign.number:SetPoint("CENTER")
 	sign:SetScript("OnEnter", function()
 		journey.onSign = sign
 		ShowSign(sign)
@@ -189,13 +192,15 @@ end
 
 local function FillSign(sign, e)
 	sign.event = e
-	local size, met = SIZE[e.kind] or SMALL, e.kind == "met"
+	local size, met, level = SIZE[e.kind] or SMALL, e.kind == "met", e.kind == "level"
 	sign:SetSize(size, size)
 	sign.face:SetSize(size, size)
 	sign.icon:SetSize(size, size)
 	sign.icon:SetShown(not met)
 	sign.round:SetShown(met)
-	sign.face:SetShown(met)
+	sign.face:SetShown(met or level)
+	sign.number:SetText(level and e.level or "")
+	sign.icon:SetVertexColor(level and 0.13 or 1, level and 0.09 or 1, level and 0.05 or 1)
 	if met then
 		Look.SetClassIcon(sign.round, ns.db.players[e.id])
 	else
@@ -206,7 +211,7 @@ end
 -- What a sign is called when the whole journey is lit up.
 local function SignName(e)
 	if e.kind == "run" then return Color(Look.PLACE.ink, e.run.name) end
-	if e.kind == "D" or e.travel then return "" end
+	if e.kind == "D" or e.travel or e.kind == "level" then return "" end
 	return Color(ns.ClassColor(ns.db.players[e.id]), ns.db.players[e.id].name:match("^%S+"))
 end
 
@@ -372,7 +377,7 @@ local function ChooseSigns(current)
 	local Crossings = Traffic()
 	if map.lit > 0 then
 		local x, y, _, s = Journey.At(film, film.length)
-		if s.land == map:Land() then AddBox(boxes, x * zoom, y * zoom, 26) end -- your arrow
+		if s.land == map:Land() then AddBox(boxes, x * zoom, y * zoom, 26) end -- your dot
 		for i = 1, signs.used do
 			local e = signs.all[i].event
 			NameSign(signs.all[i], boxes, Crossings, e.x * zoom, e.y * zoom)
@@ -528,7 +533,7 @@ local function DrawOthers(t)
 	skulls:Clear()
 	local here = {}
 	journey.here = here
-	local tail = math.min(20, film.rate * 0.15)
+	local tail, turn = math.min(20, film.rate * 0.15), film.rate * 0.25
 	for id in pairs(film.others) do
 		local s, o, before = Journey.OtherAt(film, id, t)
 		if s and s.land == map:Land() then
@@ -536,6 +541,10 @@ local function DrawOthers(t)
 			local x, y = map:ToScreen(mapX, mapY)
 			local ink, ghost = Ink(ns.ClassColor(ns.db.players[id])), s.kind == "g"
 			local light = journey.hovered and journey.hovered ~= id and 0.45 or 1
+			if s.kind == "b" then light = light * 0.55 end -- where they may have been
+			-- Who is soon somewhere else fades out here and comes up there.
+			if o.leaps then light = light * Clamp((o.stop - t) / turn, 0, 1) end
+			if o.leapt then light = light * Clamp((t - o.t) / turn, 0, 1) end
 			here[#here + 1] = { id = id, x = x, y = y, full = o.full, mapX = mapX, mapY = mapY }
 			if o.full and not Journey.Dotted(s) then
 				map:DrawEnd(s, mapX, mapY, ink, 2.5)
@@ -623,7 +632,7 @@ end
 
 -- You -----------------------------------------------------------------------------------------------
 
--- Whether a sign is where the arrow is at the end.
+-- Whether a sign is where you are at the end.
 local function OnSign(x, y)
 	for i = 1, signs.used do
 		local e = signs.all[i].event
@@ -632,32 +641,38 @@ local function OnSign(x, y)
 	return false
 end
 
+-- The gryphon turns to where you fly.
+local function Turn(x, y, s, elapsed)
+	local toX, toY, _, ahead = Journey.At(film, journey.f + 0.3)
+	if ahead ~= s or toX == x and toY == y then return end
+	local off = (math.atan2(x - toX, y - toY) - journey.heading + math.pi) % (2 * math.pi) - math.pi
+	journey.heading = journey.heading + (journey.flying == s and Near(0, off, 6, elapsed) or off)
+	journey.flying = s
+end
+
 -- While the film stops at a sign, the sign stands for you.
-local function DrawYou(x, y, s, atSign)
+local function DrawYou(x, y, s, atSign, elapsed)
 	local screenX, screenY = map:ToScreen(x, y)
 	local spirit, clock = map.spirit, journey.clock
-	local aheadX, aheadY, _, ahead = Journey.At(film, journey.f + 0.06)
-	local dx, dy = aheadX - x, aheadY - y
-	if ahead == s and dx * dx + dy * dy > 0.0001 then journey.heading = math.atan2(-dx, -dy) end
 	local you, here = journey.you, s.land == map:Land()
-	for _, part in ipairs({ you.arrow, you.glow, you.light }) do part:SetShown(here) end
+	for _, part in ipairs({ you.dot, you.glow, you.light }) do part:SetShown(here) end
 	you.vessel:SetShown(here and s.vessel ~= nil)
 	if not here then return end
-	you.arrow:SetRotation(journey.heading)
 	local covers = map.lit > 0 and OnSign(x, y)
-	you.arrow:SetAlpha((atSign or s.vessel) and 0 or covers and 1 - map.lit or 1 - spirit)
+	you.dot:SetAlpha((atSign or s.vessel) and 0 or covers and 1 - map.lit or 1 - spirit)
 	you.vessel:SetAlpha(atSign and 0 or 1)
 	if s.vessel then
+		if s.vessel == "flight" then Turn(x, y, s, elapsed) end
 		you.vessel:SetTexture(FILES .. s.vessel .. ".tga")
 		you.vessel:SetRotation(s.vessel == "flight" and journey.heading or 0)
 		Place(you.vessel, screenX, screenY + 1.5 * math.sin(clock * 2.2))
 	end
 	local size = Near(34, 58, 1, spirit) + 5 * math.sin(clock * 3)
-	you.glow:SetSize(size * 1.5, size * 1.5)
+	you.glow:SetSize(size * 1.9, size * 1.9)
 	you.light:SetSize(size * 0.55, size * 0.55)
 	you.light:SetAlpha(spirit)
-	you.glow:SetVertexColor(1 - 0.38 * spirit, 0.83 - 0.01 * spirit, 0.37 + 0.63 * spirit, 0.5 + 0.4 * spirit)
-	for _, part in ipairs({ you.arrow, you.glow, you.light }) do Place(part, screenX, screenY) end
+	you.glow:SetVertexColor(1 - 0.38 * spirit, 0.83 - 0.01 * spirit, 0.37 + 0.63 * spirit, 0.95)
+	for _, part in ipairs({ you.dot, you.glow, you.light }) do Place(part, screenX, screenY) end
 	if not Journey.Dotted(s) then map:DrawEnd(s, x, y, Ink("ffd45e"), 3.9) end
 end
 
@@ -812,14 +827,15 @@ local function FillSlider()
 	for _, e in ipairs(film.ranked) do
 		for _, visit in ipairs(e.visits or { e }) do
 			local x = SliderX(visit.f)
-			if (visit.stops or visit.travel and visit.kind ~= "flight") and not TakeSpot(taken, x, 0, SLIDER_GAP, 1, visit) then
+			if (visit.stops or visit.kind == "level" or visit.travel and visit.kind ~= "flight") and not TakeSpot(taken, x, 0, SLIDER_GAP, 1, visit) then
 				local icon = bar.icons:Take()
 				icon.event = visit
 				FillSign(icon, visit)
-				icon:SetSize(15, 15)
-				icon.icon:SetSize(15, 15)
+				local size = visit.kind == "level" and 20 or 15 -- room for the number
+				icon:SetSize(size, size)
+				icon.icon:SetSize(size, size)
 				icon.round:SetSize(12, 12)
-				icon.face:SetSize(15, 15)
+				icon.face:SetSize(size, size)
 				icon:SetPoint("CENTER", bar, "LEFT", x, 19)
 			end
 		end
@@ -895,7 +911,8 @@ end
 local function RingLeave(l) Pop(l.x, l.y, l.land, Ink(INKS[l.kind]), nil, -1) end
 
 local function RingLevel(l)
-	if l.land then Pop(l.x, l.y, l.land, Ink(Look.GOLD), Color(Look.GOLD, "Level " .. l.level)) end
+	l.shownAt = journey.clock
+	Pop(l.x, l.y, l.land, Ink(Look.GOLD), Color(Look.GOLD, "Level " .. l.level))
 end
 
 local function Catch(f)
@@ -957,7 +974,7 @@ local function Draw(elapsed)
 	local current = Current(f, s)
 	journey.veiled = Near(journey.veiled, 0, 6, elapsed)
 	journey.veil:SetAlpha(journey.veiled)
-	DrawYou(x, y, s, current and f < current.f + film.hold)
+	DrawYou(x, y, s, current and f < current.f + film.hold, elapsed)
 	PlaceSigns(current)
 	DrawCard(current, elapsed)
 	NameZones(snap and 9 or elapsed)
@@ -1145,6 +1162,18 @@ local function RangeMenu(root)
 	end
 end
 
+-- Larger than the dots of the others, in the gold of your line, with a bright middle.
+local function YourDot(parent)
+	local dot = CreateFrame("Frame", nil, parent)
+	dot:SetSize(17, 17)
+	for i, part in ipairs({ { 17, 0.07, 0.04, 0.01 }, { 13, 1, 0.78, 0.25 }, { 7, 1, 0.97, 0.82 } }) do
+		local round = Picture(dot, "ARTWORK", "dot", part[1], i)
+		round:SetPoint("CENTER")
+		round:SetVertexColor(part[2], part[3], part[4])
+	end
+	return dot
+end
+
 local function BuildMap(page)
 	local box = CreateFrame("Frame", nil, page)
 	box:SetPoint("TOPLEFT")
@@ -1223,7 +1252,7 @@ local function BuildMap(page)
 	journey.ruler:Hide()
 	journey.pops = {}
 	journey.you = {
-		glow = Picture(map.over, "BORDER", "glow"), light = Picture(map.over, "ARTWORK", "glow", nil, 1), arrow = Picture(top, "ARTWORK", "arrow", 26),
+		glow = Picture(map.over, "BORDER", "glow"), light = Picture(map.over, "ARTWORK", "glow", nil, 1), dot = YourDot(top),
 		vessel = Picture(top, "ARTWORK", nil, 32),
 	}
 	journey.you.glow:SetBlendMode("ADD")

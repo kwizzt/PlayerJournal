@@ -24,7 +24,7 @@ local FAR = 0.22         -- at the end: in so many lines, for each map unit acro
 local BRIGHT, SPARSE, CROWDED = 0.75, 0.33, 0.2 -- what the oldest way has at the end, on a short journey, a long one and when lines fill the area; the newest has all
 local LONG = 70          -- lines that make a journey a long one
 local STUB = 24          -- pixels: a shorter piece between ways walked again is left out
-local MINE, THEIRS = 1200, 700 -- lines drawn at once, the newest first
+local MINE, THEIRS = 1400, 700 -- lines drawn at once, the newest first
 local MANY = 700         -- after so many new ones all are drawn anew, without those walked again
 local BRIEF = 700        -- of yours while the slider is dragged
 local CELL = 7           -- pixels: a way walked again this close to a newer one is not drawn twice
@@ -417,10 +417,7 @@ function Journey.CreateMap(parent, width, height)
 	local mineAt, theirsAt = 0, 0 -- the last lines drawn
 
 	-- How many lines you had walked at a moment, as seen from far away: the same for any zoom.
-	local function Lines(f)
-		local mine = film.mine[1]
-		return Find(mine.f, f, mine.n)
-	end
+	local function Lines(f) return Find(film.strides, f) end
 	local lines_ = 0 -- so many now
 
 	-- How much there is to see of what was at a moment, from 1 down to TRACE: less after some
@@ -453,7 +450,7 @@ function Journey.CreateMap(parent, width, height)
 		fresh = fresh * math.max(0, math.min(1, (p.most - (newest[p.set] - p.number)) / p.most * 3))
 		if p.id then fresh = fresh ^ (1 + 0.7 * map.lit) end -- at the end the old ways of others are fainter than yours
 		light = light * fresh * fresh * Mix(0.45, 1, math.min(1, map.zoom / 3)) -- from far off lines are close together
-		p.core:SetVertexColor(ink[1] * dark, ink[2] * dark, ink[3] * dark, (p.flight and 0.55 or 1) * fresh)
+		p.core:SetVertexColor(ink[1] * dark, ink[2] * dark, ink[3] * dark, (p.flight and 0.55 or p.gap and 0.75 or 1) * fresh)
 		-- What you can see through must not lie over the next piece.
 		if fresh < 0.8 and not p.cut then
 			p.cut = true
@@ -473,11 +470,12 @@ function Journey.CreateMap(parent, width, height)
 
 	local function AddPiece(set, i, ink, size, glowing, number, most)
 		local s = set.from[i]
-		local p = { id = s.id, at = Lines(set.f[i]), set = set, number = number, most = most, f = set.f[i], ink = ink, flight = s.kind == "f", x1 = set.x1[i], y1 = set.y1[i], x2 = set.x2[i], y2 = set.y2[i] }
-		p.size = p.flight and 1.4 or size
+		local p = { id = s.id, at = Lines(set.f[i]), set = set, number = number, most = most, f = set.f[i], ink = ink, flight = s.kind == "f", gap = s.kind == "b", x1 = set.x1[i], y1 = set.y1[i], x2 = set.x2[i], y2 = set.y2[i] }
+		p.size = p.flight and 1.4 or p.gap and 2.2 or size
 		p.core = cores:Take()
-		if not p.flight then p.edge = edges:Take() end
-		if glowing and not p.flight and (now - p.f < YOUNG or map.lit > 0) then p.glow, p.hot = glows:Take(), hots:Take() end
+		local thin = p.flight or p.gap
+		if not thin then p.edge = edges:Take() end
+		if glowing and not thin and (now - p.f < YOUNG or map.lit > 0) then p.glow, p.hot = glows:Take(), hots:Take() end
 		pieces[#pieces + 1] = p
 		return p
 	end
@@ -776,7 +774,7 @@ function Journey.CreateMap(parent, width, height)
 			for i = Find(s.at, t, s.n), 1, -1 do
 				local toX, toY = s.x[i], s.y[i]
 				local dx, dy = toX - x, toY - y
-				if (dx * dx + dy * dy) * self.zoom * self.zoom > 64 or i == 1 then
+				if (dx * dx + dy * dy) * self.zoom * self.zoom > 16 or i == 1 then
 					if not Walked(walks, x, y, toX, toY) then
 						local light = Mix(0.18, 1, math.exp(-pointed.used / 40))
 						local line, glow = pointed:Take(), pointedGlow:Take()

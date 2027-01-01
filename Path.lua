@@ -10,17 +10,19 @@
 local _, ns = ...
 local Plain = ns.Plain
 
-local EVERY = 2       -- seconds between two looks
+local EVERY = 1       -- seconds between two looks
+local EVERY_RAID = 2  -- and at the others in a raid, which can be 39
 local OFF = 6         -- yards a point left out may be off
 local OFF_PARTY = 12  -- the same for the others, who are mostly where you are
 local OFF_RAID = 25   -- and in a raid, which can be 39 others
-local MOST = 40       -- looks between two kept points, so that comparing them stays quick
+local MOST = 80       -- seconds between two kept points, so that comparing the looks stays quick
 local LONG = 200      -- points in one stretch; a longer one goes on in the next
 local LOST = 30       -- seconds without a position that end a stretch
 local HOME = { [8690] = true, [556] = true } -- Hearthstone and Astral Recall
 local TELEPORT, PORTAL = 3561, 10059 -- to Stormwind; all others are named alike
 local MOUNTED = 14    -- yards a second, when the game does not tell your speed
-local SLIP = 12       -- yards you may be further than your speed explains
+local SLIP = 12       -- yards you may be further than your speed explains, in RIDE seconds
+local RIDE = 2        -- a slow boat is not told from walking in less
 local ABOARD = 100    -- yards around you in which the others are on your boat
 
 -- The letters of README.txt in words, for /pj status and the debug panel.
@@ -54,16 +56,20 @@ end
 
 -- Whether something carries you: a boat or a zeppelin. You are faster then than you move.
 -- The game has no function for it.
-local carried, swift, speedBefore = false, false, 0
+local carried, swift = false, false
+local from -- where you were RIDE seconds ago: { x, y, time, continent, your highest speed since }
 local function UpdateCarried(r, continent, x, y, now)
 	local speed = Plain(GetUnitSpeed("player")) or MOUNTED
-	local fastest = math.max(speed, speedBefore)
-	speedBefore = speed
 	-- After a loading screen you are where you were before it, on the boat or not.
-	if not r or r.continent ~= continent then return end
-	local last = r.between[#r.between] or r.kept
-	local dx, dy, reach = x - last[1], y - last[2], fastest * (now - last[3]) + SLIP
+	if not r or not from or from[4] ~= continent then
+		from = { x, y, now, continent, speed }
+		return
+	end
+	from[5] = math.max(from[5], speed)
+	if now - from[3] < RIDE - 0.1 then return end -- the clock of the game is not exact
+	local dx, dy, reach = x - from[1], y - from[2], from[5] * (now - from[3]) + SLIP
 	local fast = not Plain(UnitOnTaxi("player")) and dx * dx + dy * dy > reach * reach
+	from = { x, y, now, continent, speed }
 	-- Once can be a leap.
 	local was = carried
 	carried, swift = fast and swift, fast
@@ -142,7 +148,7 @@ local function Add(r, x, y, now)
 		last[3] = now -- still standing there
 		return
 	end
-	if n >= MOST or not Straight(r, x, y, now) then Keep(r, last) end
+	if last and now - r.kept[3] > MOST or not Straight(r, x, y, now) then Keep(r, last) end
 	table.insert(r.between, { x, y, now })
 end
 
@@ -167,10 +173,26 @@ local function Moved(how)
 	ns.Debug("Travel", "A leap or a loading screen, saved as %s (%s), last spell %s", how, HOW[how], lastSpell or "none")
 end
 
+-- For /pj status: how often the game was asked for the place of someone in your group and
+-- told it, in your fights and outside of them, and how often they stood and then leapt
+-- further than anyone can go, so that it must have been late.
+ns.placesTold = { calm = { asked = 0, told = 0, late = 0 }, fight = { asked = 0, told = 0, late = 0 } }
+local function Count(r, continent, x, y, now)
+	local places = ns.placesTold[InCombatLockdown() and "fight" or "calm"]
+	places.asked = places.asked + 1
+	if not continent then return end
+	places.told = places.told + 1
+	if not r then return end
+	local last, before = Latest(r), r.between[#r.between - 1] or r.kept
+	local reach = 1.5 * MOUNTED * (now - last[3])
+	if last[1] == before[1] and last[2] == before[2] and (x - last[1]) ^ 2 + (y - last[2]) ^ 2 > reach * reach then places.late = places.late + 1 end
+end
+
 local function Look(owner, unit, mine)
 	local continent, x, y = WhereIs(unit)
-	if not continent then return end
 	local now, r = GetTime(), recorders[owner]
+	if not mine then Count(r, continent, x, y, now) end
+	if not continent then return end
 	local aboard
 	if mine then
 		UpdateCarried(r, continent, x, y, now)
@@ -200,6 +222,8 @@ end
 
 -- When to look ------------------------------------------------------------------------
 
+local othersAt = -math.huge -- when it was last asked
+
 local function LookAround()
 	local now = GetTime()
 	for _, r in pairs(recorders) do
@@ -210,6 +234,8 @@ local function LookAround()
 	end
 	if not ns.db.settings.paths or IsInInstance() then return end
 	Look("c" .. ns.charId, "player", true)
+	if IsInRaid() and now - othersAt < EVERY_RAID - 0.1 then return end
+	othersAt = now
 	for unit in ns.GroupUnits() do
 		local id = ns.FindPlayer(nil, Plain(UnitGUID(unit)))
 		if id then Look("p" .. id, unit) end
