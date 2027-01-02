@@ -1,7 +1,7 @@
 -- Shared helpers: events, "secret value" guards, names, group members and text.
 local _, ns = ...
 
-ns.VERSION = "0.12.1-test1"
+ns.VERSION = "0.12.1"
 
 -- The game hides some values from addons ("secret values"). Reading, comparing
 -- or saving one raises an error, so every outside value goes through here first.
