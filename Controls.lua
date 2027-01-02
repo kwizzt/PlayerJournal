@@ -188,6 +188,16 @@ function ns.CreateMessageBox(parent, width, changed)
 	return box
 end
 
+-- The button beside a message you wrote. `test` returns the line for your chat, which nobody else gets.
+function ns.CreateTestButton(parent, test)
+	local b = Look.Button(parent, 60, 24, "Test", function() ns.Print(test()) end)
+	Look.Tip(b, "Shows the message in your chat. Only you see it, and nothing is sent.")
+	return b
+end
+
+-- What such a button shows for a finished message.
+function ns.TestLine(line) return "Test, not sent: " .. line end
+
 -- A row at the top of a group that turns something on or off. Its `box` shows the state.
 function ns.CreateSwitch(group, label, text)
 	local switch = CreateFrame("Button", nil, group)

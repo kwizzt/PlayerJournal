@@ -63,10 +63,31 @@ function ns.SortThankYou()
 	end)
 end
 
--- A line that asks for nothing or says nothing is not finished, and fits nobody.
-local function Fits(line, p)
-	return Rank(line) > 0 and strtrim(line.text) ~= "" and (not line.class or line.class == p.class)
-		and (not line.race or line.race == p.raceKey) and (not line.gender or line.gender == p.gender)
+-- Whether a line is for someone like them.
+function ns.IsLineFor(line, p)
+	return (not line.class or line.class == p.class) and (not line.race or line.race == p.raceKey)
+		and (not line.gender or line.gender == p.gender)
+end
+
+-- Why a line is not finished and never sent, or nil.
+function ns.LineLacks(line)
+	if Rank(line) == 0 then return "Choose a class, race or gender first. Until then this line is not used." end
+	if strtrim(line.text) == "" then return "This line has no message yet, so it is not used." end
+end
+
+local function Fits(line, p) return not ns.LineLacks(line) and ns.IsLineFor(line, p) end
+
+-- The message with their name in it, or nil if there is none.
+function ns.FillThankYou(text, p)
+	text = strtrim(text):gsub("{[Nn][Aa][Mm][Ee]}", function() return p.name:match("^%S+") end)
+	return text ~= "" and text or nil
+end
+
+-- A message to someone as you would see it in chat; without one, the game's emote.
+function ns.InChat(message, how, name)
+	if not message then return Color(ns.THANK_BY.emote.color, "You thank " .. name:match("^%S+") .. ".") end
+	local start = how == "whisper" and "To [" .. name .. "]: " or how == "say" and "[" .. ns.me .. "] says: " or ns.me .. " "
+	return Color(ns.THANK_BY[how].color, start .. message)
 end
 
 -- What you send, as a line for Options.
@@ -88,8 +109,7 @@ function ns.ThankYouFor(p)
 			if not from then text, from = line.text, line end
 		end
 	end
-	text = strtrim(text):gsub("{[Nn][Aa][Mm][Ee]}", function() return p.name:match("^%S+") end)
-	return text ~= "" and text or nil, from, fitting
+	return ns.FillThankYou(text, p), from, fitting
 end
 
 -- The emote --------------------------------------------------------------------

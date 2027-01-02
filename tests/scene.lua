@@ -126,7 +126,13 @@ local function Times(n) TIP = nil
  if n == 48 or n == 49 then p.note = "Good tank, knows Deadmines well." p.answered, p.unanswered, p.water = 3, 1, 40 return Tooltip(1) end
  if n == 50 then NS.DeletePlayer(who) See(1) NS.db.players[id("Roland Ironvale")].first = W.now - 86400 * 20 NS.db.players[id("Roland Ironvale")].prev = W.now - 7200 NS.db.players[id("Roland Ironvale")].prevPlace = 1 return Tooltip(1) end
  NS.OpenPerson(who) Advance(1) if n == 46 then local c = NS.ui.firstCard c.__scripts.OnEnter(c) TIP = {c, GameTooltip.lines} end end
+-- What the test buttons write in chat (56): a whisper to a mage, a thank-you for everyone and one for a mage.
+local function TestButtons() local L, first = NS.Look, #W.prints local function Press(b) b.__scripts.OnClick(b) end
+ ThankYou(44) local page = NS.ui.options.thankYou Press(page.message.test) Press(page.lines.list.__rows[3].test) NS.OpenAskOptions() Press(NS.ui.options.ask.askWords.test)
+ local p = CreateFrame("Frame", nil, UIParent) PICTURE = p p:SetPoint("TOPLEFT", 20, -20) p:SetSize(820, 84) L.Fill(p, "000000", 0.6)
+ for i = 1, #W.prints - first do Label(p, "GameFontHighlight", W.prints[first + i], 10, 10 + (i - 1) * 22) end end
 function Scene(n)
+ if n == 56 then return TestButtons() end
  if n >= 51 then return Options(n) end if n >= 46 then return Times(n) end
  if n >= 43 then return ThankYou(n) end
  if n >= 35 then return Backup(n) end

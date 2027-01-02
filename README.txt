@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.12.1, for World of Warcraft: Forever
+PLAYER JOURNAL 0.12.2-test1, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -182,7 +182,7 @@ ASKING A MAGE FOR WATER AND FOOD
   and a box asks instead: your target, or else the mage in your group who gave you most.
   How much you want to have and what you whisper is under Options, Mages. "Change" in the
   box and "Amounts and words" in the button's menu take you there. It also has the switch
-  for the button.
+  for the button. "Test" beside your words shows the whisper in your chat. Only you see it.
   Where the game stops addons from sending messages, as in boss fights, a click writes the
   whisper in your chat box and you press Enter.
 
@@ -191,6 +191,8 @@ YOUR THANK-YOU
   sends. Write a message, and everyone you thank gets it as a whisper, or with say or as
   an emote if you choose that. {name} becomes their first name. Without a message the
   button uses the game's /thank emote. The box shows the message before you click.
+  "Test" beside a message shows it in your chat with a name filled in. Only you see it,
+  and nothing is sent.
   "Different messages by class, race or gender" is off until you turn it on. Each line
   has a class, a race and a gender, or any, and a message. If several fit someone, the
   highest is sent. The list sorts itself: a line that asks for more stands higher, then

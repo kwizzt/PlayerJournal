@@ -16,6 +16,8 @@ local function CreatePart(body, title)
 	return part
 end
 
+local NOTHING = "Nothing is asked for, because the amount is 0."
+
 -- A gray text below the rest, which starts `y` below the top. It decides the height.
 local function AddNote(part, y, width, text)
 	local note = Look.Text(part, "GameFontHighlight", true)
@@ -69,7 +71,7 @@ end
 
 function ns.CreateAskWords(page, body, width)
 	local part = CreatePart(body, "What you whisper")
-	part.box = ns.CreateMessageBox(part, width - 2 * EDGE - 276, function(text)
+	part.box = ns.CreateMessageBox(part, width - 2 * EDGE - 344, function(text)
 		ns.db.askText = text ~= ns.ASK_TEXT and text or ""
 		ns.AskChanged()
 	end)
@@ -80,8 +82,14 @@ function ns.CreateAskWords(page, body, width)
 			part.box:SetFocus()
 			part.box:Insert(add[2])
 		end)
-		b:SetPoint("TOPRIGHT", -EDGE - (i - 1) * 138, -34)
+		b:SetPoint("TOPRIGHT", -EDGE - 68 - (i - 1) * 138, -34)
 	end
+	part.test = ns.CreateTestButton(part, function()
+		local mage = ns.AskExample()
+		local message = ns.AskPreview(mage)
+		return message and ns.TestLine(ns.InChat(message, "whisper", mage.name)) or NOTHING
+	end)
+	part.test:SetPoint("TOPRIGHT", -EDGE, -34)
 	AddNote(part, 68, width, "{name} becomes their first name, {what} what you are short of, such as \"2 stacks of water and 1 stack of food\". Clear it to get the usual words back.")
 
 	function part:Refresh()
@@ -102,8 +110,7 @@ function ns.CreateAskExample(_, body, width)
 	function part:Refresh()
 		local mage = ns.AskExample()
 		local message, have, enough = ns.AskPreview(mage)
-		self.text:SetText(message and Color(ns.THANK_BY.whisper.color, "To [" .. mage.name .. "]: " .. message)
-			or Color(Look.GRAY, "Nothing is asked for, because the amount is 0."))
+		self.text:SetText(message and ns.InChat(message, "whisper", mage.name) or Color(Look.GRAY, NOTHING))
 		self.about:SetText(Color(Look.GRAY, have .. (enough and message and ", which is enough. This asks for the full amount." or ".")))
 	end
 	function part:Place() return 32 + math.ceil(self.text:GetStringHeight()) + 9 end

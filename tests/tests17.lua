@@ -63,6 +63,12 @@ Row(1).box:SetText("Mage!") Choose(Row(1).menus[1], "Mage") eq(own.lines[1].clas
 Click(page.lines.add) Row(2).box:SetText("Small one") Choose(Row(2).menus[2], "Undead") eq(own.lines[2].race, "Scourge", "the game's name") Choose(Row(2).menus[2], "Gnome") has(page.example.text:GetText(), "Small one", "fits") eq(Row(2).fill:IsShown(), true, "lit") eq(Row(1).fill:IsShown(), false, "only that one")
 Choose(Row(2).menus[3], "Female") eq(own.lines[1].text, "Small one", "moves up") eq(Row(1).box:GetText(), "Small one", "on the page too") Choose(Row(1).menus[3], "Any gender") eq(own.lines[2].text, "Small one", "and down")
 for _, label in ipairs({"Warrior", "Paladin", "Priest", "Shaman", "Druid", "Rogue", "Mage", "Warlock", "Hunter"}) do Pick(Row(1).menus[1], label) n = n + 1 end
+-- The test buttons: in your chat only.
+local sent = #W.sent local function Test(b) Click(b) return (W.prints[#W.prints]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+has(Test(page.message.test), "Test, not sent: To [Anna Lake]: Hi Anna", "the one for everyone, though a line fits her") Click(page.message.ways.say) has(Test(page.message.test), "[Hero Bright] says: Hi Anna", "said") Click(page.message.ways.whisper)
+own.text = " " has(Test(page.message.test), "You thank Anna.", "without a message") own.text = "Hi {name}"
+has(Test(Row(2).test), "To [Anna Lake]: Small one", "a line") has(Test(Row(1).test), "To [Anna Lake]: Mage!", "no mage has helped yet") P(BRAM).buffs = 1 has(Test(Row(1).test), "To [Bram Oak]: Mage!", "someone it is for") P(BRAM).buffs = nil
+Row(2).box:SetText(" ") has(Test(Row(2).test), "no message yet", "no text") Row(2).box:SetText("Small one") Click(page.lines.add) has(Test(Row(3).test), "Choose a class", "nothing chosen") Click(Row(3).remove) eq(#W.sent, sent, "nothing is sent")
 Click(Row(1).remove) eq(#own.lines, 1, "removed") eq(own.lines[1].text, "Small one", "the right one") for _ = 1, 20 do Click(page.lines.add) end eq(page.lines.list.__h, 6 * 31, "a long list scrolls") eq(page.lines.list.__scrolled, 21, "to the new line")
 Click(page.back) eq(o.main:IsShown(), true, "back") eq(page:IsShown(), false, "closed") Click(o.rows.thanks.button) Click(ui.gear) Click(ui.gear) eq(o.main:IsShown(), true, "the gear opens the options") Click(o.rows.thanks.button) Click(ui.frame.Tabs[2]) eq(o:IsShown(), false, "a tab leaves it")
 for id in pairs(NS.db.players) do NS.db.players[id].buffs = nil end Click(ui.gear) Click(o.rows.thanks.button) has(page.example.about:GetText(), "Female Gnome Priest", "an example for who never was buffed")

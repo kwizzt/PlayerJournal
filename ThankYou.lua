@@ -50,11 +50,17 @@ local function Describe(p)
 	return #words > 0 and table.concat(words, " ") or "Class, race and gender not known yet"
 end
 
--- The line as you would see it in chat.
-local function InChat(message, how, p)
-	if not message then return Color(ns.THANK_BY.emote.color, "You thank " .. p.name:match("^%S+") .. ".") end
-	local start = how == "whisper" and "To [" .. p.name .. "]: " or how == "say" and "[" .. ns.me .. "] says: " or ns.me .. " "
-	return Color(ns.THANK_BY[how].color, start .. message)
+-- Someone a line is for, to test it on: the one on the page, the last to help you, or made up.
+local function SomeoneFor(line, person)
+	if ns.IsLineFor(line, person) then return person end
+	for _, p in ipairs(Helpers()) do
+		if ns.IsLineFor(line, p) then return p end
+	end
+	return EXAMPLE
+end
+
+local function TestLine(text, p)
+	return ns.TestLine(ns.InChat(ns.FillThankYou(text, p), ns.db.thankYou.how, p.name))
 end
 
 local function FitText(from, fitting)
@@ -67,7 +73,7 @@ local function BuildMessage(page)
 	group:SetPoint("TOPLEFT", 0, -TOP)
 	group:SetHeight(130)
 	group.title = ns.AddText(group, "GameFontNormal", 12, 11)
-	group.box = ns.CreateMessageBox(group, 742, function(text)
+	group.box = ns.CreateMessageBox(group, 674, function(text)
 		ns.db.thankYou.text = text
 		page:ShowExample()
 	end)
@@ -76,7 +82,9 @@ local function BuildMessage(page)
 		group.box:SetFocus()
 		group.box:Insert("{name}")
 	end)
-	group.name:SetPoint("TOPRIGHT", -12, -34)
+	group.name:SetPoint("TOPRIGHT", -80, -34)
+	group.test = ns.CreateTestButton(group, function() return TestLine(ns.db.thankYou.text, page.person) end)
+	group.test:SetPoint("TOPRIGHT", -12, -34)
 	ns.AddText(group, "GameFontHighlightSmall", 12, 65):SetText(Color(Look.GRAY,
 		"{name} becomes their first name. Leave the message empty to send the game's own /thank emote."))
 	ns.AddText(group, "GameFontHighlight", 12, 99):SetText("Send it as")
@@ -110,12 +118,16 @@ local function BuildLine(page, row)
 		return menu
 	end
 	row.menus = { Menu(11, "class", "Any class", Classes()), Menu(127, "race", "Any race", RACES), Menu(243, "gender", "Any gender", GENDERS) }
-	row.box = ns.CreateMessageBox(row, 490, function(text)
+	row.box = ns.CreateMessageBox(row, 422, function(text)
 		if not row.data then return end
 		row.data.text = text
 		page:ShowExample()
 	end)
 	row.box:SetPoint("LEFT", 366, 0)
+	row.test = ns.CreateTestButton(row, function()
+		return ns.LineLacks(row.data) or TestLine(row.data.text, SomeoneFor(row.data, page.person))
+	end)
+	row.test:SetPoint("RIGHT", -43, 0)
 	row.remove = Look.Button(row, 24, 24, "x", function()
 		tDeleteItem(ns.db.thankYou.lines, row.data)
 		page:Refresh()
@@ -205,7 +217,7 @@ function ns.BuildThankYou(page, goBack)
 		if not p then return end -- while the page is first filled
 		local message, from, fitting = ns.ThankYouFor(p)
 		self.from = from
-		example.text:SetText(InChat(message, own.how, p))
+		example.text:SetText(ns.InChat(message, own.how, p.name))
 		example.about:SetText(Color(Look.GRAY, Describe(p) .. ". " .. FitText(from, fitting)))
 		self.lines.list:ForEachFrame(function(row) Look.PaintRow(row, nil, nil, row.data == from) end)
 	end
