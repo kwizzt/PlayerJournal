@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.12.0, for World of Warcraft: Forever
+PLAYER JOURNAL 0.12.1-test1, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -172,7 +172,7 @@ WATER AND FOOD FROM MAGES
 
 ASKING A MAGE FOR WATER AND FOOD
   Target a mage and a round button appears beside the target. Point at it to read the
-  whisper, click to send it. It asks for what your bags are short of, in full stacks of 20.
+  whisper, click to send it. It asks for the stacks your bags are short of.
   Right-click it for water only, food only or both, and drag it to move it. Each of your
   characters has its own choice. Warriors and rogues start with food only.
   The button stays away while you fight or are dead, when your bags hold enough, if you are
@@ -347,7 +347,8 @@ SAVED DATA (for a later backup, sync or website tool)
     runs[id]      kind (dungeon raid bg arena scenario group), name, diff, start,
                   stop, players, foes (player ids), bosses, result, char
     chars[id]     your own characters: name, guid, askMode (water, food, both),
-                  askWater, askFood = amounts, when you changed them
+                  askWaterStacks, askFoodStacks = how many stacks, when you
+                  changed them (askWater, askFood before 0.12.1, in items)
     labels[n]     your labels
     bnet[id]      the Battle.net friend a player belongs to
     longBuffs     { [spell id] = true } for buffs of five minutes or more

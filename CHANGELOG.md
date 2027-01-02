@@ -1,5 +1,10 @@
 # Player Journal
 
+## 0.12.1
+
+- You now ask mages for water and food in stacks: "2 stacks of water and 1 stack of food" instead of "40 water and 20 food". Set how many under Options, Mages. Amounts you had set are changed to stacks, so 40 becomes 2, and a part of a stack counts as a whole one.
+- If you wrote your own whisper, look at the example on that page to see whether your words still fit.
+
 ## 0.12.0
 
 ### Options page

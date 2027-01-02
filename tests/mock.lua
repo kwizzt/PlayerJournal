@@ -144,7 +144,7 @@ DUEL_WINNER_RETREAT = "%2$s has fled from %1$s in a duel"
 INSTANCE_RESET_SUCCESS = "%s has been reset."
 LOOT_ITEM = "%s receives loot: %s." LOOT_ITEM_MULTIPLE = "%s receives loot: %sx%d."
 LOOT_ITEM_SELF = "You receive loot: %s." LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %sx%d."
-C_Item = {GetItemQualityByID = function(l) return W.quality end}
+C_Item = {GetItemMaxStackSizeByID = function(i) assert(i:find("^item:%d+$")) return W.stackSize end, GetItemQualityByID = function(l) return W.quality end}
 ERR_TRADE_COMPLETE = "Trade complete."
 LE_PARTY_CATEGORY_HOME, LE_PARTY_CATEGORY_INSTANCE = 1, 2
 RegionalUniqueNamesEnabled = function() return true end

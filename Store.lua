@@ -198,6 +198,15 @@ local function CountPastConjured()
 	Read(table.concat(db.tail, "\n"))
 end
 
+-- Up to 0.12.0 a character asked mages for a number of items, in full stacks of 20.
+function ns.AskInStacks(chars)
+	for _, c in pairs(chars) do
+		if c.askWater then c.askWaterStacks = math.ceil(c.askWater / 20) end
+		if c.askFood then c.askFoodStacks = math.ceil(c.askFood / 20) end
+		c.askWater, c.askFood = nil, nil
+	end
+end
+
 local function LoadStore()
 	local isNew = PlayerJournalDB == nil
 	PlayerJournalDB = ns.UndoneImport(PlayerJournalDB) or PlayerJournalDB or {}
@@ -214,6 +223,7 @@ local function LoadStore()
 	db.labels = db.labels or { "crafter", "good healer", "good tank", "ninja looter" }
 	if from < 3 then CountAll() elseif from < 5 then CountPastConjured() end
 	if from < 4 then CountPastMeetings() end
+	ns.AskInStacks(db.chars)
 	db.schema = DEFAULTS.schema
 	for id, p in pairs(db.players) do
 		-- Of two characters who had the same name, the one seen last has it now.

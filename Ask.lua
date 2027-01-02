@@ -4,13 +4,14 @@ local _, ns = ...
 local Plain, Look = ns.Plain, ns.Look
 local Color = Look.Color
 
-local STACK = 20         -- what a mage conjures is asked for in full stacks
+local STACK = 20         -- how many make a stack, until the game tells
 local AGAIN = 5 * 60     -- seconds before the button offers the same mage again
 local DONE_FOR = 3       -- seconds the button shows that the whisper is sent
 local BELOW = 10         -- levels below yours from which their water is too weak for you
 local MADE_FROM = { water = 4, food = 6 } -- the level a mage learns to conjure it at
-local AMOUNT = { water = "askWater", food = "askFood" } -- the field of a character, when changed
-local USUAL = { water = 40, food = 20 }
+local ITEM = { water = "item:5350", food = "item:5349" } -- the first kind a mage learns, to ask the game for its stack size
+local STACKS = { water = "askWaterStacks", food = "askFoodStacks" } -- the field of a character, when changed
+local USUAL = { water = 2, food = 1 }
 local NO_MANA = { WARRIOR = true, ROGUE = true }
 
 ns.ASK_TEXT = "Hi {name}! Could I get {what} when you have a moment?"
@@ -20,9 +21,9 @@ ns.ASK_MODES = { { key = "water", label = "Water only" }, { key = "food", label 
 
 local function MyClass() return (select(2, UnitClass("player"))) end
 
--- Each of your characters has its own mode and amounts.
+-- Each of your characters has its own mode and amounts, which are in stacks.
 function ns.AskMode() return ns.char.askMode or NO_MANA[MyClass()] and "food" or "both" end
-function ns.AskAmount(what) return ns.char[AMOUNT[what]] or USUAL[what] end
+function ns.AskAmount(what) return ns.char[STACKS[what]] or USUAL[what] end
 
 local function Includes(what)
 	local mode = ns.AskMode()
@@ -49,13 +50,15 @@ local function InBags()
 	return have
 end
 
--- How much to ask a mage of this level for, or nil for nothing. With `full` it is as if
+local function StackSize(what) return Plain(C_Item.GetItemMaxStackSizeByID(ITEM[what])) or STACK end
+
+-- How many stacks to ask a mage of this level for, or nil for nothing. With `full` it is as if
 -- your bags were empty.
 local function Wanted(have, level, full)
 	local out = {}
 	for what, from in pairs(MADE_FROM) do
-		local short = ns.AskAmount(what) - (full and 0 or have[what])
-		if Includes(what) and short > 0 and (level or from) >= from then out[what] = math.ceil(short / STACK) * STACK end
+		local short = math.ceil(ns.AskAmount(what) - (full and 0 or have[what] / StackSize(what)))
+		if Includes(what) and short > 0 and (level or from) >= from then out[what] = short end
 	end
 	return next(out) and out or nil
 end
@@ -69,10 +72,19 @@ local function HaveText(have)
 	return "You have " .. table.concat(out, " and ")
 end
 
+-- "2 stacks of water and 1 stack of food"
+local function StacksText(wanted)
+	local out = {}
+	for _, what in ipairs({ "water", "food" }) do
+		if wanted[what] then out[#out + 1] = wanted[what] .. (wanted[what] == 1 and " stack of " or " stacks of ") .. what end
+	end
+	return table.concat(out, " and ")
+end
+
 local function Message(name, wanted)
 	local text = strtrim(ns.db.askText)
 	if text == "" then text = ns.ASK_TEXT end
-	local values = { name = name:match("^%S+"), what = ns.AmountsText(wanted) }
+	local values = { name = name:match("^%S+"), what = StacksText(wanted) }
 	return (text:gsub("{(%a+)}", function(word) return values[word:lower()] end))
 end
 
@@ -207,7 +219,7 @@ function ns.SetAskMode(mode)
 end
 
 function ns.SetAskAmount(what, amount)
-	ns.char[AMOUNT[what]] = amount
+	ns.char[STACKS[what]] = amount
 	ns.AskChanged()
 end
 

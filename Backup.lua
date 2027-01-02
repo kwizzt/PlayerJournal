@@ -214,7 +214,8 @@ local RUN = {
 	start = Is.number, stop = Is.number, result = Is.result,
 }
 local PLACE = { zone = Is.name, sub = Is.name, map = Is.number }
-local CHARACTER = { name = Is.name, guid = Is.guid, askMode = Is.askMode, askWater = Is.amount, askFood = Is.amount }
+local CHARACTER = { name = Is.name, guid = Is.guid, askMode = Is.askMode, askWaterStacks = Is.amount, askFoodStacks = Is.amount,
+	askWater = Is.amount, askFood = Is.amount } -- of older backups
 local MAIL = { p = Is.sender, s = Is.text, h = Is.number, x = Is.number, r = Is.text, b = Is.yes }
 
 local function Fields(from, spec)
@@ -304,6 +305,7 @@ local function Check(data)
 		labels = List(db.labels, Is.label), settings = CheckSettings(db.settings), thankYou = CheckThankYou(db.thankYou),
 		askText = Is.name(db.askText) or "", bnet = {}, longBuffs = {},
 	}
+	ns.AskInStacks(out.chars)
 	for _, p in pairs(out.players) do
 		if not p.ganks then p.ganker = nil end
 		if not (p.gapMin and p.gapMax) then p.gapMin, p.gapMax = nil, nil end
@@ -458,7 +460,7 @@ local function AddCharacters(backup, map)
 		for i, mine in ipairs(chars) do
 			if mine.guid == c.guid then
 				map.chars[id] = i
-				for _, field in ipairs({ "askMode", "askWater", "askFood" }) do mine[field] = mine[field] or c[field] end
+				for _, field in ipairs({ "askMode", "askWaterStacks", "askFoodStacks" }) do mine[field] = mine[field] or c[field] end
 			end
 		end
 		if not map.chars[id] then

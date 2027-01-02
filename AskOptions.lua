@@ -37,14 +37,15 @@ function ns.CreateAskAmounts(page, body, width)
 	end
 	part.boxes = {}
 	for i, what in ipairs({ "water", "food" }) do
-		local x = 370 + (i - 1) * 140
+		local x = 366 + (i - 1) * 178
 		ns.AddText(part, "GameFontHighlight", x, 41):SetText(ns.Capital(what))
 		local box = CreateFrame("EditBox", nil, part, "InputBoxTemplate")
-		box:SetSize(50, 24)
-		box:SetPoint("TOPLEFT", x + 55, -35)
+		box:SetSize(36, 24)
+		box:SetPoint("TOPLEFT", x + 50, -35)
+		box.unit = ns.AddText(part, "GameFontHighlight", x + 95, 41)
 		box:SetAutoFocus(false)
 		box:SetNumeric(true)
-		box:SetMaxLetters(3)
+		box:SetMaxLetters(2)
 		box:SetScript("OnEnterPressed", box.ClearFocus)
 		box:HookScript("OnTextChanged", function(self, typed)
 			local amount = tonumber(self:GetText()) or 0
@@ -53,13 +54,14 @@ function ns.CreateAskAmounts(page, body, width)
 		box:HookScript("OnEditFocusLost", function() page:Refresh() end)
 		part.boxes[what] = box
 	end
-	AddNote(part, 70, width, "With less than this in your bags, you ask for the rest in full stacks of 20. 0 never asks.")
+	AddNote(part, 70, width, "With fewer stacks than this in your bags, you ask for the ones you are short of. 0 never asks.")
 
 	function part:Refresh()
 		for key, b in pairs(self.modes) do b:SetOn(ns.AskMode() == key) end
 		for what, box in pairs(self.boxes) do
 			-- While you type, an empty box stays empty.
 			if not box:HasFocus() then box:SetText(tostring(ns.AskAmount(what))) end
+			box.unit:SetText(ns.AskAmount(what) == 1 and "stack" or "stacks")
 		end
 	end
 	return part
@@ -80,7 +82,7 @@ function ns.CreateAskWords(page, body, width)
 		end)
 		b:SetPoint("TOPRIGHT", -EDGE - (i - 1) * 138, -34)
 	end
-	AddNote(part, 68, width, "{name} becomes their first name, {what} what you are short of, such as \"40 water and 20 food\". Clear it to get the usual words back.")
+	AddNote(part, 68, width, "{name} becomes their first name, {what} what you are short of, such as \"2 stacks of water and 1 stack of food\". Clear it to get the usual words back.")
 
 	function part:Refresh()
 		local own, box = ns.db.askText, self.box
