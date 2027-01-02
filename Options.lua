@@ -17,7 +17,8 @@ local DIM = "8f887a"
 -- What is in a section, from top to bottom. An option has a `key` in the settings. `needs` is
 -- the option that it does nothing without; `off` replaces its `text` while that one is off.
 -- `set` turns it on or off where more has to happen. `button` is for what else there is to
--- choose, and `open` shows that; `now` returns what is chosen there.
+-- choose, and `open` does that; `now` returns what is chosen, or nil when there is no need for
+-- the button.
 local NO_WORDS = "Needs \"What people say\", which is off."
 local RULE = { kind = "rule" }
 local SECTIONS = {
@@ -57,20 +58,25 @@ local SECTIONS = {
 		{ key = "notices", label = "When you meet someone again", text = "A line in chat when they join your group or whisper you." },
 		{ key = "hello", label = "Hello lines for your guild", text = "A line in chat when someone you know joins, or a friend or favorite logs in. At most one a day for each person." },
 		{ key = "recap", label = "Pop-up after a run", text = "Offers to show who was there in a dungeon, raid or PvP match." },
-	},
-	{
-		name = "Favors", title = "Thanks, water and food",
 		{ key = "thanks", label = "Offer to say thanks", text = "A pop-up with a button that thanks a mage for water or food, or a stranger who revives you or gives you a long buff. Strangers get a profile.",
 			now = function() return ns.ThankYouText() end,
 			button = "Your message", open = function() ui.options:ShowPart(ui.options.thankYou) end },
-		RULE,
+	},
+	{
+		name = "Mages", title = "Water and food from mages",
 		{ key = "askButton", label = "A button beside a mage you target", text = "Shows when your bags are short of what you ask for. Without it: right-click a mage, /pj water, or a key you choose.",
-			now = function() return ns.AskText() end,
-			button = "Amounts and words", open = function() ui.options:ShowPart(ui.options.ask) end,
+			now = function() return ns.db.askPlace and "You moved the button." end,
+			button = "Put it back beside the target", open = function() ns.ResetAskPlace() end,
 			set = function()
 				ns.db.settings.askButton = not ns.db.settings.askButton
 				ns.AskChanged()
 			end },
+		RULE,
+		{ kind = "askAmounts" },
+		RULE,
+		{ kind = "askWords" },
+		RULE,
+		{ kind = "askExample" },
 	},
 	{
 		name = "Journal", title = "The journal itself",
@@ -126,11 +132,11 @@ local function CreateRow(page, body, option)
 	row.box:EnableMouse(false)
 	row.label, row.text = CreateLabel(row, x, WIDTH - x - EDGE)
 	if option.button then
-		row.button = Look.Button(row, 130, 25, option.button, option.open)
+		row.button = Look.Button(row, 180, 25, option.button, option.open)
 		row.button:SetPoint("TOPRIGHT", row.text, "BOTTOMRIGHT", 0, -9)
 		row.now = Look.Text(row, "GameFontHighlight")
 		row.now:SetPoint("TOPLEFT", row.text, "BOTTOMLEFT", 0, -15)
-		row.now:SetWidth(WIDTH - x - EDGE - 142)
+		row.now:SetWidth(WIDTH - x - EDGE - 192)
 	end
 
 	function row:Refresh()
@@ -140,9 +146,13 @@ local function CreateRow(page, body, option)
 		self:SetEnabled(usable)
 		self.label:SetText(usable and option.label or Color(DIM, option.label))
 		self.text:SetText(Color(usable and Look.GRAY or DIM, not usable and option.off or option.text))
-		if self.now then self.now:SetText(Color(Look.TEXT, option.now())) end
+		if self.button then
+			local now = option.now()
+			self.button:SetShown(now ~= nil)
+			self.now:SetText(now and Color(Look.TEXT, now) or "")
+		end
 	end
-	function row:Place() return LabelHeight(self) + (self.button and 34 or 0) end
+	function row:Place() return LabelHeight(self) + (self.button and self.button:IsShown() and 34 or 0) end
 
 	row:SetScript("OnClick", function()
 		if option.set then option.set() else settings[option.key] = not settings[option.key] end
@@ -245,6 +255,14 @@ function KINDS.backup(page, body)
 	return row
 end
 
+-- Asking mages for water and food, see AskOptions.lua. `page.ask` has the parts.
+for kind, create in pairs({ askAmounts = ns.CreateAskAmounts, askWords = ns.CreateAskWords, askExample = ns.CreateAskExample }) do
+	KINDS[kind] = function(page, body)
+		page.ask[kind] = create(page, body, WIDTH)
+		return page.ask[kind]
+	end
+end
+
 -- The page ---------------------------------------------------------------------------
 
 local function CreateSection(page, pane, section)
@@ -301,7 +319,7 @@ local function CreateEntry(page, list, i, section)
 	end
 	entry:SetScript("OnClick", function()
 		PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
-		page:ShowSection(i)
+		page:ShowSection(section.name)
 	end)
 	return entry
 end
@@ -315,11 +333,10 @@ ns.On("DISPLAY_SIZE_CHANGED", FitSoon)
 
 -- `goBack` leaves the page for the tab it was opened from.
 function ns.BuildOptions(page, goBack)
-	ui.options, page.rows = page, {}
-	-- The options themselves, and two pages that take their place: your thank-you message,
-	-- and asking for water and food.
+	ui.options, page.rows, page.ask = page, {}, {}
+	-- The options themselves, and a page that takes their place: your thank-you message.
 	local parts = {}
-	for i, name in ipairs({ "main", "thankYou", "ask" }) do
+	for i, name in ipairs({ "main", "thankYou" }) do
 		parts[i] = CreateFrame("Frame", nil, page)
 		parts[i]:SetAllPoints()
 		page[name] = parts[i]
@@ -328,7 +345,6 @@ function ns.BuildOptions(page, goBack)
 	function page:ShowPart(shown)
 		for _, part in ipairs(parts) do part:SetShown(part == shown) end
 		page.thankYou.person = nil -- starts with the newest
-		page.ask.direct = nil -- see ns.OpenAskPage
 		if shown ~= main then shown:Refresh() end
 	end
 	local function ShowMain()
@@ -336,14 +352,13 @@ function ns.BuildOptions(page, goBack)
 		page:Refresh() -- what was changed on the other pages
 	end
 	ns.BuildThankYou(page.thankYou, ShowMain)
-	ns.BuildAskPage(page.ask, ShowMain, goBack)
 
 	local title = Look.Text(main, "GameFontNormalLarge")
 	title:SetPoint("TOPLEFT", ns.INDENT, -3)
 	title:SetText("Options")
 	local about = Look.Text(main, "GameFontHighlightSmall")
 	about:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 14, 1)
-	about:SetText(Color(Look.GRAY, "The same for all your characters. Turning an option off deletes nothing saved about people."))
+	about:SetText(Color(Look.GRAY, "The same for all your characters, unless a section says otherwise. Turning an option off deletes nothing saved about people."))
 	page.back = Look.Button(main, 150, 25, "", goBack)
 	page.back:SetPoint("TOPRIGHT")
 
@@ -366,16 +381,17 @@ function ns.BuildOptions(page, goBack)
 		FitSoon()
 	end
 
-	function page:ShowSection(open)
-		self.open = open
+	function page:ShowSection(name)
 		for i, section in ipairs(self.sections) do
-			section:SetShown(i == open)
-			self.entries[i]:SetOpen(i == open)
+			local open = SECTIONS[i].name == name
+			if open then self.open = i end
+			section:SetShown(open)
+			self.entries[i]:SetOpen(open)
 		end
 		self:Refresh()
 	end
 
 	page:ShowPart(main)
-	page:ShowSection(1)
+	page:ShowSection(SECTIONS[1].name)
 	page:HookScript("OnHide", function() page:ShowPart(main) end)
 end

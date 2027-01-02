@@ -36,13 +36,12 @@ do local names, seen = {}, {} for i, entry in ipairs(page.entries) do Click(entr
   for j, section in ipairs(page.sections) do eq(section:IsShown(), i == j, "only its own section") end
   for key, row in pairs(page.rows) do if row:IsVisible() then eq(seen[key], nil, key .. " once") seen[key] = true end end
   eq(page.sections[i].used <= 515, true, names[i] .. " fits") end
- eq(table.concat(names, " "), "Profiles Saving Display Alerts Favors Journal", "the names") for key in pairs(page.rows) do eq(seen[key], true, key .. " is in a section") end
+ eq(table.concat(names, " "), "Profiles Saving Display Alerts Mages Journal", "the names") for key in pairs(page.rows) do eq(seen[key], true, key .. " is in a section") end
  Click(page.entries[4]) Click(page.back) Click(ui.gear) eq(page.sections[4]:IsShown(), true, "the last one again") Click(page.entries[1]) end
 -- What is chosen on the pages behind it, and the way there and back.
-do local own, thanks, ask = NS.db.thankYou, page.rows.thanks, page.rows.askButton has(thanks.now.__text, "/thank emote", "the usual") has(ask.now.__text, "asks for 40 water and 20 food.", "the usual amounts")
+do local own, thanks = NS.db.thankYou, page.rows.thanks Click(page.entries[4]) eq(thanks:IsVisible(), true, "thanks is an alert") has(thanks.now.__text, "/thank emote", "the usual")
  Click(thanks.button) own.text = "Thanks {name}!" Click(page.thankYou.back) eq(page.main:IsShown(), true, "back") has(thanks.now.__text, "Whisper: Thanks {name}!", "the new message") own.byWho = true page:Refresh() has(thanks.now.__text, "by class", "several") own.byWho, own.text = false, ""
- Click(ask.button) eq(page.ask:IsShown(), true, "the amounts") eq(page.ask.back.text.__text, "Back to Options", "says where") NS.SetAskMode("food") Click(page.ask.back) eq(page.main:IsShown(), true, "the options again") has(ask.now.__text, "asks for 20 food.", "only food") NS.SetAskAmount("food", 0) page:Refresh() has(ask.now.__text, "asks for nothing.", "nothing") NS.SetAskAmount("food", nil) NS.SetAskMode(nil)
- NS.OpenAskPage() eq(page.ask.back.text.__text, "Back to the journal", "from elsewhere") Click(page.ask.back) eq(page:IsShown(), false, "leaves the options") Click(ui.gear) end
+ Click(thanks.button) NS.OpenAskOptions() eq(page.main:IsShown(), true, "the options, not your message") eq(page.sections[5]:IsShown(), true, "on Mages") end
 
 -- The sound needs the warning: gray without it, and its own value stays.
 local sound = page.rows.warnSound Click(page.rows.warn) eq(sound:IsEnabled(), false, "gray") eq(sound.box:IsEnabled(), false, "its box too") eq(sound.box:GetChecked(), true, "still ticked") has(sound.text.__text, "which is off", "says why") Click(sound) eq(settings.warnSound, true, "no click") Click(page.rows.warn) eq(sound:IsEnabled(), true, "usable again") has(sound.text.__text, "Played once", "its own words")

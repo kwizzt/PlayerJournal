@@ -32,7 +32,7 @@ The files load in the order of `PlayerJournal.toc`. They share one table, `ns`.
 | `People`, `SearchPage`, `RunsPage`, `Guild`, `Stats` | One tab each. `OwnGuild` is the member list of your own guild, read by `Roster`. `Recap` has "Who was there" and the box after a run |
 | `Choice` | What is saved: the questions of a new journal (who gets a profile, and whether words are saved), and the choice under Options |
 | `Backup`, `BackupPanel` | The journal as a text to copy and back, and the window for it |
-| `Options`, `ThankYou`, `AskPage` | The page behind the gear, with every option in its section, and the pages for your thank-you message and for asking mages |
+| `Options`, `AskOptions`, `ThankYou` | The page behind the gear, with every option in its section, the parts about asking mages, and the page for your thank-you message |
 | `HoverExample` | The pictures of the two hover info layouts on that page |
 | `GameOptions` | The entry in the AddOns list of the game's own Options, which opens that page |
 | `MinimapButton` | The button at the minimap, made with LibDBIcon when another addon brings it |

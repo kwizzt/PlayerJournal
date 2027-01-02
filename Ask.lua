@@ -35,15 +35,6 @@ local function ModeText()
 	return mode == "both" and "water and food" or mode
 end
 
--- What this character asks for, as a line for Options.
-function ns.AskText()
-	local amounts = {}
-	for what in pairs(AMOUNT) do
-		if Includes(what) and ns.AskAmount(what) > 0 then amounts[what] = ns.AskAmount(what) end
-	end
-	return "This character asks for " .. (ns.AmountsText(amounts) or "nothing") .. "."
-end
-
 -- The conjured water and food in your bags.
 local function InBags()
 	local have = { water = 0, food = 0 }
@@ -207,7 +198,7 @@ end
 -- After the mode, the amounts, the words or the place changed.
 function ns.AskChanged()
 	Update()
-	if ns.ui.options and ns.ui.options:IsShown() then ns.ui.options.ask:Refresh() end
+	if ns.ui.options and ns.ui.options:IsShown() then ns.ui.options:Refresh() end
 end
 
 function ns.SetAskMode(mode)
@@ -226,7 +217,7 @@ local function OpenMenu()
 		root:CreateTitle("Ask mages for")
 		for _, mode in ipairs(ns.ASK_MODES) do ns.AddChoice(root, mode.label, mode.key, ns.AskMode, ns.SetAskMode) end
 		root:CreateDivider()
-		root:CreateButton("Amounts and words...", ns.OpenAskPage)
+		root:CreateButton("Amounts and words...", ns.OpenAskOptions)
 	end)
 end
 
@@ -369,7 +360,7 @@ local function BuildBox()
 	box.ask:SetPoint("BOTTOMLEFT", 12, 11)
 	box.other = Look.Button(box, 110, 24, "", NextMage)
 	box.other:SetPoint("LEFT", box.ask, "RIGHT", 8, 0)
-	box.change = Look.Button(box, 74, 24, "Change", function() ns.OpenAskPage() end)
+	box.change = Look.Button(box, 74, 24, "Change", function() ns.OpenAskOptions() end)
 	box.change:SetPoint("BOTTOMRIGHT", -12, 11)
 	Look.Tip(box.change, "The amounts, the words, and whether the button shows")
 end

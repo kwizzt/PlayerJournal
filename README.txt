@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.12.0-test1, for World of Warcraft: Forever
+PLAYER JOURNAL 0.12.0-test2, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -26,10 +26,11 @@ MINIMAP BUTTON
 
 OPTIONS
   The gear at the top right of the window opens the Options page. Pick a section at the
-  left: Profiles, Saving, Display, Alerts, Favors or Journal. Every option has a
+  left: Profiles, Saving, Display, Alerts, Mages or Journal. Every option has a
   line that says what it does. Click anywhere on it to turn it on or off. The button
   at the top right of the page, the gear and any tab take you back. The options are the
-  same for all your characters. Turning one off deletes nothing you have saved about people.
+  same for all your characters, except what you ask mages for. Turning one off deletes
+  nothing you have saved about people.
   You can also get there from the game's own Options: AddOns, Player Journal.
 
 WHO GETS A PROFILE
@@ -179,14 +180,14 @@ ASKING A MAGE FOR WATER AND FOOD
   other faction, dead, too low to conjure it, or more than 10 levels below you.
   Right-click a mage and choose "Ask for water and food", type /pj water, or use the key,
   and a box asks instead: your target, or else the mage in your group who gave you most.
-  "Change" in it, or "Amounts and words" in the button's menu and under Options, Favors,
-  opens the page for how much you want to have and what you whisper. The button can be
-  turned off there and under Options, Favors.
+  How much you want to have and what you whisper is under Options, Mages. "Change" in the
+  box and "Amounts and words" in the button's menu take you there. It also has the switch
+  for the button.
   Where the game stops addons from sending messages, as in boss fights, a click writes the
   whisper in your chat box and you press Enter.
 
 YOUR THANK-YOU
-  "Your message", below "Offer to say thanks" under Options, Favors, is for what the button
+  "Your message", below "Offer to say thanks" under Options, Alerts, is for what the button
   sends. Write a message, and everyone you thank gets it as a whisper, or with say or as
   an emote if you choose that. {name} becomes their first name. Without a message the
   button uses the game's /thank emote. The box shows the message before you click.

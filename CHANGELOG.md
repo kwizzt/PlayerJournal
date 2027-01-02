@@ -4,9 +4,9 @@
 
 ### Options page
 
-- Options now has six sections, listed on the left: Profiles, Saving, Display, Alerts, Favors and Journal. Pick one to see its options in larger text. Your settings stay as they were.
+- Options now has six sections, listed on the left: Profiles, Saving, Display, Alerts, Mages and Journal. Pick one to see its options in larger text. Your settings stay as they were.
+- Mages has everything about asking a mage for water and food: the button beside a mage you target, water only, food only or both, how much you want to have, and what you whisper. It replaces the separate page for the amounts and words.
 - Display shows an example of each hover info layout, Roomy and Compact.
-- Favors has "Offer to say thanks" and, new on this page, "A button beside a mage you target". From there you can also change how much water and food you ask for and what you whisper.
 - "Back up or import" moved to Journal.
 
 ## 0.11.0
