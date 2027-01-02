@@ -15,6 +15,7 @@ font=functools.lru_cache(None)(lambda s:ImageFont.truetype(FONT,s))
 def size(f):
     o=rg(f,'__fontobj')
     if o is not None and not isinstance(o,str): return o.size
+    if rg(f,'__size'): return rg(f,'__size')
     return SIZE.get(rg(f,'__font'),10 if 'Small' in (rg(f,'__font') or '') else 12)
 TOK=re.compile(r'\|c([0-9a-f]{8})|\|cn(\w+):|\|r|\|A:([^:]+):(\d+):\d+\|a|\|T([^:]+):(\d+)(?::(\d+))?\|t|\|H.*?\|h|\|h',re.I)
 def parts(s):
@@ -183,4 +184,4 @@ def draw(n):
         out.append(f"<div style='position:absolute;left:{min(a[0],660)}px;bottom:{660-a[1]+2}px;max-width:300px;background:#0a0a0f;border:1px solid #8d8d9d;border-radius:4px;padding:8px 10px;font:500 12px/15px Inter;color:#fff'>{inner}</div>")
     p=f'{OUT}/{n}.html'; open(p,'w').write("<meta charset=utf8><style>@font-face{font-family:Inter;src:url(file://"+FONT+")}body{margin:0;background:#35502f}</style>"+''.join(out))
     subprocess.run([CHROME,'--headless','--no-sandbox','--disable-gpu','--hide-scrollbars','--allow-file-access-from-files',f'--screenshot={OUT}/{n}.png','--window-size=980,660','--force-device-scale-factor=2','file://'+os.path.abspath(p)],capture_output=True,timeout=60)
-for n in (sys.argv[2:] or G.PAGES[JOURNAL].split()) if JOURNAL else map(int,sys.argv[2:] or [*range(1,22),32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50]): draw(n)
+for n in (sys.argv[2:] or G.PAGES[JOURNAL].split()) if JOURNAL else map(int,sys.argv[2:] or [*range(1,22),32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,*range(48,56)]): draw(n)

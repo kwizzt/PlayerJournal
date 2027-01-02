@@ -1122,7 +1122,7 @@ local function Load(keep)
 	local paths = ns.AllPaths()["c" .. journey.char]
 	if not paths then
 		return ShowHint(ns.db.settings.paths and "Your journey starts here.\n\nWalk around in the open world for a while, then come back to watch it."
-			or "Your ways are not being saved.\n\nTurn on \"Where you go\" under Options, the gear at the top right.")
+			or "Your ways are not being saved.\n\nTurn on \"Where you go\" under Options, Saving. The gear at the top right opens them.")
 	end
 	ShowHint("Loading...")
 	Journey.Make(journey.char, RangeStart(paths), function(new)

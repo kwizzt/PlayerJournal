@@ -16,20 +16,12 @@ ns.CHOICES = {
 		text = "All of those, and strangers: anyone who talks near you or whom you target.",
 		note = "The people you play with, and anyone who talks near you or whom you target." },
 }
-local MIXED = "The people you play with, and the strangers you tick here."
 
 -- "play", "everyone", or nil for a mix of your own.
 function ns.Choice()
 	local s = ns.db.settings
 	if s.talk and s.targets then return "everyone" end
 	return not (s.talk or s.targets or s.nearby) and "play" or nil
-end
-
-function ns.ChoiceNote()
-	for _, choice in ipairs(ns.CHOICES) do
-		if choice.key == ns.Choice() then return choice.note end
-	end
-	return MIXED
 end
 
 -- Sets the options that belong to a choice. It deletes nothing.
@@ -59,27 +51,17 @@ end
 
 local function Paint()
 	for name, cards in pairs(box.cards) do
-		for key, card in pairs(cards) do
-			card:SetOn(picked[name] == key)
-			card.dot:SetChecked(picked[name] == key)
-		end
+		for key, card in pairs(cards) do card:SetPicked(picked[name] == key) end
 	end
 end
 
 -- One answer to the question `name`.
 local function CreateCard(name, choice, x, y, width, height)
-	local card = Look.Button(box, width, height, "", function()
+	local card = ns.CreateCard(box, width, height, choice.label, function()
 		picked[name] = choice.key
 		Paint()
 	end)
 	card:SetPoint("TOPLEFT", x, y)
-	card.dot = CreateFrame("CheckButton", nil, card, "UIRadioButtonTemplate")
-	card.dot:SetSize(16, 16)
-	card.dot:SetPoint("TOPLEFT", 11, -9)
-	card.dot:EnableMouse(false) -- the whole card takes the click
-	local label = Look.Text(card, "GameFontNormal")
-	label:SetPoint("TOPLEFT", 32, -11)
-	label:SetText(choice.label)
 	local text = Look.Text(card, "GameFontHighlightSmall", true)
 	text:SetPoint("TOPLEFT", 12, -31)
 	text:SetWidth(width - 24)

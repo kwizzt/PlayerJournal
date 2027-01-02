@@ -134,7 +134,7 @@ end
 function ns.WithoutWords(text, category)
 	local kinds = ns.KindsOf(category)
 	if ns.db.settings.words or kinds and not ns.IsWords(kinds) then return text end
-	return text .. "\nTo save new messages, turn on \"What people say\" under Options."
+	return text .. "\nTo save new messages, turn on \"What people say\" under Options, Saving."
 end
 
 -- What a list of entries says when it is empty. `filtered`: something was searched for.
@@ -146,10 +146,10 @@ end
 
 local LONGEST = 200 -- bytes of a message; the game sends 255, and names can be longer than {name}
 
--- A frame as wide as the page for options that belong together.
-function ns.CreateOptionGroup(page)
+-- A frame for options that belong together, as wide as the page without a `width`.
+function ns.CreateOptionGroup(page, width)
 	local group = CreateFrame("Frame", nil, page)
-	group:SetWidth(912)
+	group:SetWidth(width or 912)
 	Look.Fill(group, "000000", 0.25)
 	Look.Border(group, 0, 1):Paint("6d6554")
 	return group
@@ -159,6 +159,22 @@ function ns.AddText(frame, font, x, y)
 	local text = Look.Text(frame, font)
 	text:SetPoint("TOPLEFT", x, -y)
 	return text
+end
+
+-- One of several answers, with a dot that shows which one is picked.
+function ns.CreateCard(parent, width, height, label, choose)
+	local card = Look.Button(parent, width, height, "", choose)
+	card.dot = CreateFrame("CheckButton", nil, card, "UIRadioButtonTemplate")
+	card.dot:SetSize(16, 16)
+	card.dot:SetPoint("TOPLEFT", 11, -9)
+	card.dot:EnableMouse(false) -- the whole card takes the click
+	card.label = ns.AddText(card, "GameFontNormal", 32, 11)
+	card.label:SetText(label)
+	function card:SetPicked(picked)
+		self:SetOn(picked)
+		self.dot:SetChecked(picked)
+	end
+	return card
 end
 
 -- `changed(text)` is called with what you type.

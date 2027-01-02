@@ -35,6 +35,15 @@ local function ModeText()
 	return mode == "both" and "water and food" or mode
 end
 
+-- What this character asks for, as a line for Options.
+function ns.AskText()
+	local amounts = {}
+	for what in pairs(AMOUNT) do
+		if Includes(what) and ns.AskAmount(what) > 0 then amounts[what] = ns.AskAmount(what) end
+	end
+	return "This character asks for " .. (ns.AmountsText(amounts) or "nothing") .. "."
+end
+
 -- The conjured water and food in your bags.
 local function InBags()
 	local have = { water = 0, food = 0 }

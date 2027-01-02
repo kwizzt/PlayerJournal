@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.11.0, for World of Warcraft: Forever
+PLAYER JOURNAL 0.12.0-test1, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -25,7 +25,8 @@ MINIMAP BUTTON
   keep Player Journal.
 
 OPTIONS
-  The gear at the top right of the window opens the Options page. Every option has a
+  The gear at the top right of the window opens the Options page. Pick a section at the
+  left: Profiles, Saving, Display, Alerts, Favors or Journal. Every option has a
   line that says what it does. Click anywhere on it to turn it on or off. The button
   at the top right of the page, the gear and any tab take you back. The options are the
   same for all your characters. Turning one off deletes nothing you have saved about people.
@@ -178,13 +179,14 @@ ASKING A MAGE FOR WATER AND FOOD
   other faction, dead, too low to conjure it, or more than 10 levels below you.
   Right-click a mage and choose "Ask for water and food", type /pj water, or use the key,
   and a box asks instead: your target, or else the mage in your group who gave you most.
-  "Change" in it, or "Amounts and words" in the button's menu, opens the page for how much
-  you want to have and what you whisper. The button can be turned off there.
+  "Change" in it, or "Amounts and words" in the button's menu and under Options, Favors,
+  opens the page for how much you want to have and what you whisper. The button can be
+  turned off there and under Options, Favors.
   Where the game stops addons from sending messages, as in boss fights, a click writes the
   whisper in your chat box and you press Enter.
 
 YOUR THANK-YOU
-  "Your message", beside "Offer to say thanks" under Options, is for what the button
+  "Your message", below "Offer to say thanks" under Options, Favors, is for what the button
   sends. Write a message, and everyone you thank gets it as a whisper, or with say or as
   an emote if you choose that. {name} becomes their first name. Without a message the
   button uses the game's /thank emote. The box shows the message before you click.
@@ -292,7 +294,7 @@ DEBUG PANEL
   turning the panel off under "Options" deletes it.
 
 BACKUP
-  "Back up or import" on the Options page, or /pj backup.
+  "Back up or import" under Options, Journal, or /pj backup.
   "Copy my journal" turns all of it into one long text: people, messages, notes, runs,
   paths and options. Press Ctrl+C (Cmd+C on a Mac) and paste it into a text file. A large
   journal comes in several parts, which can go into the same file. The text is not

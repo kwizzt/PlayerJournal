@@ -1,5 +1,14 @@
 # Player Journal
 
+## 0.12.0
+
+### Options page
+
+- Options now has six sections, listed on the left: Profiles, Saving, Display, Alerts, Favors and Journal. Pick one to see its options in larger text. Your settings stay as they were.
+- Display shows an example of each hover info layout, Roomy and Compact.
+- Favors has "Offer to say thanks" and, new on this page, "A button beside a mage you target". From there you can also change how much water and food you ask for and what you whisper.
+- "Back up or import" moved to Journal.
+
 ## 0.11.0
 
 ### Water and food from mages

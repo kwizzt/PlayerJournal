@@ -98,8 +98,8 @@ local function Debugging(n)
  for _ = 1, 3 do LuaError("Interface/AddOns/PlayerJournal/JourneyPage.lua:412: attempt to index field 'stretch' (a nil value)", "[Interface/AddOns/PlayerJournal/JourneyPage.lua]:412: in function 'Seek'\n[Interface/AddOns/PlayerJournal/JourneyPage.lua]:988: in function <Interface/AddOns/PlayerJournal/JourneyPage.lua:982>") end Walk(14, 3)
  local f = NS.debugPanel f:ClearAllPoints() f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -20) PICTURE = f
  if n == 31 then f.live.make.__scripts.OnClick() f.report.doing:SetText("Took the zeppelin to Durotar and opened the Journey tab.") Advance(1) f.report.copy.__scripts.OnClick() REPORT = f.report.box.EditBox:GetText() end end
--- The options (32), and with the warning and the debug panel's switch the other way (33).
-local function Options(n) PlayerJournal_Toggle() Advance(1) if n == 33 then NS.db.settings.warn = false NS.db.settings.nearby = true end NS.ui.gear.__scripts.OnClick() end
+-- The options: each section (32, 51 to 55), and that with the warning while it is off (33).
+local function Options(n) if n == 33 then NS.db.settings.warn = false NS.db.settings.nearby = true end NS.OpenOptions() Advance(1) NS.ui.options:Refresh() local entry = NS.ui.options.entries[n == 33 and 4 or n > 50 and n - 49 or 1] entry.__scripts.OnClick(entry) end
 -- A sketch of the game's own Options with our entry in its AddOns list (34).
 local function GameOptions() local L, p, page = NS.Look, CreateFrame("Frame", nil, UIParent), NS.gameOptions PICTURE = p p:SetPoint("TOPLEFT", 30, -30) p:SetSize(920, 600) L.Fill(p, "14110d") L.Border(p, 0, 2):Paint("6b6253") Label(p, "GameFontNormal", "Options", 436, 8)
  Label(p, "GameFontHighlight", "Game", 40, 40) Label(p, "GameFontNormal", "AddOns", 110, 40) local side = CreateFrame("Frame", nil, p) side:SetPoint("TOPLEFT", 20, -66) side:SetSize(200, 510) L.Fill(side, "000000", 0.35)
@@ -127,7 +127,7 @@ local function Times(n) TIP = nil
  if n == 50 then NS.DeletePlayer(who) See(1) NS.db.players[id("Roland Ironvale")].first = W.now - 86400 * 20 NS.db.players[id("Roland Ironvale")].prev = W.now - 7200 NS.db.players[id("Roland Ironvale")].prevPlace = 1 return Tooltip(1) end
  NS.OpenPerson(who) Advance(1) if n == 46 then local c = NS.ui.firstCard c.__scripts.OnEnter(c) TIP = {c, GameTooltip.lines} end end
 function Scene(n)
- if n >= 46 then return Times(n) end
+ if n >= 51 then return Options(n) end if n >= 46 then return Times(n) end
  if n >= 43 then return ThankYou(n) end
  if n >= 35 then return Backup(n) end
  if n == 34 then return GameOptions() end if n >= 32 then return Options(n) end if n >= 30 then return Debugging(n) end

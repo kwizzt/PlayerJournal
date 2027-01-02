@@ -93,15 +93,17 @@ local function BuildSwitch(page)
 	return group
 end
 
--- `goBack` leaves the page for the tab it was opened from.
-function ns.BuildAskPage(page, goBack)
+-- `showOptions` goes back to the options, `goBack` leaves them for the tab they were opened from.
+function ns.BuildAskPage(page, showOptions, goBack)
 	local title = Look.Text(page, "GameFontNormalLarge")
 	title:SetPoint("TOPLEFT", ns.INDENT, -3)
 	title:SetText("Asking for water and food")
 	local about = Look.Text(page, "GameFontHighlightSmall")
 	about:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 14, 1)
 	about:SetText(Color(Look.GRAY, "Each of your characters has its own choice and amounts. The rest is the same for all."))
-	page.back = Look.Button(page, 150, 25, "Back to the journal", goBack)
+	page.back = Look.Button(page, 150, 25, "", function()
+		if page.direct then goBack() else showOptions() end
+	end)
 	page.back:SetPoint("TOPRIGHT")
 	page.amounts = BuildAmounts(page)
 	page.words = BuildWords(page)
@@ -117,6 +119,7 @@ function ns.BuildAskPage(page, goBack)
 	end
 
 	function page:Refresh()
+		self.back.text:SetText(self.direct and "Back to the journal" or "Back to Options")
 		for key, b in pairs(self.amounts.modes) do b:SetOn(ns.AskMode() == key) end
 		for what, box in pairs(self.amounts.boxes) do
 			-- While you type, an empty box stays empty.
@@ -131,7 +134,10 @@ function ns.BuildAskPage(page, goBack)
 	end
 end
 
+-- From outside the options, so that is where its button goes back to.
 function ns.OpenAskPage()
 	ns.OpenOptions()
 	ui.options:ShowPart(ui.options.ask)
+	ui.options.ask.direct = true
+	ui.options.ask:Refresh()
 end

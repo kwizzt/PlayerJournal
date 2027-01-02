@@ -69,6 +69,14 @@ local function Fits(line, p)
 		and (not line.race or line.race == p.raceKey) and (not line.gender or line.gender == p.gender)
 end
 
+-- What you send, as a line for Options.
+function ns.ThankYouText()
+	local own = ns.db.thankYou
+	if own.byWho then return "Your messages by class, race or gender." end
+	local text = strtrim(own.text)
+	return text == "" and "Sends the game's own /thank emote." or ns.THANK_BY[own.how].label .. ": " .. text
+end
+
 -- What the button sends to a player, or nil for the game's emote. Also the line it is from,
 -- and how many lines fit them.
 function ns.ThankYouFor(p)

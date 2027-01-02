@@ -50,7 +50,7 @@ c.prevFar, c.why = nil, "target" Advance(2) full = Hover(cara) assert(full:find(
 for _, rows in ipairs{{"Name", Secret()}, {Secret(), Secret()}} do assert(Hover(cara, rows):find("~10$"), "with hidden text") end
 NS.db.settings.roomyHover = false full = Hover(cara) eq(full:find("> ", 1, true), nil, "the other layout at once") assert(full:find("PILLS; (clock) 2 hours ago", 1, true), full) eq(Pills(), 2, "pills there too") NS.db.settings.roomyHover = true
 -- the choice in the options
-NS.ui.gear.__scripts.OnClick() local row = NS.ui.options.rows.hover local roomy, compact = row.layouts[true], row.layouts[false] local GOLD_EDGE = {NS.Look.RGB(NS.Look.GOLD)}
+NS.ui.gear.__scripts.OnClick() local page = NS.ui.options Click = function(b) b.__scripts.OnClick(b, "LeftButton") end Click(page.entries[3]) local roomy, compact = page.layouts[true], page.layouts[false] local GOLD_EDGE = {NS.Look.RGB(NS.Look.GOLD)}
 local function On(b) return math.abs(b.border[1].__color[2] - GOLD_EDGE[2]) < 0.01 and b.border[1].__color[1] == 1 end
 eq(On(roomy), true, "roomy is lit") eq(On(compact), false, "the other is not") compact.__scripts.OnClick(compact) eq(NS.db.settings.roomyHover, false, "chosen") eq(On(compact), true, "lit") eq(On(roomy), false, "one at a time") eq(NS.db.settings.hover, true, "the option itself stays") roomy.__scripts.OnClick(roomy) eq(NS.db.settings.roomyHover, true, "and back")
 print(n .. " checks passed (last seen and first met)")

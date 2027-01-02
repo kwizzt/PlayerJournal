@@ -59,7 +59,7 @@ function M:SetPoint(p, a, b, c, d) local pt
  elseif type(a) == "string" then error("relative point without frame") else pt = {p, self.__parent, p, a or 0, b or 0} end
  self.__points = self.__points or {} self.__points[p] = pt end
 function M:SetFontObject(o) self.__fontobj = o end function M:GetFontObject() return self.__fontobj end
-function M:SetTextColor(r, g, b) assert(r and g and b) self.__rgb = {r, g, b} end function M:SetFont(f, z, how) assert(f and z > 0) self.__outline = how == "OUTLINE" end function M:GetFont() return "f", 16, "" end
+function M:SetTextColor(r, g, b) assert(r and g and b) self.__rgb = {r, g, b} end function M:SetFont(f, z, how) assert(f and z > 0) self.__outline = how == "OUTLINE" self.__size = z end function M:GetFont() return "f", 16, "" end
 function M:SetGradient(o, a, b) assert(o == "HORIZONTAL" and a[1] and b[1]) self.__grad = {a, b} end
 function M:ClearAllPoints() self.__points = nil end
 function M:SetChecked(b) assert(self.__kind == "CheckButton") self.__checked = b and true or false end function M:GetChecked() return rawget(self, "__checked") or false end function M:SetEnabled(b) self.__off = not b end function M:IsEnabled() return not rawget(self, "__off") end
@@ -119,7 +119,7 @@ GameTooltip.NumLines = function(s) return #s.lines end GameTooltip.AddLine = fun
 GameTooltip = NewTooltip("GameTooltip")
 tContains = function(t, v) for i, x in ipairs(t) do if x == v then return i end end return false end
 CreateFont = function(n) assert(not n:find(" ")) return {SetFont = function(s, f, z) assert(f and z > 0) s.size = z end, GetFont = function(s) return "f", s.size, "" end} end
-GameTooltipText = CreateFont("GameTooltipText") GameTooltipText:SetFont("f", 12, "") STANDARD_TEXT_FONT = "f"
+GameTooltipText = CreateFont("GameTooltipText") GameTooltipText:SetFont("f", 12, "") GameFontHighlight = CreateFont("GameFontHighlight") GameFontHighlight:SetFont("f", 12, "") STANDARD_TEXT_FONT = "f"
 CreateColor = function(r, g, b, a) assert(r and g and b and a) return {r, g, b, a} end PixelUtil = {SetHeight = function(r, h) r:SetHeight(h) end}
 C_AddOns = {IsAddOnLoaded = function(n) return W.addons and W.addons[n] or false end} wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
 CreateDataProvider = function(t) return t end
