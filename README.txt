@@ -1,4 +1,4 @@
-PLAYER JOURNAL 0.12.2, for World of Warcraft: Forever
+PLAYER JOURNAL 0.12.3, for World of Warcraft: Forever
 
 COMMANDS
   /pj           open or close the journal (also in the minimap's addon menu)
@@ -196,7 +196,8 @@ YOUR THANK-YOU
   "Different messages by class, race or gender" is off until you turn it on. Each line
   has a class, a race and a gender, or any, and a message. If several fit someone, the
   highest is sent. The list sorts itself: a line that asks for more stands higher, then
-  class counts before race, and race before gender. Whoever fits none gets the message
+  class counts before race, and race before gender. A line left on any class, any race and
+  any gender is for everyone no other line fits. Whoever fits none gets the message
   for everyone. So does someone whose race or gender the game has not told yet, unless
   a line without it fits.
 

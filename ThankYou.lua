@@ -211,10 +211,11 @@ function ns.BuildThankYou(page, goBack)
 	page.lines = BuildLines(page)
 	page.example = BuildExample(page)
 
-	-- What the person you try it on would get, and which line that is.
+	-- What the person you try it on would get, and which line that is. Runs after every change.
 	function page:ShowExample()
 		local own, p, example = ns.db.thankYou, self.person, self.example
 		if not p then return end -- while the page is first filled
+		ns.UpdateThanks()
 		local message, from, fitting = ns.ThankYouFor(p)
 		self.from = from
 		example.text:SetText(ns.InChat(message, own.how, p.name))

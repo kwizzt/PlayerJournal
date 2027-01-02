@@ -1,5 +1,12 @@
 # Player Journal
 
+## 0.12.3
+
+- Fixed: "Say thanks" could send the game's own /thank, or your message for everyone else, instead of the message you wrote. This happened in three cases:
+  - A line under "Different messages by class, race or gender" was left on any class, any race and any gender. Such a line is now for everyone, unless a more specific line fits.
+  - You changed your message while the "Say thanks" box was already open. The box now changes with it.
+  - The game told the journal someone's class, race or gender only after the box had opened. The box now switches to the line that fits them.
+
 ## 0.12.2
 
 - New: a "Test" button beside each message you can write yourself. Press it and the finished message appears in your own chat, with a name filled in. Nobody else sees it.

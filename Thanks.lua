@@ -69,9 +69,8 @@ function ns.IsLineFor(line, p)
 		and (not line.gender or line.gender == p.gender)
 end
 
--- Why a line is not finished and never sent, or nil.
+-- Why a line is not finished and never sent, or nil. One left on any class, race and gender is for everyone.
 function ns.LineLacks(line)
-	if Rank(line) == 0 then return "Choose a class, race or gender first. Until then this line is not used." end
 	if strtrim(line.text) == "" then return "This line has no message yet, so it is not used." end
 end
 
@@ -200,6 +199,23 @@ local function Build()
 	box.more:SetPoint("LEFT", box.thank, "RIGHT", 12, 0)
 end
 
+-- Puts what the button sends in the box. What you read there is what is sent.
+local function FillMessage(p)
+	box.to, box.how, box.message = p.name, ns.db.thankYou.how, (ns.ThankYouFor(p))
+	local by = ns.THANK_BY[box.how]
+	box.says:SetText(box.message and Color(by.color, by.label .. ": " .. box.message) or "")
+	box:SetHeight(84 + (box.message and math.ceil(box.says:GetStringHeight()) + 10 or 0))
+	box.thank:SetAttribute("type", not box.message and "macro" or nil)
+	box.thank:SetAttribute("macrotext", ThankCommand() .. " " .. p.name)
+end
+
+-- Your message changed, or what is known about `id` did: a box on screen follows.
+function ns.UpdateThanks(id)
+	if not box or not box:IsShown() or id and id ~= box.id or InCombatLockdown() then return end
+	local p = ns.db.players[box.id]
+	if p then FillMessage(p) end
+end
+
 -- Shows the first one. During a fight that has to wait, and so it does while you are dead.
 function ShowNext()
 	if InCombatLockdown() then return end
@@ -228,13 +244,7 @@ function ShowNext()
 	box.title:SetText(ns.ColorName(item.id) .. " " .. DONE[item.kind] .. what)
 	box.text:SetText(Color(Look.GRAY, item.kind == "u" and "You were not in a group together" or item.text))
 	box.more:SetText(Color(Look.GRAY, #queue > 1 and #queue - 1 .. " more after this" or "Goes away after " .. STAYS .. " seconds"))
-	-- What you read in the box is what is sent, also when you change your message meanwhile.
-	box.to, box.how, box.message = p.name, ns.db.thankYou.how, (ns.ThankYouFor(p))
-	local by = ns.THANK_BY[box.how]
-	box.says:SetText(box.message and Color(by.color, by.label .. ": " .. box.message) or "")
-	box:SetHeight(84 + (box.message and math.ceil(box.says:GetStringHeight()) + 10 or 0))
-	box.thank:SetAttribute("type", not box.message and "macro" or nil)
-	box.thank:SetAttribute("macrotext", ThankCommand() .. " " .. p.name)
+	FillMessage(p)
 	box:Show()
 	local showing = {}
 	box.showing = showing

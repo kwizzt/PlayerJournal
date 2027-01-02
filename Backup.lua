@@ -617,6 +617,7 @@ local function Add(backup, result)
 		backup.settings.words = backup.settings.words and db.settings.words
 		for key, value in pairs(backup.settings) do db.settings[key] = value end
 		db.thankYou, db.askText = backup.thankYou, backup.askText
+		ns.UpdateThanks()
 		ns.Chosen()
 		ns.ShowMinimapButton()
 		result.options = true

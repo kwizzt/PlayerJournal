@@ -44,9 +44,9 @@ own.lines = {{gender = "female", text = "G"}, {race = "Gnome", text = "R"}, {cla
 NS.SortThankYou()
 local order = "" for _, l in ipairs(own.lines) do order = order .. l.text .. "|" end eq(order, " |RG|C|M {NAME}|R|G|nobody|", "the order")
 eq(NS.ThankYouFor(P(ANNA)), "All", "off: the one for everyone") own.byWho = true
-local text, from, fitting = NS.ThankYouFor(P(ANNA)) eq(text, "RG", "two beat one; no text, no fit") eq(from, own.lines[2], "that line") eq(fitting, 4, "how many")
+local text, from, fitting = NS.ThankYouFor(P(ANNA)) eq(text, "RG", "two beat one; no text, no fit") eq(from, own.lines[2], "that line") eq(fitting, 5, "how many, with the one for everyone")
 eq(NS.ThankYouFor(P(BRAM)), "M Bram", "class")
-eq(NS.ThankYouFor({name = "New Face"}), "All", "nothing known") eq(NS.ThankYouFor({name = "New Face", class = "PRIEST"}), "C", "only the class")
+eq(NS.ThankYouFor({name = "New Face"}), "nobody", "nothing known: the line for everyone") table.remove(own.lines) eq(NS.ThankYouFor({name = "New Face"}), "All", "without it, the message for everyone else") eq(NS.ThankYouFor({name = "New Face", class = "PRIEST"}), "C", "only the class")
 table.remove(own.lines, 2) eq(NS.ThankYouFor(P(ANNA)), "C", "class first") table.remove(own.lines, 2) eq(NS.ThankYouFor(P(ANNA)), "R", "then race") own.text = "" eq(NS.ThankYouFor({name = "New Face"}), nil, "no message for the others: the emote")
 
 -- The page.
@@ -68,10 +68,19 @@ local sent = #W.sent local function Test(b) Click(b) return (W.prints[#W.prints]
 has(Test(page.message.test), "Test, not sent: To [Anna Lake]: Hi Anna", "the one for everyone, though a line fits her") Click(page.message.ways.say) has(Test(page.message.test), "[Hero Bright] says: Hi Anna", "said") Click(page.message.ways.whisper)
 own.text = " " has(Test(page.message.test), "You thank Anna.", "without a message") own.text = "Hi {name}"
 has(Test(Row(2).test), "To [Anna Lake]: Small one", "a line") has(Test(Row(1).test), "To [Anna Lake]: Mage!", "no mage has helped yet") P(BRAM).buffs = 1 has(Test(Row(1).test), "To [Bram Oak]: Mage!", "someone it is for") P(BRAM).buffs = nil
-Row(2).box:SetText(" ") has(Test(Row(2).test), "no message yet", "no text") Row(2).box:SetText("Small one") Click(page.lines.add) has(Test(Row(3).test), "Choose a class", "nothing chosen") Click(Row(3).remove) eq(#W.sent, sent, "nothing is sent")
+Row(2).box:SetText(" ") has(Test(Row(2).test), "no message yet", "no text") Row(2).box:SetText("Small one") Click(page.lines.add) has(Test(Row(3).test), "no message yet", "a new line") Row(3).box:SetText("Hey") has(Test(Row(3).test), "To [Anna Lake]: Hey", "nothing chosen: for everyone") Click(Row(3).remove) eq(#W.sent, sent, "nothing is sent")
 Click(Row(1).remove) eq(#own.lines, 1, "removed") eq(own.lines[1].text, "Small one", "the right one") for _ = 1, 20 do Click(page.lines.add) end eq(page.lines.list.__h, 6 * 31, "a long list scrolls") eq(page.lines.list.__scrolled, 21, "to the new line")
 Click(page.back) eq(o.main:IsShown(), true, "back") eq(page:IsShown(), false, "closed") Click(o.rows.thanks.button) Click(ui.gear) Click(ui.gear) eq(o.main:IsShown(), true, "the gear opens the options") Click(o.rows.thanks.button) Click(ui.frame.Tabs[2]) eq(o:IsShown(), false, "a tab leaves it")
 for id in pairs(NS.db.players) do NS.db.players[id].buffs = nil end Click(ui.gear) Click(o.rows.thanks.button) has(page.example.about:GetText(), "Female Gnome Priest", "an example for who never was buffed")
+
+-- A box on screen follows every change of the message.
+own.text, own.how, own.byWho, own.lines = "Old", "whisper", false, {} box = Offer(ANNA) local showing = box.showing
+page.message.box:SetText("New {name}") has(box.says:GetText(), "Whisper: New Anna", "typed") Click(page.message.ways.say) has(box.says:GetText(), "Say: New Anna", "how") eq(box.showing, showing, "its time goes on")
+Click(page.lines.switch) Row(1).box:SetText("For all") has(box.says:GetText(), "Say: For all", "a line with nothing chosen") Choose(Row(1).menus[1], "Mage") has(box.says:GetText(), "New Anna", "no longer for her") Choose(Row(1).menus[1], "Priest") Press() eq(Last(), "SAY: For all", "sent as shown") Chat("SAY", "For all", "Hero Bright", "Player-1-ME")
+Click(Row(1).remove) Offer(ANNA) page.message.box:SetText("") eq(box.thank.__attr.type, "macro", "emptied: the emote") eq(box.says:GetText(), "", "nothing to read") eq(box.__h, 84, "small again") page.message.box:SetText("Back") eq(box.thank.__attr.type, nil, "and back") NS.Thanked(Id(ANNA)) eq(box:IsShown(), false, "closed") page.message.box:SetText("Later") eq(box:IsShown(), false, "stays closed")
+-- The game tells the class of someone a moment after their buff.
+own.byWho, own.how, own.lines = true, "whisper", {{class = "MAGE", text = "Mage!"}} local mia = NS.GetPlayer("Mia Dale", "Player-1-M", "buff") NS.RefreshPlayer(mia, "Player-1-M") NS.OfferThanks(mia, "b", "Intellect", GetTime()) has(box.says:GetText(), "Later", "class not known yet")
+W.known = {["Player-1-M"] = {"Mia", "Dale", "Player-1-M", "MAGE", "Gnome", "Alliance", 20}} Advance(4) eq(NS.db.players[mia].class, "MAGE", "told") has(box.says:GetText(), "Mage!", "the line for mages") Press() eq(Last(), "WHISPER Mia Dale: Mage!", "is sent") W.known = nil
 
 -- A new journal takes it over from a backup; rubbish stays out.
 own.text, own.how, own.lines = "Hey {name}", "say", {{class = "MAGE", gender = "male", text = "Yo"}, {class = "x y", race = 5, gender = "no", text = "|cffff0000|"}, "junk"}

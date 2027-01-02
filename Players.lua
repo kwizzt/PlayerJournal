@@ -72,10 +72,11 @@ end
 local triedAt = {} -- player id -> when FillIn last asked
 
 -- Tries again for a profile that lacks something, such as one from before gender was saved.
-function ns.FillIn(id)
+-- `now`: also if it was just tried.
+function ns.FillIn(id, now)
 	local p = ns.db.players[id]
 	if not p or not p.guid or p.class and p.faction and p.gender then return end
-	if triedAt[id] and GetTime() - triedAt[id] < 30 then return end
+	if not now and triedAt[id] and GetTime() - triedAt[id] < 30 then return end
 	triedAt[id] = GetTime()
 	local info = DetailsByGUID(id, p.guid)
 	if not info then return end
@@ -106,7 +107,7 @@ function ns.RefreshPlayer(id, guid, anywhere)
 			waiting[id] = true
 			C_Timer.After(3, function()
 				waiting[id] = nil
-				ns.FillIn(id)
+				ns.FillIn(id, true)
 			end)
 		end
 	end

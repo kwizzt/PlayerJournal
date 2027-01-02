@@ -383,6 +383,7 @@ function ns.Update(id, info)
 		p.levels[#p.levels + 1] = now
 		p.levels[#p.levels + 1] = lvl
 	end
+	ns.UpdateThanks(id)
 end
 
 -- Places -------------------------------------------------------------------
